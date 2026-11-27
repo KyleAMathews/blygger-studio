@@ -4,6 +4,7 @@ const unknown = Symbol('unresolved configuration');
 const pollingFields = ['refetchInterval', 'refetchOnWindowFocus', 'refetchIntervalInBackground'];
 const configurationFields = new Set([...pollingFields, 'queryClient', 'defaultOptions', 'queries']);
 const unknownPolling = () => pollingFields.map(name => [name, unknown]);
+const unknownConfiguration = () => [...configurationFields].map(name => [name, unknown]);
 const unwrap = node => {
   while (node && (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node))) node = node.expression;
   return node;
@@ -52,17 +53,27 @@ export default {
           let objects = [new Map()];
           for (const property of node.properties) {
             if (ts.isSpreadAssignment(property)) {
-              objects = objects.flatMap(object => value(property.expression, seen, bindings).map(spread => new Map([...object, ...(spread instanceof Map ? spread : [...unknownPolling(), ['queryClient', unknown]])])));
+              objects = objects.flatMap(object => value(property.expression, seen, bindings).map(spread => new Map([...object, ...(spread instanceof Map ? spread : unknownConfiguration())])));
             } else {
               const name = property.name && (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name)) ? property.name.text : '*';
               if (name !== '*' && !configurationFields.has(name)) continue;
               const expression = ts.isPropertyAssignment(property) ? property.initializer : ts.isShorthandPropertyAssignment(property) ? property.name : undefined;
-              objects = objects.flatMap(object => value(expression, seen, bindings).map(entry => new Map([...object, ...(name === '*' ? unknownPolling() : [[name, entry]])])));
+              objects = objects.flatMap(object => value(expression, seen, bindings).map(entry => new Map([...object, ...(name === '*' ? unknownConfiguration() : [[name, entry]])])));
             }
           }
           return objects;
         }
-        if (ts.isNewExpression(node) && isPackageValue(node.expression, 'QueryClient', '@tanstack/query-core')) return value(node.arguments?.[0], seen, bindings).map(config => config instanceof Map ? config.get('defaultOptions')?.get?.('queries') ?? new Map() : unknown);
+        if (ts.isNewExpression(node) && isPackageValue(node.expression, 'QueryClient', '@tanstack/query-core')) {
+          if (!node.arguments?.length) return [new Map()];
+          return value(node.arguments[0], seen, bindings).map(config => {
+            if (!(config instanceof Map)) return unknown;
+            const defaults = config.get('defaultOptions');
+            if (defaults == null) return new Map();
+            if (!(defaults instanceof Map)) return unknown;
+            const queries = defaults.get('queries');
+            return queries == null ? new Map() : queries;
+          });
+        }
         if (ts.isCallExpression(node)) {
           const fn = declaration(node.expression);
           const callable = fn && ('initializer' in fn ? unwrap(fn.initializer) : fn);

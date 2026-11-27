@@ -13,6 +13,8 @@ const imports = `import { queryCollectionOptions as options } from '@tanstack/qu
 import { QueryClient } from '@tanstack/query-core';
 import { collectionPollingOptions, collectionRefreshOptions } from '../src/ui/query-client.ts';\n`;
 const valid = [
+  'const client = new QueryClient(); options({ ...collectionPollingOptions, queryClient: client });',
+  'function rows(defaults: any) { const client = new QueryClient({ defaultOptions: defaults }); return options({ ...collectionPollingOptions, queryClient: client, refetchIntervalInBackground: false }); }',
   'import { QueryClient as Client } from "@tanstack/query-core"; const client = new Client({ defaultOptions: { queries: { refetchOnWindowFocus: "always" } } }); options({ queryClient: client, refetchInterval: 10 });',
   'options({ refetchInterval: false });',
   'options({ refetchInterval: 0 });',
@@ -31,6 +33,9 @@ const valid = [
   'function rows(overrides: object) { return options({ ...overrides, refetchInterval: 10, refetchOnWindowFocus: "always", refetchIntervalInBackground: false }); }',
 ];
 const invalid = [
+  'function rows(defaults: any) { const client = new QueryClient({ defaultOptions: defaults }); return options({ ...collectionPollingOptions, queryClient: client }); }',
+  'function rows(defaults: any) { const client = new QueryClient({ ...defaults }); return options({ ...collectionPollingOptions, queryClient: client }); }',
+  'function rows(defaults: any) { const client = new QueryClient({ defaultOptions: { ...defaults } }); return options({ ...collectionPollingOptions, queryClient: client }); }',
   'import { QueryClient as Client } from "@tanstack/query-core"; const client = new Client({ defaultOptions: { queries: { refetchIntervalInBackground: true } } }); options({ ...collectionPollingOptions, queryClient: client });',
   'options({ refetchInterval: 10 });',
   'options({ ...collectionPollingOptions, refetchOnWindowFocus: false });',
