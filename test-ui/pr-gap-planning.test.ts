@@ -1,0 +1,62 @@
+import { expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { aggregate, changedLines, shardSites, supportsSource, verifyReport, type Plan } from '../scripts/pr-oracle-gaps.ts';
+
+it('keeps only new-side changed lines, including deletion-only hunks and new files', () => {
+  const diff = '+++ b/src/a.ts\n@@ -3,4 +3,2 @@\n+x\n+y\n@@ -10 +8,0 @@\n+++ b/src/new.ts\n@@ -0,0 +1 @@\n+x\n--- a/src/deleted.ts\n+++ /dev/null\n@@ -1 +0,0 @@';
+  expect([...changedLines(diff)].map(([file, lines]) => [file, [...lines]])).toEqual([['src/a.ts', [3, 4]], ['src/new.ts', [1]], ['src/deleted.ts', []]]);
+});
+const sites = Array.from({ length: 51 }, (_, index) => ({ id: `a.ts:M${index + 1}`, source: 'src/a.ts', line: index + 1, function: 'run', owners: ['test/a.oracle.test.ts'] }));
+const shards = shardSites(sites, 'worker', ['test/a.oracle.test.ts']);
+it('assigns every selected mutant once without dropping an oversized tail', () => {
+  expect(shards.map(shard => shard.mutants.length)).toEqual([17, 17, 17]);
+  expect(shards.flatMap(shard => shard.mutants).sort((a, b) => a.line - b.line)).toEqual(sites);
+});
+it('requires a browser source bridge as well as static ownership', () => {
+  expect(supportsSource('formatting', 'src/ui/authoring.tsx')).toBe(true);
+  expect(supportsSource('formatting', 'src/ui/sheets.tsx')).toBe(true);
+  expect(supportsSource('formatting', 'src/ui/search.tsx')).toBe(false);
+  expect(supportsSource('formatting', 'src/comments.ts')).toBe(false);
+  expect(supportsSource('studio', 'src/comments.ts')).toBe(true);
+});
+const shard = shardSites(sites.slice(0, 1), 'worker', ['test/a.oracle.test.ts'])[0]!;
+const report = () => ({ provisional: false, baseline: [{ file: 'test/a.oracle.test.ts', ordinary: false, passed: 5, failed: 0, skipped: 0 }], nondeterministic: [] as string[], results: [{ id: 'a.ts:M1', outcome: 'killed' }] });
+it('separates completed gaps from failed execution', () => {
+  const result = report(); result.results[0]!.outcome = 'not-observed';
+  expect(verifyReport(shard, result)).toEqual(result.results);
+  result.results[0]!.outcome = 'timeout';
+  expect(() => verifyReport(shard, result)).toThrow('incomplete');
+});
+for (const flaw of ['missing', 'extra', 'duplicate', 'blocked', 'empty baseline', 'missing owner', 'skipped', 'unstable', 'provisional'] as const) it('rejects ' + flaw + ' execution evidence', () => {
+  const result = report();
+  if (flaw === 'missing') result.results = [];
+  if (flaw === 'extra') result.results.push({ id: 'a.ts:M2', outcome: 'killed' });
+  if (flaw === 'duplicate') result.results.push(result.results[0]!);
+  if (flaw === 'blocked') result.results[0]!.outcome = 'blocked';
+  if (flaw === 'empty baseline') result.baseline = [];
+  if (flaw === 'missing owner') result.baseline[0]!.file = 'test/other.oracle.test.ts';
+  if (flaw === 'skipped') result.baseline[0]!.skipped = 1;
+  if (flaw === 'unstable') result.nondeterministic = ['a'];
+  if (flaw === 'provisional') result.provisional = true;
+  expect(() => verifyReport(shard, result)).toThrow();
+});
+const planned: Plan = { schema: 1, head: 'head', base: 'base', run: { id: 'local', attempt: '1' }, selection: 'line', shards: [shard], warnings: ['src/b.ts: no oracle owns changed code'], unexecuted: [] };
+const receipt = () => ({ plan: createHash('sha256').update(JSON.stringify(planned)).digest('hex'), shard: shard.id, gaps: [], report: report() });
+it('reports missing ownership alongside complete shard results', () => {
+  expect(aggregate(planned, [receipt()])).toContain('no oracle owns');
+});
+it('allows an explicitly empty plan, without claiming mutations ran', () => {
+  expect(aggregate({ ...planned, shards: [] }, [])).toContain('0 complete');
+});
+it('blocks owned sites without execution transport instead of claiming an empty campaign passed', () => {
+  expect(() => aggregate({ ...planned, shards: [], unexecuted: [sites[0]!] }, [])).toThrow('no supported execution transport');
+});
+for (const flaw of ['missing', 'duplicate', 'extra', 'stale', 'incomplete report']) it('rejects ' + flaw + ' aggregate evidence', () => {
+  const receipts = [receipt()];
+  if (flaw === 'missing') receipts.pop();
+  if (flaw === 'duplicate') receipts.push(receipt());
+  if (flaw === 'extra') receipts.push({ ...receipt(), shard: 'extra' });
+  if (flaw === 'stale') receipts[0]!.plan = 'old';
+  if (flaw === 'incomplete report') receipts[0]!.report.results = [];
+  expect(() => aggregate(planned, receipts)).toThrow();
+});
