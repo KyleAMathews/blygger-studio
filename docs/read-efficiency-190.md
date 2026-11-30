@@ -964,3 +964,15 @@ bfb5b6ce33a4c4f0cae2e80cbaf8c318ff9e0ede8cb7448f9d713149f5f817f7  test/reader-ca
 399a513805115dfce25a2e86f8c625873f7a899a69702a1552ded358be8c668f  test/reader-delta-boundaries.oracle.test.ts
 ae5f6de9a14bc818bacd77f7b58fd3e40a5ac55c4e55e3109aaa0e2fe420688b  test/reader-private-generation.oracle.test.ts
 ```
+
+
+### CI follow-up FMT-1
+
+The application source cut above remains unchanged except for the formatting
+entry and its bootstrap regression test. CI caught an ordering defect in the
+runner repair: a baseline partition patched installed dependencies after the
+plan fingerprinted them. The wrapper now leaves baseline dependencies intact
+and bootstraps classifications only in mutation mode. The complete manifest
+check remains strict. Native RED/GREEN entry evidence and the two replacement
+source hashes are in `oracle-classifications-190.md` under the CI follow-up.
+No application behavior, migration, API promise or oracle budget changed.

@@ -364,3 +364,39 @@ lines. Git applies and reverses it to the same complete pinned runner bytes.
 The fresh19-test bootstrap/formatting/native-capture run verifies both patch
 orders, idempotence and strict pristine recovery. This is a format change to the
 patch data, not a change to the installed classifier or capture implementation.
+
+
+## CI follow-up: planned baseline bytes
+
+CI job142177461275 on PR215 exposed FMT-1 before any browser history executed.
+`formatting-oracles.ts` unconditionally applied the classification patch before
+`readBaselineScope` compared the installed dependencies with the planner's full
+input manifest. The planner had recorded pristine package bytes. The partition
+therefore correctly refused the added helper files and changed runner modules.
+This is a bootstrap-ordering defect, not a product or oracle-law failure.
+
+The wrapper now computes its existing baseline-mode selector before bootstrap.
+Only mutation mode applies classifications. Baseline mode uses its existing
+pristine derived runner and preserves installed bytes. The later parsed-mode
+comparison, complete manifest check, contexts, seeds, histories and budgets are
+unchanged. No manifest path or hash is exempted.
+
+Two ordinary native regressions execute the real entry in disposable fixtures.
+The baseline case reaches `Unknown baseline partition` before host startup and
+checks that the complete fixture package snapshot stays unchanged. On the old
+entry it reaches that same checkpoint but the snapshot gains the four helpers
+and changed runner bytes: `/private/tmp/blygger-ci-baseline-bootstrap-red.log`.
+The neighboring mutation case reaches the browser-selection checkpoint and
+requires the real bootstrap to change the package. This rejects disabling the
+bootstrap for every mode. These fixtures prove entry ordering without a browser
+or Linux cgroup. The rerun CI supplies the actual valid partition path.
+
+After the fix, `/private/tmp/blygger-ci-baseline-bootstrap-green.log` passes all
+21 protocol tests. The full UI suite passes365 tests. Type checks and oracle lint pass. The application, its
+migrations and classification implementation are unchanged. The following hashes
+supersede only these files in the earlier source cuts:
+
+```text
+f24732bc93a2b8a153908c44d1b774a6ba2d896f97a799fa25205637ef09b808  scripts/formatting-oracles.ts
+d2a6fc1d8485c8eee9f6daa9f1ae2470d6eae625b7a8a9e244fa874beea51c2b  test-ui/classification-patch.test.ts
+```
