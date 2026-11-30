@@ -420,3 +420,35 @@ history grammar, seed, assertions, contexts, per-candidate timeouts and complete
 result gate stay unchanged. The neighboring Studio shard keeps its35-minute
 ceiling. No application code or API promise changes. The rerun must complete
 the same352 candidates before this CI finding can close.
+
+
+## CI follow-up: blocked baselines and valid controls
+
+Run46523385964 on7138815bf42f7efcacab84f951415a411031ee92 completed the
+Studio paging shard:2160 checks twice;365 candidates (352 generated and13
+authored),283 law kills,82 compiler-invalid and no gaps or nondeterminism.
+The other Studio shard, formatting partitions and ordinary test jobs passed.
+Four auth mutation jobs then correctly refused compiler-invalid controls.
+Those refusals were not security law kills.
+
+The controls now retain references used only by the bypassed defense, and
+preserve TypeScript narrowing where later code needs it. Their runtime faults
+and intended receiving checkpoints stay the same. No security implementation,
+permission or API promise changes. Configured-project preflight validates each
+repaired source overlay; native verification must still produce a law kill.
+
+The intact multi-file raw-logging experiment also exposed compiler work on
+candidates whose every owning baseline was already failing. The runner now
+leaves those candidates blocked without compiling them. It still selects and
+reports them; passing owners retain the compiler and runtime gates. This does
+not convert a failing baseline into a pass or a blocked candidate into a kill.
+The separate type-valid single-file witness receives a registered law kill,
+while the intact multi-file experiment is recorded as manual baseline RED.
+The native compound experiment completes under its existing180-second limit
+in `/private/tmp/blygger-auth-compound-blocked-final-20261130.log`.
+
+The complete365-test UI suite, Worker/UI/oracle type checks, oracle lint and
+migration/registry accounting pass with the updated pinned-runner hashes.
+Fresh bootstrap tests remain part of that UI suite. Remaining auth controls
+and the final CI run are recorded in the PR's checks; an interrupted or
+provisional run is not credited as successful evidence.

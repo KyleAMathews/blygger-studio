@@ -225,7 +225,7 @@
          const owners = ownersOf(mutant)
          const targets = targetsOf(mutant, baseline, owners, oracleFiles)
 -        const decided = owners.size === 0 || targets.oracleTargets.length === 0
-+        const typeValidity = owners.size > 0 ? await typeValidator.validate(mutant) : undefined
++        const typeValidity = owners.size > 0 && blockersOf(owners).length < owners.size ? await typeValidator.validate(mutant) : undefined
 +        const decided = typeValidity?.status === `compile-invalid` || owners.size === 0 || targets.oracleTargets.length === 0
          const unchanged = !decided && changesNothing(mutant, targets)
          if (unchanged) evidence.unchanged += 1
