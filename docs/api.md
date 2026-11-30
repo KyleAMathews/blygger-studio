@@ -280,6 +280,9 @@ take either complete ordering. The successful reply uses the same visibility
 decision as the replacement, so an entry visible to that save may appear in its
 receipt even if it becomes private before the receipt arrives. A later read
 applies the visibility at that read.
+The [decision record](shelf-decisions.md) preserves the authorities for these
+rules. Unresolvable caller references are dropped before assigning the visible
+slots around retained hidden entries; they cannot move those entries.
 
 Rules:
 

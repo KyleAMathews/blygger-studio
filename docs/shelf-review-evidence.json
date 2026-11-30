@@ -1,0 +1,336 @@
+{
+  "description": "Portable extracts from executed native local-D1 oracle reports. Raw per-run reports remain local; CI uploads the complete report on every shelf-gate run. This bounded campaign is not exhaustive.",
+  "reviewedCommit": "c38e85884998fd7a58eacfe7d1d9cdb666b3515f",
+  "date": "2026-11-30",
+  "reproduce": "pnpm run test:oracles:shelf",
+  "files": {
+    "src/api.ts": "4c7f9333145730930d32794c51a94fb7b824ee99e80e308f0526295ccadd6077",
+    "src/shelf.ts": "d25d75723359ada2cc1d92191baa7116bbbbc53e623a39aa9dae5f38530c551b",
+    "test/shelf.oracle.test.ts": "f46e09179b7c6e88a9e546019d9b70ff6b41e73fbc553852ace8f0741e038227",
+    "test/shelf-oracle-model.ts": "4e9d32ad8cabf8fd9d8d8fcadf9791e21935c1552c94528c4585b8159a2aedf2",
+    "scripts/run-shelf-oracles.ts": "00dfa42fa7932fe2ee94672eeffd406e8315acdd292b2a5c7ef2abd467ee0301"
+  },
+  "unchangedProductionRed": {
+    "run": {
+      "id": "41d2e6790f85",
+      "inputs": "1 source files, 1 oracle files, 0 ordinary test files, 0 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+    },
+    "baseline": [
+      {
+        "file": "test/shelf.oracle.test.ts",
+        "ordinary": false,
+        "failure": "private-scope-shelf > manager; public/private/withdrawn/draft; stored 0,1; given 2,0; current; settled: OracleViolation: private-scope-shelf violated at checkpoint \"owner after\" (law: shelf replacement preserves the caller-visible portion).",
+        "passed": 631,
+        "failed": 20,
+        "skipped": 0
+      }
+    ],
+    "production": "c38e858; only oracle/model extended before this run",
+    "blockedSampleIsNotKillEvidence": true,
+    "counterexample": {
+      "caller": "manager without owner:private",
+      "stored": [
+        "A public",
+        "P private"
+      ],
+      "given": [
+        "W withdrawn",
+        "A public"
+      ],
+      "expectedOwnerAfter": [
+        "A",
+        "P"
+      ],
+      "actualOwnerAfter": [
+        "P",
+        "A"
+      ],
+      "checkpoint": "owner after"
+    },
+    "receivingPath": "createOwnerApi, native local D1, GET/PUT /shelf; seven real POST /items/{id}/publish events pass"
+  },
+  "repairedGreen": {
+    "run": {
+      "id": "3c6fe73afefc",
+      "inputs": "2 source files, 1 oracle files, 0 ordinary test files, 8 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+    },
+    "baseline": [
+      {
+        "file": "test/shelf.oracle.test.ts",
+        "ordinary": false,
+        "passed": 651,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "nondeterministic": [],
+    "provisional": false,
+    "results": [
+      {
+        "id": "authored:shelf-refuses-first-save",
+        "source": "src/shelf.ts",
+        "function": "replaceShelf",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; private/public/draft; stored ; given empty; current; settled; initial revision 0"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-reclassifies-success-receipt",
+        "source": "src/api.ts",
+        "function": "putShelfOperation",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-success-exposes-hidden-anchors",
+        "source": "src/api.ts",
+        "function": "putShelfOperation",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > manager; private/public/private; stored 0,1; given 1,0,1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-confuses-reference-origins",
+        "source": "src/api.ts",
+        "function": "isOwn",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/imported/other origin; stored 0,1,2; given 2,0,1,2; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-admits-withdrawn-reference",
+        "source": "src/shelf.ts",
+        "function": "resolvesSql",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/draft; stored 0,1; given 2,0; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-drops-retained-tombstone",
+        "source": "src/shelf.ts",
+        "function": "resolvesSql",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; retained tombstone/public/private; stored 0,1; given 1,0,1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-unresolved-entry-takes-hidden-slot",
+        "source": "src/api.ts",
+        "function": "putShelfOperation",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > manager; public/private/withdrawn/draft; stored 0,1; given 2,0; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-refuses-present-zero-row",
+        "source": "src/shelf.ts",
+        "function": "replaceShelf",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; private/public/draft; stored ; given empty; current; settled; initial revision 0"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      }
+    ],
+    "specializedGate": "verified 8 killed controls; exit0"
+  },
+  "priorTransitiveOwnershipEvidence": {
+    "commit": "c38e85884998fd7a58eacfe7d1d9cdb666b3515f",
+    "run": {
+      "id": "11d00ede807e",
+      "inputs": "2 source files, 2 oracle files, 0 ordinary test files, 5 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+    },
+    "baseline": [
+      {
+        "file": "test/shelf.oracle.test.ts",
+        "ordinary": false,
+        "passed": 413,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "results": [
+      {
+        "id": "api.ts:M1638",
+        "function": "isOwn",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      },
+      {
+        "id": "api.ts:M1639",
+        "function": "isOwn",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      },
+      {
+        "id": "api.ts:M1640",
+        "function": "isOwn",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      },
+      {
+        "id": "api.ts:M1641",
+        "function": "visibleShelf",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      },
+      {
+        "id": "api.ts:M1642",
+        "function": "visibleShelf",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      },
+      {
+        "id": "api.ts:M1643",
+        "function": "visibleShelf",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      },
+      {
+        "id": "api.ts:M1644",
+        "function": "visibleShelf",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      },
+      {
+        "id": "api.ts:M1648",
+        "function": "shelfAs",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      },
+      {
+        "id": "api.ts:M1649",
+        "function": "shelfAs",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/public/private; stored 0,1; given 1,0,1; current; settled"
+        ]
+      }
+    ],
+    "interpretation": "All nine helper mutations killed by private-scope-shelf in test/shelf.oracle.test.ts despite no separate helper owns annotations. Installed owners.mjs follows the static reference tree."
+  },
+  "preservation": {
+    "oldHistoriesRetained": 403,
+    "oldModelOrderingComparisons": 806,
+    "changedExistingOutputs": "Only newly observed conflictMessage; all other old-model outputs equal",
+    "unresolvedHistoriesAdded": 225,
+    "realPublishEvents": 7
+  },
+  "gateClassifier": {
+    "beforeFix": "Successful generic child plus one unowned result exited 0",
+    "afterFix": [
+      {
+        "name": "actual-eight-kills",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "name": "unowned",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "name": "missing",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "name": "duplicate",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "name": "unexpected",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "name": "crashed",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      }
+    ],
+    "boundary": "Child execution and report fixtures controlled by a task-local node preload, no production or oracle substitution"
+  },
+  "surrounding": {
+    "ordinary": {
+      "files": [
+        "test/shelf.test.ts",
+        "test/private-notebook.test.ts",
+        "test/private-resources.test.ts",
+        "test/private-surface.test.ts",
+        "test/private-outer-errors.test.ts"
+      ],
+      "passed": 49,
+      "failed": 0
+    },
+    "typecheck": "passed",
+    "changedFileEslint": "passed",
+    "diffWhitespace": "passed"
+  },
+  "limits": [
+    "Finite constructed histories, five caller classes, one replacement/replay/save-back and two controlled D1 overlap seams",
+    "No deployed replica guarantee, real-token authentication guarantee, or arbitrary concurrent withdrawal guarantee",
+    "SQL events isolate taint/private seams; seven additional real private-publish events use actual item revision and route receipt",
+    "The mutation campaign explicitly selects eight authored controls, not all possible operators in the two source files"
+  ],
+  "controlPatchValidation": {
+    "matchingControls": 8,
+    "exactlyOnce": 8,
+    "deliberatelyStaleFindVariants": 8,
+    "refused": 8
+  }
+}

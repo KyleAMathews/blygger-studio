@@ -398,3 +398,146 @@ S01, S02 and S03 are complete. The final prep-pr ledger accounts for nine
 distinct items: six fixed and three separately retained duplicates. No required
 finding or optional choice remains open. This is a local verification verdict;
 the pushed head and required CI remain the later PR readiness gate.
+
+## External review evaluation — 2026-11-30
+
+The review found a real, pre-existing hidden-position bug and several lost
+distinctions in the migrated oracle. They are repaired. It did not establish
+that the original receipt fix was wrong. No further law decision is needed:
+[the decision record](shelf-decisions.md) preserves Kyle Mathews' maintainer
+role, exact merge/timing ruling, and explicit permission to create the oracle.
+It also restores Venkat Rao's session-85 ceiling attribution.
+
+This evaluation started on `c38e85884998fd7a58eacfe7d1d9cdb666b3515f`.
+The raw review and append-only working ledger remain task-local. The table
+below preserves every source claim and its final disposition. The
+[portable evidence extract](shelf-review-evidence.json) contains the executed
+RED, GREEN, counterexample, control results and source hashes. Historical
+sections above are phase records, not instructions to reuse their temp paths.
+
+### Law, experiment and inference
+
+For every restricted replacement, references that do not resolve take no
+visible slot around a hidden member. This follows from the API's quiet-drop
+rule combined with its hidden-position guarantee. The model already applied
+these rules in that order, but no history supplied an unresolved reference.
+The grammar now crosses five caller classes, five unresolved states, three
+hidden positions and three caller lists: **225 added histories**. The states
+are withdrawn own, unknown own, missing imported, unretained tombstone and
+missing subscription. Bad prefixes, bad tails and repeats distinguish the
+bug family from a patch for only the reviewer's withdrawn example.
+
+The extended oracle ran before production changed. On unchanged `c38e858`,
+**631 checks passed and 20 failed**, all at `owner after`. With owner shelf
+`[A, P]`, private P, and a restricted replacement `[W, A]`, withdrawn W
+incorrectly moved P to produce `[P, A]`; the model requires `[A, P]`.
+The same cause also affected unknown and unavailable imported references.
+All seven restored real private-publish events passed in this corrected RED
+run. An earlier fixture run omitted the item's mandatory revision and is
+excluded from product RED evidence.
+
+Production now resolves the deduplicated caller list before assigning visible
+slots. One SQL predicate supplies resolution for reads, this normalization,
+and the final atomic insert guard. The guard remains necessary when state
+changes after normalization. The successful receipt still uses the merge's
+captured hidden set, preserving the original complete-order repair.
+
+| Law and authority | Reachable histories and real path | Required observation cuts | Sensitivity |
+| --- | --- | --- | --- |
+| Quiet drop, qualified identity and hidden positions; API Shelf contract | Five unresolved states crossed with callers, ranks, order and repeats; native local D1 through `createOwnerApi` GET/PUT shelf | Caller before, replacement reply, owner after, caller read, stale replay, owner save-back and saved-back owner read | Original unresolved-before-merge defect restored as an authored control; withdrawn eligibility and retained-tombstone controls |
+| One complete ordering for overlapping save/private change; Kyle's recorded ruling | Both local D1 seams, private and tainted changes; SQL events plus seven real POST private-publish events across settled/overlapping histories | Publish receipt when applicable, seam, replacement reply and stored owner list judged together; subsequent read/replay use current visibility | Original fresh-reclassification control; hidden-receipt leak and qualified-origin controls |
+| Conditional revision, exact conflict and raw request ceiling; existing API and prior oracle | Stale/current, revision-zero present/absent rows, repeated inputs at 1,000 and 1,001, capacity and hidden overflow | Reply status/code/message/current list/revision, refusal leaves owner state intact, replay and exact save-back | Conflict-message and dedup-before-validation calibration; both legal-first-save controls |
+
+The repaired native run passes **651 checks in both baseline executions**,
+with zero nondeterminism. Registered laws kill **all eight authored controls**:
+the five existing controls and three for normalization/eligibility neighbors.
+There are zero gaps, crashes or unowned results. This is a focused campaign,
+not all possible operator mutations. All 403 old histories remain; 806
+old/new model comparisons across both orderings agree after excluding the
+newly observed conflict-message field. No previous model answer was weakened.
+
+The model, grammar, driver and exact trace check encode each row within the
+stated finite bounds. A negative control reaches its promised assertion for
+each repaired behavior. The limits remain one replacement/replay/save-back,
+five caller classes and two controlled D1 seams. Deployed replica behavior,
+real-token authentication and arbitrary concurrent withdrawal are not claimed.
+The ordinary build and **49 tests across five shelf/private suites** also pass.
+Typecheck, changed-file ESLint, migration inventory and whitespace checks pass.
+
+### Routine control gate and portable evidence
+
+`pnpm run test:oracles:shelf` runs the whole reviewed authored-control roster.
+The worker-oracles CI job runs that command and uploads its full reports as
+`shelf-oracle-evidence`. Missing required controls and malformed patches fail.
+After the generic runner succeeds, the shelf gate also requires every loaded
+control exactly once with outcome `killed`; a missing, duplicate, unexpected,
+unowned or crashed result fails. No source ownership loss can silently count
+as success.
+
+Independent review caught that last requirement in the first gate draft.
+A controlled successful child with one `unowned` report result exited zero
+before repair. The repaired gate accepts the actual eight-kill report and
+rejects all five report corruptions above. Missing/malformed reports fail
+through the same error path. Source re-review found no further issue.
+
+Every new run allocates its own canonical system temp directory. CI retains
+that directory until artifact upload; it does not use the RAM-temp wrapper
+that deletes its output on exit. Earlier fixed stdout paths violated the
+repository instruction. That historical fact cannot be undone; the new
+command and evidence policy prevent reuse. Versioned extracts and named
+decision quotations let reviewers inspect the evidence without this machine
+or this chat. The local report links above remain historical provenance only.
+
+The added work is one batched resolution SELECT for a nonempty restricted
+merge containing hidden references, with indexed eligibility lookups per
+deduplicated caller reference. It does not add per-entry round trips, polling
+work, writes or GET statements. No deployed D1-insights measurement was taken.
+The earlier no-added-read statement described only the original receipt fix;
+it does not describe this subsequent normalization repair.
+
+### Lossless finding account
+
+| ID | Source claim | Technical verdict and evidence | Disposition / PR action | Lasting value |
+| --- | --- | --- | --- | --- |
+| A00 | Original API receipt fix adds no bug; review ran nothing | Consistent with the original RED/GREEN and current finite evidence. Source-only review cannot prove absence of all bugs. | `stale`: retain the original repair; repair the separately found pre-existing defect | Keep correctness claims bounded to actual experiments |
+| B01 | Unresolved reference consumes a slot and shifts private P | Confirmed: 20 native owner-order failures on unchanged production; repaired GREEN and original-defect control | `fixed-now`: normalize before slot assignment | Cross eligibility with rank, caller, duplicates and qualified identity |
+| B01-age | Defect predates this PR | The merge and insertion eligibility block are unchanged from the base; age does not excuse it | `duplicate` of B01, with age retained | Separate regression attribution from repair duty |
+| L01-message | Migrated oracle stopped comparing the 409 message | Confirmed from the base driver; exact message observation and corruption calibration restored | `fixed-now` | Preserve all migrated public observations |
+| L01-dedupe | Distinct oversized entries lost the before-dedup distinction | Confirmed; repeated 1,000/1,001 boundary histories and wrong-dedup calibration now run | `fixed-now` | Raw request size and stored unique size are separate |
+| L02 | SQL-only private changes lost the real private-publish receiving path | Confirmed for this owner, although other suites still test publishing. Seven actual publish events now pass through the same model/check | `fixed-now` | Keep isolated schedule seams and actual route witnesses |
+| L03-authority | Timing law was the agent's ruling alone | False authority premise: Kyle identified himself as maintainer and explicitly selected either complete ordering before code changed | `accepted-design`: preserve the adopted law and version its provenance | Do not reopen a settled maintainer decision |
+| L03-docscope | Absolute private-access prose conflicts with save-first receipt timing | The comment omitted the approved operation-relative observation rule | `fixed-now`: clarify comment and link the decision; classifier unchanged | Visibility time must name its observation cut |
+| L03-citation | Venkat's session-85 citation disappeared | Confirmed; source attribution restored and base source linked in the decision record | `fixed-now` | Retain earlier authority alongside the later timing decision |
+| L04 | Helpers omitted from owns may never be mutated | Conditional concern refuted: installed ownership follows static references; nine executed helper mutations are killed by this shelf owner | `refuted`: no redundant owns declarations | Portable extract retains four visibleShelf, two shelfAs and three isOwn kills |
+| L05 | Five authored controls lack a routine script or CI job | Confirmed at c38; new strict package/CI gate runs all eight and retains full results | `fixed-now` | Textual control drift and ownership loss must fail visibly |
+| L06-evidence | Only machine-local logs and chat decisions support review | Confirmed accessibility gap; portable result extract and explicit named decisions now versioned, full future CI reports uploaded | `fixed-now` | Separate public evidence from local provenance |
+| L06-paths | Fixed temp log paths violate instructions | Confirmed historical stdout-path violation; all new runs use unique directories and the canonical gate enforces that practice | `fixed-now` for future execution; historical violation acknowledged | Never reuse a fixed capture path |
+| L07 | New tests require permission and the record omits it | The permission rule is real. Kyle explicitly requested the new shelf oracle before creation; the record now quotes that request | `accepted-design`: keep authorized files; repair provenance | Audit actual authorization, not its absence from one old note |
+| N01 | Model filters before merge, production after; missing grammar connects them | Correct causal explanation shared with B01; now generated rather than only pinned | `duplicate` of B01 | Preserve the relational cause, not only the reported trace |
+| N02 | Lost publish path/unrun controls resemble session-19 false-green checks | Useful analogy for L02/L05; the shelf API itself did run, so this does not show every check bypassed production | `duplicate` of L02/L05, with the limit retained | A real receiving witness and routine sensitivity gate serve different purposes |
+| N03 | Venkat's new approval is required before merge | No cited rule reserves this client-contract decision to Venkat. The needed maintainer ruling already exists from Kyle | `refuted`: no new approval gate | Distinguish named prior authority from exclusive authority |
+
+Three collateral items remain separate: **E01** restored-publish fixture
+revision omission, **E02** invalid empty authored replacement, and **SG01**
+the gate's initial acceptance of unowned results. All three are `fixed-now`;
+their first failures are harness/gate evidence, not product RED or GREEN.
+
+The final source audit accounts for **17 raw items: 9 fixed, 2 accepted-design,
+2 refuted, 3 duplicates and 1 stale**. All three collateral items are fixed.
+There is no confirmed-open item, deferred repair, or unresolved law decision.
+
+### Reviewer assessment and readiness
+
+Hire with reservations. The reviewer found a precise causal counterexample,
+correctly separated its age from the PR's original fix, and found useful lost
+observations and receiving-path coverage. The proposed normalization repair
+was right but narrower than the required own/imported eligibility family.
+The source-only review supplied no executed evidence, did not check ownership
+semantics, and treated missing decision provenance as missing authorization.
+Prioritizing a supposed Venkat-only approval above the reproducible rank bug
+was not supported. The review was useful; its authority and tool assumptions
+needed verification.
+
+Local implementation and oracle repair are complete within the bounds above.
+PR readiness still requires the final pushed head and its required CI; the
+prior green c38 run cannot establish readiness for these new changes.

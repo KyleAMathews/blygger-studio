@@ -7,6 +7,9 @@
 // - a **hidden item** is a private item, or a draft whose working copy is
 //   private-tainted. It answers as an id that does not exist (law 1) and is in
 //   no list or count (law 2).
+//   Each operation evaluates visibility at its observation. A shelf save's
+//   receipt uses the same captured visibility as its merge; see docs/api.md,
+//   Shelf, and docs/shelf-decisions.md for the adopted overlap rule.
 // - a **hidden working copy** is the tainted working copy of a public or withdrawn
 //   item. The item stays visible as its latest public version (Q2, session 85).
 //

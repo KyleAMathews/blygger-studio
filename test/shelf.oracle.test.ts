@@ -15,6 +15,10 @@
  * fill the remaining positions in caller order. Short lists close unused
  * positions, and overflow beyond 1,000 drops the caller's tail. Hidden means a
  * private item or private-tainted draft, not a public item's hidden working copy.
+ * Caller references that do not resolve are dropped before ranks are assigned;
+ * an unknown or withdrawn entry cannot take a visible slot from a hidden one.
+ * The 1,000-entry request limit applies before deduplication. A stale reply
+ * retains its documented conflict message as well as its code and current list.
  *
  * For every settled shelf command, a manager replaces its visible portion,
  * hidden members retain their places, the owner/private manager replaces the
@@ -32,6 +36,9 @@
  * The driver delivers a fixture event after a shelf read or before mutation;
  * a combined operation receives the event before that operation. No timer,
  * fabricated answer, provider service or production binding sets the schedule.
+ * Private changes also run through POST /items/{id}/publish, including the
+ * read-then-publish-then-save history. Its receipt and the later shelf trace
+ * witness the real route; SQL events separately isolate the two D1 seams.
  *
  * A pure rank-based array model predicts every compared observation from the
  * fixture and command. The driver seeds disposable D1 rows, calls createOwnerApi
@@ -42,7 +49,7 @@
  * save advances each from its starting revision.
  * Visibility-state construction is fixture setup;
  * generation provenance and token authentication have their own oracles.
- * Limits: five authority classes, held resolving references, one replacement
+ * Limits: five authority classes, own and imported references, one replacement
  * with replay/save-back and two local D1 scheduling seams. Deployed replica behavior and
  * arbitrary malformed input are not established here.
  */
@@ -56,16 +63,16 @@ import { completed, exactTrace, type Observe } from './network-oracle-observatio
 import {
   hiddenShelfItem, scopesFor, seesNotebook, shelfLabel, shelfModel, shelfPlans,
   shelfPlanName, shelfRacePlans, shelfCeiling, type ShelfItem, type ShelfPlan,
-  type ShelfReply, type ShelfView, type ShelfOrder,
+  unresolvedShelfItems, type ShelfReply, type ShelfView, type ShelfOrder,
 } from './shelf-oracle-model.ts';
 
 const SUB = 'shelf-oracle-sub';
 const id = (index: number) => (index + 1).toString(32).padStart(26, '0');
 const marker = (index: number) => `shelf-fixture-words-${index}`;
-const imported = (item: ShelfItem) => item === 'imported' || item === 'other origin' || item === 'retained tombstone';
+const imported = (item: ShelfItem) => ['imported', 'other origin', 'retained tombstone', 'missing imported', 'unretained tombstone', 'missing subscription'].includes(item);
 // Imported fixtures deliberately collide with an own remote ID and each other.
 const entry = (plan: ShelfPlan, index: number) => ({
-  sub: plan.items[index] === 'other origin' ? `${SUB}-other` : imported(plan.items[index]) ? SUB : '~own',
+  sub: plan.items[index] === 'missing subscription' ? `${SUB}-missing` : plan.items[index] === 'other origin' ? `${SUB}-other` : imported(plan.items[index]) ? SUB : '~own',
   remoteId: id(plan.remoteIds?.[index] ?? (imported(plan.items[index]) ? 1 : index)),
 });
 
@@ -82,9 +89,10 @@ async function seed(plan: ShelfPlan) {
     db.prepare("INSERT INTO subscriptions(id,kind,origin,feed_url,title,created) VALUES(?,'blyg','https://other-shelf.example/','https://other-shelf.example/feed.xml','Other shelf fixture',?)").bind(`${SUB}-other`, at),
   ];
   plan.items.forEach((item, index) => {
+    if (item === 'unknown' || item === 'missing imported' || item === 'missing subscription') return;
     if (imported(item)) {
       statements.push(db.prepare("INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,observed_at,content_md,content_html,pinned_version_retained) VALUES(?,?,'fragment',?,1,?,?,?,?)")
-        .bind(entry(plan, index).sub, entry(plan, index).remoteId, item === 'retained tombstone' ? 'tombstone' : 'current', at, marker(index), `<p>${marker(index)}</p>`, item === 'retained tombstone' ? 1 : null));
+        .bind(entry(plan, index).sub, entry(plan, index).remoteId, item === 'retained tombstone' || item === 'unretained tombstone' ? 'tombstone' : 'current', at, marker(index), `<p>${marker(index)}</p>`, item === 'retained tombstone' ? 1 : null));
       return;
     }
     const status = item === 'tainted draft' ? 'draft' : item === 'tainted public' ? 'public' : item;
@@ -142,9 +150,9 @@ function scheduledDb(db: D1Database, plan: ShelfPlan, change: () => Promise<void
 type Answer = { status: number; text: string; body: Record<string, any> | null };
 function receiver(cookie: string, plan?: ShelfPlan) {
   const app = new Hono().route('/api', createOwnerApi(plan?.caller !== 'owner' && plan ? { scope: scopesFor(plan.caller), clientId: 'shelf-oracle', userId: 'owner' } : undefined));
-  return async (method: string, body?: unknown, database = env.DB): Promise<Answer> => {
+  return async (method: string, body?: unknown, database = env.DB, path = '/shelf'): Promise<Answer> => {
     const ctx = createExecutionContext();
-    const response = await app.fetch(new Request('https://example.com/api/shelf', {
+    const response = await app.fetch(new Request(`https://example.com/api${path}`, {
       method, headers: { cookie, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }), { ...env, DB: database, API_READ_LIMIT: '100000', API_WRITE_LIMIT: '100000', API_DELEGATED_READ_LIMIT: '100000', API_DELEGATED_WRITE_LIMIT: '100000' }, ctx);
     await waitOnExecutionContext(ctx);
@@ -182,6 +190,7 @@ const view = (plan: ShelfPlan, answer: Answer, owner = false): ShelfView => ({ s
 function reply(plan: ShelfPlan, answer: Answer, owner = false): ShelfReply {
   return {
     status: answer.status, code: answer.body?.code ?? null,
+    conflictMessage: answer.status === 409 ? answer.body?.message ?? null : null,
     entries: labels(plan, answer.body?.entries), current: labels(plan, answer.body?.details?.current?.entries),
     revision: answer.body?.revision ?? answer.body?.details?.current?.revision ?? null, protectedMentions: protectedMentions(plan, answer, owner),
   };
@@ -196,6 +205,12 @@ async function drive(plan: ShelfPlan, observe: Observe) {
     const change = async () => {
       if (!plan.change) return;
       const db = env.DB, index = plan.change.item;
+      if (plan.change.via === 'publish route') {
+        const item = await owner('GET', undefined, env.DB, `/items/${id(index)}`);
+        const published = await owner('POST', { visibility: 'private', expectedRevision: item.body?.revision }, env.DB, `/items/${id(index)}/publish`);
+        observe('private publish receipt', { status: published.status, privateVersion: published.body?.privateVersion ?? null });
+        return;
+      }
       if (plan.change.to === 'private') await db.batch([
         db.prepare("UPDATE items SET status = 'private', revision = revision + 1 WHERE id = ?").bind(id(index)),
         db.prepare('INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES(?,1,?,?,?)').bind(id(index), marker(index), `<p>${marker(index)}</p>`, '2026-11-30T00:00:00.000Z'),
@@ -225,6 +240,7 @@ function expected(plan: ShelfPlan, order: ShelfOrder = 'private change first', s
   return [
     { checkpoint: 'owner before', value: model.before },
     { checkpoint: 'caller read', value: model.read },
+    ...(plan.change?.via === 'publish route' ? [{ checkpoint: 'private publish receipt', value: { status: 200, privateVersion: 1 } }] : []),
     { checkpoint: 'write seam', value: seam },
     { checkpoint: 'replacement reply', value: model.reply },
     { checkpoint: 'owner after', value: model.after },
@@ -235,9 +251,9 @@ function expected(plan: ShelfPlan, order: ShelfOrder = 'private change first', s
   ];
 }
 const driver = (plan: ShelfPlan, observe: Observe) => completed(observe, () => drive(plan, observe));
-const authority = 'Decision by Kyle Mathews (GitHub KyleAMathews), 2026-11-30: merging is permitted when the shelf contains private items; a restricted token replaces its visible portion and preserves hidden members. An overlapping save and private change may take either complete ordering. Existing shelf law 8, sealed-content-build-plan §1 0f; docs/api.md Shelf.';
+const authority = 'Decision by Kyle Mathews (GitHub KyleAMathews), 2026-11-30: merging is permitted when the shelf contains private items; a restricted token replaces its visible portion and preserves hidden members. An overlapping save and private change may take either complete ordering. Existing shelf law 8, sealed-content-build-plan §1 0f; Venkat Rao (GitHub vgururao), 2026-11-24 (session 85): no product cap, technical ceiling 1,000 on the stored list; docs/api.md Shelf.';
 const law = 'shelf replacement preserves the caller-visible portion';
-const states = ['owner', 'reader', 'manager', 'private reader', 'private manager', 'private member', 'tainted draft member', 'draft member', 'public tainted copy', 'empty replacement', 'capacity', 'stale revision', 'trailing hidden anchor', 'separated hidden anchors', 'shared origin IDs', 'never-written shelf', 'written empty shelf', 'present zero revision row', 'missing revision row'];
+const states = ['owner', 'reader', 'manager', 'private reader', 'private manager', 'private member', 'tainted draft member', 'draft member', 'public tainted copy', 'empty replacement', 'capacity', 'stale revision', 'trailing hidden anchor', 'separated hidden anchors', 'shared origin IDs', 'never-written shelf', 'written empty shelf', 'present zero revision row', 'missing revision row', ...unresolvedShelfItems.map(item => `unresolvable ${item}`), 'repeated request at ceiling', 'repeated request over ceiling', 'private publish route'];
 function reached(plan: ShelfPlan, trace: readonly Observation[]) {
   if (!trace.some(event => event.checkpoint === 'replacement reply')) return [];
   return [plan.caller,
@@ -255,11 +271,15 @@ function reached(plan: ShelfPlan, trace: readonly Observation[]) {
     ...(!plan.stored.length && (plan.initialRevision ?? 1) === 1 ? ['written empty shelf'] : []),
     ...(plan.initialRevision === 0 && !plan.missingRevisionRow ? ['present zero revision row'] : []),
     ...(plan.missingRevisionRow ? ['missing revision row'] : []),
+    ...unresolvedShelfItems.filter(item => plan.given.some(index => plan.items[index] === item)).map(item => `unresolvable ${item}`),
+    ...(plan.given.length === shelfCeiling && new Set(plan.given).size === 1 ? ['repeated request at ceiling'] : []),
+    ...(plan.given.length > shelfCeiling && new Set(plan.given).size === 1 ? ['repeated request over ceiling'] : []),
+    ...(plan.change?.via === 'publish route' && trace.some(event => event.checkpoint === 'private publish receipt') ? ['private publish route'] : []),
   ];
 }
 oracleProperty({
   id: 'private-scope-shelf', owns: ['src/shelf.ts', 'src/api.ts#putShelfOperation', 'src/api.ts#getShelfOperation'],
-  law: { statement: 'For every settled shelf replacement, the caller replaces its visible portion in order while existing hidden members retain their places; success advances revision once, refusal changes no shelf state, and every returned list respects notebook visibility and the 1,000-entry ceiling.', authority, limits: 'Five authority classes; resolving own and imported references; settled D1 state. Item lifecycle and arbitrary malformed-input validation are separate contracts.' },
+  law: { statement: 'For every settled shelf replacement, the caller replaces its visible portion in order while existing hidden members retain their places; success advances revision once, refusal changes no shelf state, and every returned list respects notebook visibility and the 1,000-entry ceiling.', authority, limits: 'Five authority classes; own and imported references, including ones dropped because they do not resolve; settled D1 state. Other item lifecycle changes and arbitrary malformed-input validation are separate contracts.' },
   histories: { enumerated: shelfPlans, states }, label: shelfPlanName, model: plan => expected(plan), driver, reached,
   check: (_plan, trace, model) => exactTrace(trace, model, law),
   calibrations: [
@@ -267,18 +287,20 @@ oracleProperty({
     { name: 'GET exposes a hidden identity outside entries', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'manager' && plan.items[0] === 'private' && plan.stale) }, corrupt: trace => trace.map(event => event.checkpoint === 'caller read' ? { ...event, value: { ...(event.value as ShelfView), protectedMentions: [shelfLabel(0)] } } : event) },
     { name: 'stale replay advances revision again', law, history: { enumerated: 0 }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after replay' ? { ...event, value: { ...(event.value as ShelfView), revision: 3 } } : event) },
     { name: 'empty owner GET returns no entries array', law, history: { enumerated: 2 }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after' ? { ...event, value: { ...(event.value as ShelfView), entries: null } } : event) },
+    { name: 'conflict loses its documented message', law, history: { enumerated: 0 }, corrupt: trace => trace.map(event => event.checkpoint === 'stale replay' ? { ...event, value: { ...(event.value as ShelfReply), conflictMessage: 'different conflict' } } : event) },
+    { name: 'deduplication before request validation accepts an oversized list', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'owner' && plan.given.length > shelfCeiling && new Set(plan.given).size === 1) }, driver: (plan, observe) => completed(observe, () => drive({ ...plan, given: [...new Set(plan.given)] }, observe)) },
   ],
 });
 const atomicLaw = 'overlapping shelf operations have one complete ordering';
 oracleProperty({
   id: 'shelf-visibility-atomicity', owns: ['src/shelf.ts', 'src/api.ts#putShelfOperation'],
   law: { statement: 'For every overlapping restricted shelf save and private change, the complete reply and committed owner list match one whole serial ordering of those two operations, never a mixture of orders across observations.', authority, limits: 'One draft becoming private or private-tainted, delivered after a shelf read or before native mutation in disposable local D1. No deployed-replica or liveness claim.' },
-  histories: { enumerated: shelfRacePlans, states: ['private after shelf read', 'private before write', 'tainted draft after shelf read', 'tainted draft before write'] },
+  histories: { enumerated: shelfRacePlans, states: ['private after shelf read', 'private before write', 'tainted draft after shelf read', 'tainted draft before write', 'private publish route'] },
   label: shelfPlanName,
   model: plan => (['save first', 'private change first'] as ShelfOrder[]).flatMap(order =>
     (plan.change?.when === 'after shelf read' ? ['after shelf read', 'before combined write'] : ['before write']).map(seam => expected(plan, order, seam))),
   driver,
-  reached: (plan, trace) => trace.some(event => event.checkpoint === 'write seam' && event.value !== null) ? [`${plan.change!.to} ${plan.change!.when}`] : [],
+  reached: (plan, trace) => trace.some(event => event.checkpoint === 'write seam' && event.value !== null) ? [`${plan.change!.to} ${plan.change!.when}`, ...(plan.change?.via === 'publish route' && trace.some(event => event.checkpoint === 'private publish receipt') ? ['private publish route'] : [])] : [],
   check: (_plan, trace, allowed) => {
     const judgments = allowed.map(model => exactTrace(trace, model, atomicLaw));
     return judgments.find(result => result.kind === 'pass') ?? judgments[0];
