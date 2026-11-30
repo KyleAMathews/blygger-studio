@@ -7,6 +7,12 @@ import { expect, it } from 'vitest';
 it('0065 carries marks from provenance over to private_taint, and marks nothing else', async () => {
   await env.DB.prepare('DROP TRIGGER agentic_draft_follows_hidden').run();
   await env.DB.prepare('DROP TRIGGER change_items_update').run();
+  // Later migrations can reference this column too. Restore the actual prior
+  // INSERT/DELETE triggers before recreating the pre-0065 schema.
+  for (const name of ['change_items_insert','change_items_delete']) {
+    const previous = env.TEST_MIGRATIONS.filter(m => Number.parseInt(m.name,10)<65).flatMap(m => m.queries).reverse().find(sql => sql.includes(`CREATE TRIGGER ${name}\n`))!;
+    await env.DB.batch([env.DB.prepare(`DROP TRIGGER ${name}`),env.DB.prepare(previous)]);
+  }
   await env.DB.prepare('ALTER TABLE items DROP COLUMN private_taint').run();
   const at = '2026-11-20T00:00:00Z';
   const drawn = (isPrivate: boolean) => JSON.stringify([{ sources: [{ id: 'source', version: 1, ...(isPrivate ? { private: true } : {}) }], model: 'm', at }]);

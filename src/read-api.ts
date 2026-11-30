@@ -137,7 +137,7 @@ const getSubscriptionOperation = async (context: OperationContext, input: Operat
   return sub ? success(subscriptionResource(sub)) : failure('not-found', { error: "not found" });
 };
 const listHoppersOperation = async (context: OperationContext, input: OperationInput) => success(await cursorPage<HopperRow, ReturnType<typeof hopperResource>>(context.env.DB, input.query, {
-  name: 'hoppers', domains: ['hoppers'], sql: 'SELECT * FROM hoppers',
+  name: 'hoppers', domains: ['hopper_catalog'], sql: 'SELECT * FROM hoppers',
   order: [{ column: 'created', direction: 'asc' }, { column: 'id', direction: 'asc' }], project: rows => rows.map(hopperResource),
 }));
 /** A hopper's own private or tainted members, left out for an access without owner:private. */
@@ -153,7 +153,7 @@ const listHopperMembershipsOperation = async (context: OperationContext, input: 
   return success(await cursorPage<HopperItemRow, ReturnType<typeof membershipResource> & { item: ReturnType<typeof importedResource> | null }>(context.env.DB, input.query, {
     // A restricted list leaves hidden members out, so it depends on their visibility: a member's
     // status or taint change moves `hoppers` (migration 0065), and an unrelated edit expires nothing (law 7).
-    name: 'hopper-memberships', filters: [input.path.id, seesPrivate(context.access)], domains: ['hoppers', 'reading', 'subscriptions'],
+    name: 'hopper-memberships', filters: [input.path.id, seesPrivate(context.access)], domains: ['hoppers', 'subscriptions'],
     sql: `SELECT * FROM hopper_items WHERE hopper_id = ?${seesPrivate(context.access) ? '' : HIDE_OWN_PRIVATE}`, binds: [input.path.id],
     order: [{ column: 'added_at', direction: 'desc' }, { column: 'subscription_id', direction: 'asc' }, { column: 'remote_id', direction: 'asc' }],
     project: async rows => {
@@ -206,7 +206,7 @@ const listInteractionsOperation = async (context: OperationContext, input: Opera
   const query = input.query, where: string[] = [], binds: (string | number)[] = [];
   for (const field of ['kind', 'id', 'at'] as const) if (query[field] !== undefined) { where.push(`${field} = ?`); binds.push(field === 'id' ? Number(query[field]) : query[field]); }
   return success(await cursorPage<InteractionRow, ReturnType<typeof interactionResource>>(context.env.DB, query, {
-    name: 'interactions', filters: [query.kind ?? null, query.id ?? null, query.at ?? null], domains: ['interactions', 'reading', 'subscriptions'],
+    name: 'interactions', filters: [query.kind ?? null, query.id ?? null, query.at ?? null], domains: ['interactions', 'imports', 'subscriptions'],
     sql: `SELECT * FROM interactions${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`, binds,
     order: [{ column: 'at', direction: 'desc' }, { column: 'id', direction: 'desc' }],
     project: async rows => (await withLabels(context.env.DB, rows)).map(interactionResource),
@@ -234,7 +234,7 @@ const listThumbsOperation = async (context: OperationContext, input: OperationIn
   const query = input.query, where: string[] = [], binds: (string | number)[] = [];
   for (const [field, column] of [['thumb', 'thumb'], ['at', 'at'], ['subscriptionId', 'subscription_id'], ['remoteId', 'remote_id']] as const) if (query[field] !== undefined) { where.push(`sig.${column} = ?`); binds.push(field === 'thumb' ? Number(query[field]) : query[field]); }
   return success(await cursorPage<{ thumb: 1 | -1; at: string; origin: string; remote_id: string; cursor_sub: string }, ReturnType<typeof thumbResource>>(context.env.DB, query, {
-    name: 'thumbs', filters: [query.thumb ?? null, query.at ?? null, query.subscriptionId ?? null, query.remoteId ?? null], binds, domains: ['signals', 'reading', 'subscriptions'],
+    name: 'thumbs', filters: [query.thumb ?? null, query.at ?? null, query.subscriptionId ?? null, query.remoteId ?? null], binds, domains: ['signals', 'thumb_labels', 'subscriptions'],
     sql: `SELECT sig.thumb, sig.at, sub.origin, sig.remote_id, sig.subscription_id AS cursor_sub FROM signals sig JOIN subscriptions sub ON sub.id = sig.subscription_id${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`,
     order: [{ column: 'at', direction: 'desc' }, { column: 'cursor_sub', direction: 'asc' }, { column: 'remote_id', direction: 'asc' }],
     project: async rows => (await withLabels(context.env.DB, rows)).map(row => thumbResource({ ...row, subscription_id: row.cursor_sub })),
@@ -418,7 +418,10 @@ const searchOperation = async (context: OperationContext, input: OperationInput)
     };
   };
   const searchable = !words.length || !!match;
-  if (searchable && source !== "imported" && !sub && drafts) {
+  // The same source choices own both SQL inclusion and cursor dependencies.
+  const ownSource = searchable && source !== "imported" && !sub;
+  const importedSource = searchable && source !== "mine";
+  if (ownSource && drafts) {
     // A clean published item's working copy is its published text, so one
     // match on i.content_md covers drafts, unpublished changes and the rest.
     const { from, where, binds } = searchSource('working', 'items i', 'i.id = d.item_id');
@@ -436,14 +439,14 @@ const searchOperation = async (context: OperationContext, input: OperationInput)
         FROM ${published.from} CROSS JOIN versions v ON v.item_id = i.id AND v.version = i.version
         WHERE i.status = 'public' AND ${hiddenWorkingCopySql('i')} AND i.kind IN ('fragment', 'thread')${published.where}` });
     }
-  } else if (searchable && source !== "imported" && !sub) {
+  } else if (ownSource) {
     const { from, where, binds } = searchSource('published', 'items i', 'i.id = d.item_id');
     parts.push({ binds, sql: `SELECT 'mine' AS source, i.id AS id, v.content_html AS html, i.version AS version, i.updated AS updated, i.kind AS kind,
         NULL AS subscription_id, NULL AS source_title, NULL AS origin, NULL AS draft_md, 0 AS is_private
       FROM ${from} CROSS JOIN versions v ON v.item_id = i.id AND v.version = i.version
       WHERE i.status = 'public' AND i.kind IN ('fragment', 'thread')${where}` });
   }
-  if (searchable && source !== "mine") {
+  if (importedSource) {
     // Exactly what resolveTarget will accept at publish, so the picker never
     // offers something the author then can't publish.
     const { from, where, binds } = searchSource('imported', 'imported_items ii', 'ii.subscription_id = d.subscription_id AND ii.remote_id = d.item_id');
@@ -455,7 +458,7 @@ const searchOperation = async (context: OperationContext, input: OperationInput)
   }
   type Row = { source: 'mine' | 'imported'; id: string; html: string | null; version: number; updated: string; kind: string; subscription_id: string | null; source_title: string | null; origin: string | null; is_private: number | null; draft_md: string | null };
   return success(await cursorPage(context.env.DB, { ...input.query, limit: input.query.limit ?? SEARCH_PAGE }, {
-    name: 'search', filters: [words, source, sub ?? null, order, drafts, withPrivate], domains: ['items', 'reading', 'subscriptions'],
+    name: 'search', filters: [words, source, sub ?? null, order, drafts, withPrivate], domains: ownSource ? importedSource ? ['items', 'imports', 'subscriptions'] : ['items'] : importedSource ? ['imports', 'subscriptions'] : [],
     // FTS drives the source, so separate cursor ranges would repeat the same MATCH.
     combineRanges: Boolean(match),
     sql: parts.length ? parts.map(part => part.sql).join(' UNION ALL ') : 'SELECT NULL AS source, NULL AS id, NULL AS updated, NULL AS subscription_id, 0 AS is_private WHERE 0',

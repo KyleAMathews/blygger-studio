@@ -45,7 +45,7 @@ beforeEach(async () => {
   // and reset only tables owned by this oracle, before running a new history.
   for (const sql of triggerDefinitions) await env.DB.prepare(sql.replace('CREATE TRIGGER ', 'CREATE TRIGGER IF NOT EXISTS ')).run();
   await env.DB.prepare('INSERT OR IGNORE INTO change_state(id) VALUES(1)').run();
-  await env.DB.prepare("UPDATE change_state SET epoch=lower(hex(randomblob(16))),items=0,reading=0,subscriptions=0,hoppers=0,signals=0,settings=0,feed=0,mentions=0,responses=0,interactions=0,browse=0,shelf=0 WHERE id=1").run();
+  await env.DB.prepare("UPDATE change_state SET epoch=lower(hex(randomblob(16))),items=0,reading=0,subscriptions=0,hoppers=0,signals=0,settings=0,feed=0,mentions=0,responses=0,interactions=0,browse=0,shelf=0,marks=0,imports=0,hopper_catalog=0,imported_memberships=0,imported_signals=0,thumb_labels=0 WHERE id=1").run();
   await env.DB.batch(['versions','media','items','settings','hopper_items','signals','read_state','imported_items','subscriptions','hoppers','mentions_in','mentions_out','interactions','browse_log','shelf','shelf_revision','item_syndication'].map(table => env.DB.prepare(`DELETE FROM ${table}`)));
   await clearArtifacts();
 });
@@ -314,8 +314,8 @@ function sourceDomains(action: SourceAction): string[] {
     case 'draft-change': case 'autosave': return ['items'];
     case 'subscribe': case 'rename-source': return ['subscriptions', 'reading', 'hoppers', 'feed'].sort();
     case 'poll-diagnostics': case 'etag-set': case 'etag-clear': return ['subscriptions'];
-    case 'import-old': case 'retype-import': case 'delete-import': return ['reading', 'feed'].sort();
-    case 'repair-import-html': return ['reading'];
+    case 'import-old': case 'retype-import': case 'delete-import': return ['reading', 'feed', 'imports'].sort();
+    case 'repair-import-html': return ['imports', 'reading'];
     case 'update-checked': return ['settings'];
     case 'setting-rename-away': case 'setting-rename-back': return ['settings', 'feed'].sort();
     case 'withdraw': return ['items', 'reading', 'feed'].sort();

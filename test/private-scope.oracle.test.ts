@@ -134,7 +134,7 @@ type History =
   | { kind: 'masked write'; op: MaskedOp }
   | { kind: 'tk'; source: 'private' | 'public'; position: 'first' | 'second'; fate: 'kept' | 'raised' | 'discarded'; then: 'nothing' | 'regenerate from public' | 'edit the other scope' };
 // Law 7's cursor half: what happens between a restricted caller's first and second page of hopper members.
-type CursorEvent = 'unrelated draft edit' | 'unrelated public edit' | 'member made private' | 'member tainted' | 'hidden member raised' | 'private member keeps p2';
+type CursorEvent = 'unrelated draft edit' | 'unrelated public edit' | 'member made private' | 'member tainted' | 'hidden member raised' | 'private member keeps p2' | 'hidden member discarded' | 'hidden member inserted' | 'hidden member renamed away' | 'hidden member renamed in';
 // Relevant to a restricted reader: a member's visibility to it. To the owner's hopper lens: a member's entry.
 const cursorExpires = (event: CursorEvent) => !event.startsWith('unrelated') && event !== 'private member keeps p2';
 
@@ -236,7 +236,7 @@ function resultIds(value: unknown, into = new Set<string>()): Set<string> {
 }
 const named = (json: unknown, fixture: Fixture) => { const ids = resultIds(json); return (['P', 'TD', 'TP', 'X', 'D'] as const).filter(resource => ids.has(label(resource, fixture))).sort(); };
 
-async function drive(history: History, observe: (checkpoint: string, value: unknown) => void) {
+async function drive(history: History, observe: (checkpoint: string, value: unknown) => void, oldHiddenMembershipTrigger = false) {
   if (history.kind === 'inventory') {
     observe('item operation inventory', Object.entries(routes).filter(([, route]) => addressesItem(route.path)).map(([name]) => name).filter(name => !(name in ITEM_OPERATIONS)).sort());
     return;
@@ -638,11 +638,22 @@ async function drive(history: History, observe: (checkpoint: string, value: unkn
         const pinned = await api('PUT', '/reading/placement', { source: 'own', sub: '', id, placement: 'foreground' });
         if (pinned.status !== 200) throw new Error(`private-scope could not pin ${id}: ${pinned.status}`);
       }
+      // A hidden item inserted behind a dangling membership removes that row
+      // for the restricted caller. Deletion is the inverse; neither changes the
+      // hopper_items row itself. Both must invalidate its continuation.
+      if (history.event === 'hidden member inserted') await env.DB.prepare('DELETE FROM items WHERE id=?').bind(fixture.P).run();
+      if (history.event === 'hidden member renamed in') await env.DB.prepare('UPDATE items SET id=? WHERE id=?').bind(fixture.P+'x',fixture.P).run();
       const first = await read('GET', base);
       const cursor = first.json?.page?.nextCursor as string;
       // Without a first-page cursor the history tests nothing.
       observe('membership first page', { cursor: typeof cursor === 'string' });
       const second = async () => read('GET', `${base}&cursor=${encodeURIComponent(cursor)}`);
+      if (oldHiddenMembershipTrigger) {
+        const event = history.event.includes('renamed') ? 'update' : history.event === 'hidden member inserted' ? 'insert' : 'delete';
+        const name = `change_items_${event}`;
+        const previous = (env.TEST_MIGRATIONS as {name:string;queries:string[]}[]).filter(m => Number.parseInt(m.name,10) < 66).flatMap(m => m.queries).reverse().find(q => q.includes(`CREATE TRIGGER ${name}\n`))!;
+        await env.DB.batch([env.DB.prepare(`DROP TRIGGER ${name}`),env.DB.prepare(previous)]);
+      }
       switch (history.event) {
         case 'unrelated draft edit': await api('PATCH', `/items/${outsider}`, { contentMd: 'edited outside the hopper' }); break;
         case 'unrelated public edit': await api('PATCH', `/items/${published}`, { contentMd: 'pending changes outside the hopper' }); break;
@@ -652,6 +663,10 @@ async function drive(history: History, observe: (checkpoint: string, value: unkn
           await generate(fixture.D);
           break;
         case 'hidden member raised': await api('POST', `/items/${fixture.P}/publish`, { visibility: 'public' }); break;
+        case 'hidden member renamed away': await env.DB.prepare('UPDATE items SET id=? WHERE id=?').bind(fixture.P+'x',fixture.P).run(); break;
+        case 'hidden member renamed in': await env.DB.prepare('UPDATE items SET id=? WHERE id=?').bind(fixture.P,fixture.P+'x').run(); break;
+        case 'hidden member discarded': await api('DELETE', `/items/${fixture.P}`); break;
+        case 'hidden member inserted': await env.DB.prepare("INSERT INTO items(id,kind,status,created,updated,version,content_md) VALUES(?,'fragment','private','2026-01-01','2026-01-01',0,?)").bind(fixture.P,SOURCE).run(); break;
         case 'private member keeps p2':
           await api('PATCH', `/items/${fixture.P}`, { contentMd: `${SOURCE} kept again, p2` });
           await api('POST', `/items/${fixture.P}/publish`, { visibility: 'private' });
@@ -1041,7 +1056,7 @@ const tkHistories: History[] = [
   ...(['first', 'second'] as const).map(position => ({ kind: 'tk' as const, source: 'public' as const, position, fate: 'kept' as const, then: 'nothing' as const })),
 ];
 const cursorHistories: History[] = [
-  ...(['unrelated draft edit', 'unrelated public edit', 'member made private', 'member tainted', 'hidden member raised', 'private member keeps p2'] as const).map(event => ({ kind: 'cursor' as const, event, reader: 'restricted memberships' as const })),
+  ...(['unrelated draft edit', 'unrelated public edit', 'member made private', 'member tainted', 'hidden member raised', 'private member keeps p2', 'hidden member discarded', 'hidden member inserted', 'hidden member renamed away', 'hidden member renamed in'] as const).map(event => ({ kind: 'cursor' as const, event, reader: 'restricted memberships' as const })),
   ...(['unrelated draft edit', 'member made private'] as const).map(event => ({ kind: 'cursor' as const, event, reader: 'owner hopper lens' as const })),
 ];
 const AUTHORITY = 'blygger-spec docs/sealed-content-build-plan.md §1 0f; decisions by Venkat Rao (GitHub vgururao): private scope and no leak (2026-11-23), private taint and "hidden is not gone" (2026-11-24, session 84), Q1 server-only taint, Q2 hide the working copy, Q3 change signals a stated limit (2026-11-24, session 85).';
@@ -1081,7 +1096,9 @@ oracleProperty({
   id: 'private-scope-hopper-cursor', owns: ['src/operation-runner.ts#executeOperation', 'src/private-access.ts', 'src/transclusion.ts#resolveTarget', 'src/read-api.ts#getItemOperation', 'src/read-api.ts#listItemsOperation', 'src/read-api.ts#searchOperation', 'src/read-api.ts#project', 'src/read-api.ts#listHopperMembershipsOperation', 'src/model.ts#publishScoped', 'src/model.ts#publish', 'src/model.ts#publishPrivately', 'src/transclusion.ts#linkEntries', 'src/read-api.ts#getCapabilitiesOperation', 'src/api.ts#updateItemOperation', 'src/api.ts#createItemOperation', 'src/tk-generate.ts#runGenerateScope', 'src/read-api.ts#previewOperation', 'src/read-api.ts#threadPreview', 'src/read-api.ts#previewTangles', 'src/read-api.ts#getHopperOperation', 'src/read-api.ts#getItemSummaryOperation', 'src/read-api.ts#listReadingOperation', 'src/importer/api.ts#setReadingPlacementOperation', 'src/reading-data.ts#hopperEntries', 'src/reading-data.ts#draftHtml', 'src/read-api.ts#getReadingSummaryOperation', 'src/authoring.ts#scopeSummariesWithSources', 'src/tk-generate.ts#privateSource', 'src/transclusion.ts#resolveInternalLinks', 'src/transclusion.ts#previewInternalLinks', 'src/transclusion.ts#previewTransclusions', 'src/mcp.ts', 'src/agentic.ts#writeThread', 'src/api.ts#getAgenticOperation', 'src/api.ts#putAgenticOperation', 'src/api.ts#uploadMediaOperation', 'src/api.ts#deleteMediaOperation', 'src/api.ts#updateSettingsOperation', 'src/api.ts#publishItemOperation', 'src/api.ts#publishAndNotify', 'src/api.ts#publishTangled', 'src/api.ts#generateItemOperation', 'src/read-api.ts#listBrowseOperation'],
   law: { statement: 'For every restricted caller paging a hopper\'s members, the cursor expires when a member\'s visibility to that caller changes and survives an unrelated item edit.', authority: AUTHORITY + ' docs/api.md: unrelated changes do not expire a cursor.', limits: LIMITS },
   histories: cursorHistories, label: describe, model, driver, check,
-  calibrations: [{ name: 'an unrelated edit expires the cursor', law: 'private scope laws', history: { enumerated: 0 }, corrupt: trace => trace.map(entry => entry.checkpoint === 'membership cursor' ? { ...entry, value: { ...(entry.value as object), expired: true } } : entry) }],
+  calibrations: [
+    ...(['hidden member discarded','hidden member inserted','hidden member renamed away','hidden member renamed in'] as const).map(event => ({ name: `old trigger misses ${event}`, law: 'private scope laws', history: { enumerated: cursorHistories.findIndex(h => h.kind === 'cursor' && h.event === event) }, driver: (history: History, observe: (checkpoint: string, value: unknown) => void) => withOracleStorage(() => drive(history,observe,true)) })),
+    { name: 'an unrelated edit expires the cursor', law: 'private scope laws', history: { enumerated: 0 }, corrupt: trace => trace.map(entry => entry.checkpoint === 'membership cursor' ? { ...entry, value: { ...(entry.value as object), expired: true } } : entry) }],
 });
 oracleProperty({
   id: 'private-scope-tk-lifecycle', owns: ['src/tk-generate.ts#runGenerateScope', 'src/tk-generate.ts#privateSource', 'src/api.ts#generateItemOperation', 'src/model.ts#publishScoped', 'src/item-revision.ts#installWorkingCopy', 'src/model.ts#restoreVersion'],

@@ -187,11 +187,16 @@ oracleProperty({
  * controlled signals, and every started request settles before fixture cleanup.
  * The delayed caller's response is checked after its retry settles, using the
  * post-change reference; the serial neighbour keeps its pre-change reference.
+ * A solo schedule observes the old caller before any peer can repair its
+ * positions. Counter state may also be absent during preparation. Own/private writes must
+ * still fence an earlier history; a zero fallback counter cannot prove that no
+ * source change occurred. Private backfills and own unpublishing distinguish
+ * this from the present-counter and serial neighbors.
  * Final positions and receipt are also checked after every publisher settles,
  * so an old caller cannot repair the observer's page and then leave bad state.
  */
-const publicationSchedules = ['cold-stale-last', 'warm-stale-last', 'old-first', 'serial'] as const;
-type PublicationPlan = { count: number; limit: number; change: 'arrival' | 'pin'; schedule: typeof publicationSchedules[number]; continuation: boolean };
+const publicationSchedules = ['cold-stale-last', 'warm-stale-last', 'old-first', 'serial', 'solo'] as const;
+type PublicationPlan = { count: number; limit: number; change: 'arrival' | 'pin' | 'private-arrival' | 'private-republish' | 'own-unpublish'; missing: boolean; schedule: typeof publicationSchedules[number]; continuation: boolean };
 type ReadOutcome = { ok: true; keys: string[]; hasContinuation: boolean } | { ok: false; error: { name: string; message: string } };
 type ReferencePage = { reference: string[]; hasContinuation: boolean };
 function deferredSignal() {
@@ -293,13 +298,34 @@ async function drivePublication(plan: PublicationPlan, observe: (checkpoint: str
         env.DB.prepare("INSERT INTO items(id,kind,status,created,updated,version,content_md) VALUES(?,'fragment','public',?,?,1,'body')").bind(`publication-${index}`, at(index), at(index)),
         env.DB.prepare("INSERT INTO versions(item_id,version,kind,content_md,content_hash,published_at) VALUES(?,1,'fragment','body','hash',?)").bind(`publication-${index}`, at(index)),
       ]);
+      if (plan.change === 'private-republish') await env.DB.batch([
+        env.DB.prepare("INSERT INTO items(id,kind,status,created,updated,version,content_md) VALUES('publication-private','fragment','private',?,?,0,'private')").bind(at(plan.count / 2 + 0.25), at(plan.count / 2 + 0.25)),
+        env.DB.prepare("INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES('publication-private',1,'private','<p>Private</p>',?)").bind(at(plan.count / 2 + 0.25)),
+      ]);
+      if (plan.missing) await env.DB.prepare('DELETE FROM reading_order_state').run();
       const old = read(plan.schedule === 'serial' ? env.DB : scheduledReaderDb(env.DB, oldPublish.wait, oldSelect.wait));
       if (plan.schedule === 'serial') {
         if (!await recordPage(old, 0, reference => { serialOldReference = reference; })) return;
       } else if (!await enter(oldPublish, old)) return;
       if (plan.change === 'pin') await env.DB.prepare("UPDATE versions SET pinned=1 WHERE item_id='publication-0'").run();
-      else await env.DB.prepare("INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,created,updated,observed_at,changelog_json) VALUES('publication-sub','publication-arrival','fragment','current',1,?,?,?,?)")
+      else if (plan.change === 'arrival') await env.DB.prepare("INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,created,updated,observed_at,changelog_json) VALUES('publication-sub','publication-arrival','fragment','current',1,?,?,?,?)")
         .bind(at(plan.count / 2), at(plan.count / 2), at(plan.count + 10), JSON.stringify([{ version: 1, at: at(plan.count / 2) }])).run();
+      else if (plan.change === 'private-arrival') await env.DB.batch([
+        env.DB.prepare("INSERT INTO items(id,kind,status,created,updated,version,content_md) VALUES('publication-private','fragment','private',?,?,0,'private')").bind(at(plan.count / 2 + 0.25), at(plan.count / 2 + 0.25)),
+        env.DB.prepare("INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES('publication-private',1,'private','<p>Private</p>',?)").bind(at(plan.count / 2 + 0.25)),
+      ]);
+      else if (plan.change === 'private-republish') await env.DB.prepare("INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES('publication-private',2,'private two','<p>Private two</p>',?)").bind(at(plan.count + 10)).run();
+      else await env.DB.prepare("UPDATE items SET status='draft' WHERE id='publication-0'").run();
+      if (plan.schedule === 'solo') {
+        oldPublish.release();
+        if (!await enter(oldSelect, old)) return;
+        oldSelect.release();
+        await recordPage(old);
+        await recordCache('cache');
+        if (plan.missing) observe('reach', 'missing-counter-state');
+        observe('reach', 'solo'); observe('reach', `${plan.change}-input`); observe('reach', 'first-page');
+        return;
+      }
       if (plan.schedule === 'old-first') {
         oldPublish.release();
         if (!await enter(oldSelect, old)) return;
@@ -322,6 +348,7 @@ async function drivePublication(plan: PublicationPlan, observe: (checkpoint: str
       await recordCache('cache');
       observerSelect.release();
       await recordPage(observer, plan.continuation ? plan.limit : 0);
+      if (plan.missing) observe('reach', 'missing-counter-state');
       observe('reach', plan.schedule);
       observe('reach', `${plan.change}-input`);
       observe('reach', plan.continuation ? 'continuation' : 'first-page');
@@ -350,26 +377,39 @@ oracleProperty({
   law: {
     statement: 'For every source history, overlapping cache publication preserves the fresh ordered identities of each completed page and every position receipt that claims current inputs.',
     authority: 'docs/pace-layered-feed.md; Kyle Mathews (GitHub KyleAMathews), #170 correctness with bounded work, 2026-11-22.',
-    limits: 'Four controlled native local D1 schedules with 4–8 own items, an arrival or pin, first/continuation pages and at most three reading requests; the uncached history loader and ranker are a trusted base. No replica or ranker-formula claim.',
+    limits: 'Five controlled native local D1 schedules (solo is first-page only) with 4–8 own items, an arrival, pin, private arrival, private republish or own unpublish, present/missing counter state, first/continuation pages and at most three reading requests; the uncached history loader and ranker are a trusted base. No replica or ranker-formula claim.',
   },
   histories: {
-    arbitrary: fc.record({ count: fc.integer({ min: 4, max: 8 }), limit: fc.integer({ min: 1, max: 7 }), change: fc.constantFrom('arrival' as const, 'pin' as const), schedule: fc.constantFrom(...publicationSchedules), continuation: fc.boolean() }),
+    arbitrary: fc.record({ count: fc.integer({ min: 4, max: 8 }), limit: fc.integer({ min: 1, max: 7 }), change: fc.constantFrom('arrival' as const, 'pin' as const, 'private-arrival' as const, 'private-republish' as const, 'own-unpublish' as const), missing: fc.boolean(), schedule: fc.constantFrom(...publicationSchedules), continuation: fc.boolean() }),
     runs: 25, fixedSeeds: [1702026],
-    states: [...publicationSchedules, 'arrival-input', 'pin-input', 'first-page', 'continuation'],
+    states: [...publicationSchedules, 'arrival-input', 'pin-input', 'private-arrival-input', 'private-republish-input', 'own-unpublish-input', 'missing-counter-state', 'first-page', 'continuation'],
     constructed: [
       ...publicationSchedules.map(schedule => ({ name: schedule, build: (plan: PublicationPlan) => ({ ...plan, schedule, continuation: false }), enters: [schedule, 'first-page'] })),
-      ...(['arrival', 'pin'] as const).map(change => ({ name: `${change}-input`, build: (plan: PublicationPlan) => ({ ...plan, change }), enters: [`${change}-input`] })),
+      ...(['arrival', 'pin', 'private-arrival', 'private-republish', 'own-unpublish'] as const).map(change => ({ name: `${change}-input`, build: (plan: PublicationPlan) => ({ ...plan, change }), enters: [`${change}-input`] })),
       ...(['cold-stale-last', 'warm-stale-last'] as const).map(schedule => ({ name: `${schedule}-pin-crosses-page`, build: (plan: PublicationPlan) => ({ ...plan, change: 'pin' as const, limit: plan.count - 1, schedule }), enters: [schedule, 'pin-input'] })),
+      { name: 'missing state during private arrival', build: (plan: PublicationPlan) => ({ ...plan, change: 'private-arrival' as const, missing: true, schedule: 'old-first' as const, continuation: false }), enters: ['missing-counter-state', 'private-arrival-input', 'first-page'] },
+      { name: 'missing state during own unpublish', build: (plan: PublicationPlan) => ({ ...plan, change: 'own-unpublish' as const, missing: true, schedule: 'old-first' as const, continuation: false }), enters: ['missing-counter-state', 'own-unpublish-input', 'first-page'] },
+      { name: 'solo private republish', build: (plan: PublicationPlan) => ({ ...plan, change: 'private-republish' as const, limit: plan.count - 1, missing: false, schedule: 'solo' as const, continuation: false }), enters: ['solo', 'private-republish-input', 'first-page'] },
+      { name: 'solo private republish without state', build: (plan: PublicationPlan) => ({ ...plan, change: 'private-republish' as const, limit: plan.count - 1, missing: true, schedule: 'solo' as const, continuation: false }), enters: ['solo', 'missing-counter-state', 'private-republish-input', 'first-page'] },
+      { name: 'solo private arrival', build: (plan: PublicationPlan) => ({ ...plan, change: 'private-arrival' as const, missing: false, schedule: 'solo' as const, continuation: false }), enters: ['solo', 'private-arrival-input', 'first-page'] },
+      { name: 'solo private arrival without state', build: (plan: PublicationPlan) => ({ ...plan, change: 'private-arrival' as const, missing: true, schedule: 'solo' as const, continuation: false }), enters: ['solo', 'missing-counter-state', 'private-arrival-input', 'first-page'] },
+      { name: 'present state private arrival', build: (plan: PublicationPlan) => ({ ...plan, change: 'private-arrival' as const, missing: false, schedule: 'old-first' as const, continuation: false }), enters: ['private-arrival-input', 'first-page'] },
       { name: 'warm continuation crosses pinned tail', build: (plan: PublicationPlan) => ({ ...plan, limit: plan.count - 1, change: 'pin' as const, schedule: 'warm-stale-last' as const, continuation: true }), enters: ['warm-stale-last', 'pin-input', 'continuation'] },
       { name: 'cold continuation crosses backfill', build: (plan: PublicationPlan) => ({ ...plan, limit: plan.count - 1, change: 'arrival' as const, schedule: 'cold-stale-last' as const, continuation: true }), enters: ['cold-stale-last', 'arrival-input', 'continuation'] },
     ],
     fixed: [
-      { name: 'pin preserves first-row neighbour', history: { count: 4, limit: 1, change: 'pin', schedule: 'cold-stale-last', continuation: false } },
-      { name: 'delayed backfill build crosses first row', history: { count: 4, limit: 1, change: 'arrival', schedule: 'cold-stale-last', continuation: false } },
-      { name: 'delayed pin build crosses wider page', history: { count: 4, limit: 3, change: 'pin', schedule: 'cold-stale-last', continuation: false } },
+      { name: 'missing-state solo private arrival', history: { count: 4, limit: 1, change: 'private-arrival', schedule: 'solo', continuation: false, missing: true } },
+      { name: 'solo private republish keeps fresh page', history: { count: 4, limit: 3, change: 'private-republish', schedule: 'solo', continuation: false, missing: false } },
+      { name: 'pin preserves first-row neighbour', history: { count: 4, limit: 1, change: 'pin', schedule: 'cold-stale-last', continuation: false, missing: false } },
+      { name: 'delayed backfill build crosses first row', history: { count: 4, limit: 1, change: 'arrival', schedule: 'cold-stale-last', continuation: false, missing: false } },
+      { name: 'delayed pin build crosses wider page', history: { count: 4, limit: 3, change: 'pin', schedule: 'cold-stale-last', continuation: false, missing: false } },
     ],
   },
-  resolve: history => ({ ...history, count: Math.max(history.count, history.limit + 1) }),
+  // An own unpublish removes one row; its continuation needs a remaining tail.
+  resolve: history => {
+    const count = Math.max(history.count, history.limit + 1);
+    return { ...history, count, continuation: history.schedule === 'solo' ? false : history.continuation, limit: history.change === 'own-unpublish' && history.continuation ? Math.min(history.limit, count - 2) : history.limit };
+  },
   model: () => true,
   driver: drivePublication,
   check: (_plan, trace) => {

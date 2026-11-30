@@ -1,0 +1,50 @@
+[
+  {
+    "id": "reader-rewrites-equal-positions",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "const changed = rows.filter(row => positions.get(key(row)) !== row[3]);",
+    "replace": "const changed = rows.filter(row => { positions.get(key(row)); return true; });",
+    "intent": "Rewrite every position after a relevant input changes even when the computed order is unchanged.",
+    "author": "Codex #190 control"
+  },
+  {
+    "id": "reader-repeats-current-publication",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "AND r.generation IS NOT ?",
+    "replace": "AND (? IS NOT NULL)",
+    "intent": "Let a delayed builder rewrite the current generation receipt after a peer publishes the same inputs.",
+    "author": "Codex read-efficiency control"
+  },
+  {
+    "id": "reader-drops-removals",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "JSON.stringify(removed)),",
+    "replace": "JSON.stringify([])),",
+    "intent": "Leave entries from a removed subscription or item in the derived order.",
+    "author": "Codex #190 control"
+  },
+  {
+    "id": "reader-drops-deletion-only-delta",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "JSON.stringify(removed)),",
+    "replace": "JSON.stringify(changed.length ? removed : [])),",
+    "intent": "Drop removals when no retained identity changes its dense position.",
+    "author": "Codex review R4 control"
+  },
+  {
+    "id": "reader-collapses-full-identities",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "const key = (row: unknown[]) => JSON.stringify(row.slice(0, 3));\n  const positions = new Map(previous.map(row => [JSON.stringify([row.source, row.sub, row.id]), row.position]));\n  const next = new Set(rows.map(key));\n  const removed = previous.filter(row => !next.has(JSON.stringify([row.source, row.sub, row.id])))",
+    "replace": "const key = (row: unknown[]) => JSON.stringify(row[2]);\n  const positions = new Map(previous.map(row => [JSON.stringify(row.id), row.position]));\n  const next = new Set(rows.map(key));\n  const removed = previous.filter(row => !next.has(JSON.stringify(row.id)))",
+    "intent": "Consistently compare remote IDs alone, collapsing sources and subscriptions.",
+    "author": "Codex review R3 control"
+  },
+  {
+    "id": "reader-loses-missing-state-fence",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "AND c.reading = ?",
+    "replace": "AND (? IS NOT NULL)",
+    "intent": "Allow stale zero-input builders to publish when the ranking state row was absent during a source edit.",
+    "author": "Codex review R1 control"
+  }
+]

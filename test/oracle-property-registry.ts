@@ -2,13 +2,23 @@
  * literal property registration, so an unknown replay cannot silently skip all
  * real properties. Keep this data module free of test registrations. */
 export const workerOracleProperties = [
+  "affected-cursor-interactions",
+  "affected-cursor-thumbs",
+  "affected-cursor-search",
+  "affected-cursor-imported-reading",
+  "affected-cursor-hopper-catalog",
   "reader-history-note-shape",
   "reader-derived-work",
+  "reader-activity-work",
+  "reader-delta-boundaries",
+  "reader-private-generation",
+  "reader-private-state-atomic",
   "reading-owner-derived-work",
   "reader-cache-validity",
   "reader-cache-publication",
   "reader-pin-cursor",
   "hopper-import-dependencies",
+  "hopper-membership-cursor-dependencies",
   "search-index-source-history",
   "search-index-bounded-work",
   "search-index-backup-restore",

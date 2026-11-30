@@ -333,3 +333,34 @@ e0ee3c01dd21436af38364cedb6253d48bebd95263b1b8d27052d74da67aa5d4  test-ui/classi
 0f350824fc90145140d766cf2ddf63f64110dd83b73a7d52f786ac04dcae85a4  test/hopper-dependencies.oracle.test.ts
 59568e6a8585982f16dfe3dfda539be44cd7373931f044c2b326ae1f3316a7c2  test/oracle-property-registry.ts
 ```
+
+
+## PR preparation on current upstream
+
+The current PR base is upstream/main
+`3e018c414bbabef7c0caa4b7ea05cee5f149f372`. Client0.75.1 follows upstream0.75.0.
+Upstream owns migration0066, so the application migrations are now
+`0067_reader_held_inputs` and `0068_collection_revisions`. All original
+classification receipts and source cuts above remain historical evidence.
+
+A fresh install/build and current-base replay reproduce the complete membership
+result `cb4ade4ea9c4`:128 checks twice,44 candidates,16 law kills,27 compiler
+rejections,1 allowed choice, zero gaps and zero nondeterminism. This fresh report
+is in `blygger-pr-membership-final`. The identical run fingerprint describes
+unchanged selected source/tool inputs, not reuse of the earlier execution.
+The same fresh replay of the proof oracles gives `2b9246c36af2`:248 checks twice,
+7 selected controls killed, zero gaps/nondeterminism. Full UI verification passes
+363 tests, including all19 native capture/bootstrap/protocol/formatting tests.
+
+Prep reviews S1 and RPR-1 correctly required this new base/migration/source-cut
+record. They found no further blocking source finding. Root's S2 control finding
+and its valid work-law rejection are recorded in
+[the current application record](read-efficiency-190.md#pr-preparation-on-current-upstream).
+That section also holds the final combined-tree source cut and remaining
+integration checks. No adopted API law changed during preparation.
+
+The only patch-artifact cleanup removes the space prefix from empty context
+lines. Git applies and reverses it to the same complete pinned runner bytes.
+The fresh19-test bootstrap/formatting/native-capture run verifies both patch
+orders, idempotence and strict pristine recovery. This is a format change to the
+patch data, not a change to the installed classifier or capture implementation.
