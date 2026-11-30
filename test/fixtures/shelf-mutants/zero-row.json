@@ -1,0 +1,8 @@
+{
+  "id": "shelf-refuses-present-zero-row",
+  "source": "src/shelf.ts",
+  "find": "ON CONFLICT(id) DO UPDATE SET revision = excluded.revision",
+  "replace": "ON CONFLICT(id) DO UPDATE SET revision = excluded.revision WHERE shelf_revision.revision > 0",
+  "intent": "Refuse the fresh-install revision-zero row while still accepting a missing row or a positive revision.",
+  "author": "prep-pr independent oracle re-review"
+}

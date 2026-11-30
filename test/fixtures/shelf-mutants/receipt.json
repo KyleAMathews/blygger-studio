@@ -1,0 +1,26 @@
+[
+  {
+    "id": "shelf-reclassifies-success-receipt",
+    "source": "src/api.ts",
+    "find": "if (stored) return success(visibleShelf(stored, hidden));",
+    "replace": "if (stored) return success(await shelfAs(context, stored));",
+    "intent": "Restore the original defect: merge under captured visibility but filter the successful receipt under a later visibility decision.",
+    "author": "Codex, original-defect control"
+  },
+  {
+    "id": "shelf-success-exposes-hidden-anchors",
+    "source": "src/api.ts",
+    "find": "if (stored) return success(visibleShelf(stored, hidden));",
+    "replace": "if (stored) return success(stored);",
+    "intent": "Expose retained private and tainted draft anchors in the restricted caller's successful receipt.",
+    "author": "Codex, neighboring receipt control"
+  },
+  {
+    "id": "shelf-confuses-reference-origins",
+    "source": "src/api.ts",
+    "find": "entry.sub === OWN_SUBSCRIPTION && hidden.has(entry.remoteId)",
+    "replace": "hidden.has(entry.remoteId)",
+    "intent": "Treat an imported entry sharing an own hidden item's ID as hidden too.",
+    "author": "Codex, qualified-identity control"
+  }
+]

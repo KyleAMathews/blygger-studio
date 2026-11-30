@@ -1020,18 +1020,21 @@ const deleteContactOperation = async (context: OperationContext, input: Operatio
 // The shelf (#135): see src/shelf.ts for the rules both operations share.
 // Without owner:private the notebook's entries are not there (studio#178 R10): reads leave
 // them out, a named one is dropped as an unknown one is, and a replace keeps them in place.
-const isOwn = (hidden: Set<string>) => (entry: ShelfEntry) => entry.sub === OWN_SUBSCRIPTION && hidden.has(entry.remoteId);
+const isOwn = (hidden: ReadonlySet<string>) => (entry: ShelfEntry) => entry.sub === OWN_SUBSCRIPTION && hidden.has(entry.remoteId);
+const visibleShelf = (shelf: Shelf, hidden: ReadonlySet<string>): Shelf =>
+  hidden.size ? { ...shelf, entries: shelf.entries.filter((e) => !isOwn(hidden)(e)) } : shelf;
 async function shelfAs(context: OperationContext, shelf: Shelf): Promise<Shelf> {
   const hidden = await hiddenOwnIds(context.env.DB, context.access, shelf.entries.filter((e) => e.sub === OWN_SUBSCRIPTION).map((e) => e.remoteId));
-  return hidden.size ? { ...shelf, entries: shelf.entries.filter((e) => !isOwn(hidden)(e)) } : shelf;
+  return visibleShelf(shelf, hidden);
 }
 const getShelfOperation = async (context: OperationContext) => success(await shelfAs(context, await readShelf(context.env.DB)));
 const putShelfOperation = async (context: OperationContext, input: OperationInput) => {
   const body = input.body as { entries: ShelfEntry[]; expectedRevision: number };
   let entries = body.entries;
+  let hidden = new Set<string>();
   if (!seesPrivate(context.access)) {
     const current = await readShelf(context.env.DB);
-    const hidden = await hiddenOwnIds(context.env.DB, context.access, [...current.entries, ...entries].filter((e) => e.sub === OWN_SUBSCRIPTION).map((e) => e.remoteId));
+    hidden = await hiddenOwnIds(context.env.DB, context.access, [...current.entries, ...entries].filter((e) => e.sub === OWN_SUBSCRIPTION).map((e) => e.remoteId));
     if (hidden.size) {
       // Repeats go first, so one takes no place from a hidden entry.
       const given = unique(entries).filter((e) => !isOwn(hidden)(e));
@@ -1042,7 +1045,9 @@ const putShelfOperation = async (context: OperationContext, input: OperationInpu
     }
   }
   const stored = await replaceShelf(context.env.DB, entries, body.expectedRevision);
-  if (stored) return success(await shelfAs(context, stored));
+  // The receipt uses the visibility that governed this merge. A later private
+  // change may order after the save; re-reading it here would mix two orders.
+  if (stored) return success(visibleShelf(stored, hidden));
   // The current list rides in the error so a client can merge and retry.
   return failure('conflict', { error: 'shelf revision conflict; reload and try again', code: 'revision-conflict', current: await shelfAs(context, await readShelf(context.env.DB)) });
 };
