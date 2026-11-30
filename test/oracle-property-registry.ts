@@ -142,6 +142,8 @@ export const workerOracleProperties = [
 ] as const;
 
 export const studioOracleProperties = [
+  "mutant-project-type-validity",
+  "allowed-observation-classification",
   "change-state-counters",
   "batch-contexts-and-failures",
   "batch-reader-cancellation",
@@ -196,5 +198,6 @@ export const studioOracleProperties = [
   "studio-polling-work",
   "studio-read-recovery",
   "studio-read-recovery-cancellation",
-  "studio-read-recovery-representations"
+  "studio-read-recovery-representations",
+  "allowed-evidence-validity"
 ] as const;

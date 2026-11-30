@@ -1,0 +1,29 @@
+{
+  "pinned": "97a4e7a",
+  "files": {
+    "capture-setup.mjs": {
+      "base": "90edec7319bada85bdbcb7933a859bb7034623bb61f6daf375f0bc54af0d473a",
+      "classified": "6b8f220c4e88da596255bb26b25826dba6f502f95a16a2a71cbe4542e09f3cf6",
+      "baseDispatch": "90edec7319bada85bdbcb7933a859bb7034623bb61f6daf375f0bc54af0d473a",
+      "classifiedDispatch": "6b8f220c4e88da596255bb26b25826dba6f502f95a16a2a71cbe4542e09f3cf6"
+    },
+    "classify.mjs": {
+      "base": "02262a07a7afdde0280975312c58ecb8b9add971f569eba4f0c68d14b0fc2922",
+      "classified": "a5a8c4ac9fe018792f2722565be97ca6ba2065620fbd308da51405771d360fd9",
+      "baseDispatch": "02262a07a7afdde0280975312c58ecb8b9add971f569eba4f0c68d14b0fc2922",
+      "classifiedDispatch": "a5a8c4ac9fe018792f2722565be97ca6ba2065620fbd308da51405771d360fd9"
+    },
+    "check.mjs": {
+      "base": "d2fce1610ab8bf4c61f6bd7bb1a567428cab062e48694cf44d63885256e2a247",
+      "classified": "58c8e52b683f8cd9692bdc62cd08a121948da38f0f11a52bb3c0582684277ff2",
+      "baseDispatch": "0f72b31f4b8749564ec71700c204a0bf9f01528f515d4e24008793bed6468ad4",
+      "classifiedDispatch": "a4ab8ac5e788d5d4625e878f0e6ba23ca6a70955bebe36c4cb7e45da30502e38"
+    },
+    "report.mjs": {
+      "base": "b1ab3f1a596ed18ed0f4db10a5a653b4cdafdd412ba1764f9866f0d0f63a17df",
+      "classified": "8615344d1f1a76d237c0f5812b7a5185e98d80dc11aa7d80f53442d386757684",
+      "baseDispatch": "b1ab3f1a596ed18ed0f4db10a5a653b4cdafdd412ba1764f9866f0d0f63a17df",
+      "classifiedDispatch": "8615344d1f1a76d237c0f5812b7a5185e98d80dc11aa7d80f53442d386757684"
+    }
+  }
+}

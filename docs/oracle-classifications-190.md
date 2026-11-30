@@ -1,0 +1,335 @@
+# Membership mutation classifications
+
+This record resolves the two local membership mutation entries described in
+`read-efficiency-190.md`. It does not change an API promise. The original base was
+upstream/main `956dee30d21992f54f5381ae7897e87e313aa1b7`. Kyle Mathews authorized resolving the classifications and making the
+complete affected mutation gate pass on 2026-11-30.
+
+PR preparation refreshed the base to upstream/main
+`3e018c414bbabef7c0caa4b7ea05cee5f149f372` (0.75.0). The application release is
+0.75.1. Our migrations moved from0066/0067 to0067/0068 because upstream now has
+`0066_met_origins`. Earlier receipts and source cuts remain historical. The final
+PR preparation section records the refreshed verification and source cut.
+
+## What the contract permits
+
+`docs/api-cleanup-plan.md` requires a stable error code and a human message.
+`docs/api.md` documents the private error envelope. Neither fixes its literal
+wording. Removing `error: 'not found'` (`read-api.ts:M228`) preserves status 404,
+code `not-found` and a nonempty message through the common `request failed`
+fallback. The oracle now records the complete raw response and declares precisely
+one allowed set: nonempty strings at `body.message`. It still checks the status,
+stable code, envelope and message domain. Empty messages and wrong codes have
+separate negative controls. Exact wording is not a new expectation.
+
+`read-api.ts:M232` removes the required `name` from a `CursorSource` argument.
+The runtime transpiler can execute that JavaScript, but the actual configured
+TypeScript project rejects it. The compiler classification requires a clean
+unmodified project baseline and an exact single-candidate source overlay, using
+the project's compiler and configuration. It retains the original and modified
+source hashes and the actual diagnostics. It does not add an expectation about
+cursor fingerprint bytes.
+
+## Framework change
+
+The package stays pinned to 97a4e7a. `scripts/oracle-classifications.patch` extends
+that runner with two separate terminal outcomes: `allowed` and `compile-invalid`.
+They are reported separately from oracle kills. This is a versioned local
+framework repair, not a claim that an upstream issue has been filed or fixed.
+
+An `allowed` result needs a passing registered reproducible route, stable
+baseline evidence, unchanged lossless matcher inputs and an unchanged complete trace
+after replacing only explicitly declared fields with their domain markers.
+Every selected value must belong to its declared domain. The classifier retains
+the raw choices and their law, authority, path and domain bindings. It cannot
+accept an arbitrary passing survivor. Undeclared changes, unsupported data,
+malformed certificates, missing routes and nondeterminism remain unresolved.
+
+Matcher evidence binds the name, actual value, arguments and every own Chai
+flag. Only the already-recorded actual object and Chai's `ssfi`/`lockSsfi` stack
+bookkeeping are omitted from the flags. Unknown JSON flags remain in the digest;
+unsupported flags and values block the certificate. An empty matcher trace has
+an ordinary complete digest. This digest is published only for an allowance
+proof, so unrelated oracles retain their existing diagnostic normalization.
+
+The proof codec preserves all finite JSON data without truncating long strings,
+deep trees, dates encoded as strings, UUIDs or other diagnostic normalization.
+It distinguishes negative zero and null-prototype objects. Unsupported values
+receive no partial proof. A whole trace must have lossless evidence before a
+choice can be classified.
+
+Compiler checks run in a separate thread so they cannot block Miniflare's main
+RPC event loop. Both generated and authored candidates use the same validity
+boundary. Dirty baselines, changed files/configuration, unsupported overlays and
+unavailable compilers remain unresolved and go through the runtime gate.
+
+All direct CLI wrappers apply the patch. Bootstrap verifies recognized pinned
+input hashes, supports the existing CI dispatcher in either order, and refuses
+unknown runner bytes. Helper modules participate in the runner fingerprint.
+The formatting baseline path recovers pristine bytes only in a disposable copy,
+then requires the complete existing pristine manifest before applying its own
+baseline patch. It does not modify the installed package or loosen the manifest.
+Negative-control scripts still require a real registered law kill.
+
+## Review ledger
+
+| Finding | Witness and repair | Evidence |
+| --- | --- | --- |
+| Diagnostic rendering is insufficient proof | A fixed field can change after a 5000-character prefix or below depth 8 while its diagnostic digest stays equal. Added a separate complete tagged codec; unsupported observations block certification. | Generated long/deep constructors and the truncation source control. |
+| Ordinary matcher inputs still used diagnostic rendering | A declared message change could accompany a change beyond the diagnostic bound in an ordinary matcher input. Added a separate lossless digest of matcher name, actual value, arguments and flags; it participates in stability, change detection and the allowed invariant. Unsupported proof data blocks classification. | Independent source review found this after `709aeea92027`; that receipt is superseded by the final assertion-proof campaign. |
+| A label or partial certificate is insufficient | Unknown routes, unbound paths, invalid counts/digests, missing choices, unsupported objects and incomplete rows must not resolve a gap. Shared validation now guards the classifier and final wrapper. | Generated premise constructors and wrong-route/path controls. |
+| Authored candidates need the same checks | The new outcomes must not bypass authored ownership, stability or project validity. Added the same compiler and certificate checks to both candidate paths. | Source review, generated proof oracles, native authored runtime control. |
+| A nonenumerable data property was missed by the grammar | `allowed-evidence.mjs:M81` initially survived the sampled codec campaign. Added a generated fault axis and required constructor for nonenumerable data. | `974e2daf4775`: 109 checks twice; M81 rejected by the law. |
+| Compiler work blocked native RPC | The first full run stalled in Miniflare termination while synchronous compiler work occupied the runner thread. Moved compilation to a worker thread with explicit request and cleanup handling. | Worker protocol tests and the final native gate. Stopped run is not a kill. |
+| A control was itself type-invalid | The native replay's old `const ranges = null` control failed TS6133/2339/7006. Kept the same null-range runtime fault with its proper nullable declared type. | Native Worker/D1 capture replay rejects the type-valid control at `page (complete walk)`. |
+| Return overlay manufactured a type error | A pure `return n` was rewritten as `(n, undefined)`, causing TS2695 even where an undefined return was assignable. Added generated inferred/declared return cases, obtained RED, and changed the overlay to `void (n)`. | RED `ec83df3df1cb`; GREEN `0a1e14920917`: 52 checks twice, both the original comma defect and invalid-program acceptance rejected. |
+| Long-prefix shrinking exhausted the control timeout | The codec law rejected truncated data, but shortening thousands of interchangeable text characters took the run past its limit. Only the text arbitrary now retains its original value during shrinking; all generated values,100 runs, fixed seed, constructors and other shrinking dimensions remain. | Full normal campaign `cc3c1abbd39a`: 111 checks twice, truncation control rejected at the law under unchanged limits. The directly replayable fixed witness remains. |
+| Formatting expected pristine installed bytes | Applying the local framework extension made the strict formatting derivation refuse. Recover recognized extensions in staging, then verify the unchanged complete pristine manifest. | Fresh, repeated, dispatcher-order and tamper-refusal tests. |
+
+The initial focused native receipt `9c6c723fc3b4` demonstrated the two candidate
+classifications but preceded the lossless-proof and certificate repairs. It is
+superseded evidence, not the final gate. Combined proof receipt `f226a0b0f965`
+contained the M81 survivor above. Later receipts `8e71855e4fdf`, `fd072d3f304d`
+and `e3b60c2fde6f` had a truncation-control timeout, never a kill. Focused fixed
+replay `f3e9c520576b` rejected that defect at its intended law; the complete
+campaign must also finish. Initial Worker run `blygger-membership-classified-full1`
+was stopped after the RPC problem. `blygger-membership-classified-final` was
+stopped after both 128-check baselines passed to include the return-overlay repair.
+`blygger-membership-classified-final2` also passed both 128-check baselines and was
+stopped before a completed mutation report to include lossless matcher evidence.
+No stopped run, setup refusal, compiler refusal or timeout is credited as a kill.
+
+## Oracle design and review
+
+The design-grammar trigger applies because the runner gains two classifications.
+Each does a distinct job: a law kill proves a promised behavior was violated;
+compiler evidence rejects a source program that the project cannot compile;
+allowed-choice evidence preserves an implementation freedom. Any missing premise
+leaves an unresolved gap. No mutant ID is a classifier input, and no source site
+is dropped from the affected operation.
+
+The three tool oracles independently model assignability from primitive field
+tables, membership in an explicit string domain, and conjunctions of certificate
+premises. They use the real compiler/codec/classifier as drivers. Their legal
+grammars include required/optional and inferred/declared return neighbors,
+first/middle/last property removal, source/config/dependency changes, message and
+path boundaries, complete/missing proof premises, long/deep deltas and unsupported
+data. Constructors force each declared state; all fixed seeds, random campaigns
+and budgets remain. These bounded proof laws do not claim arbitrary TypeScript
+syntax, project references, proxies, arbitrary accepted predicates or a complete
+operator sweep over the framework itself.
+
+| Checklist | Result |
+| --- | --- |
+| ORC-001 | API authority fixes status/code and leaves message wording free; the user's request authorizes the framework classification laws. Limits sit beside each law. |
+| ORC-002 | Models use primitive input premises, not production compiler, codec or classifier results. |
+| ORC-003 | Each oracle explains law, grammar, independent model, real driver, returned observation and comparison. |
+| ORC-004 | Reconstructs both original entries and nearby malformed evidence; finite dimensions have constructors, bounded ranges and excluded invalid states. No legal history is removed. |
+| ORC-005 | Compiler results and proof admission are observed at return; native membership uses complete raw HTTP responses. |
+| ORC-006 | Source controls challenge type-invalid acceptance, unknown routes, truncated data, wrong path binding, nonenumerable data and the original return-overlay defect. |
+| ORC-007 | Fixed228232 and unseeded campaigns use the same budgets, driver and check; failures print direct replay. |
+| ORC-008 | Applies to the new classification distinctions: clean/dirty, assignable/unassignable, declared/undeclared and stable/unstable continuations produce different results. No extra history state is maintained. |
+| ORC-009 | `allowed` is a framework choice certificate; `compile-invalid` is compiler evidence; neither is an oracle kill. |
+| ORC-010 | Disposable compiler files and compiler threads are released; timeouts/setup failures remain distinct. |
+| ORC-011 | Assignability comes from a field table; proof admission comes from independent premises. Complete native traces give a second formulation of the message-only choice. |
+| ORC-012 | This ledger, receipts and source cut preserve findings and limits. Independent review challenged the framework proof and compatibility paths. |
+| ORC-013 | Long/deep fixed neighbors, empty/nonempty strings, invalid/valid returns and exact/malformed certificates distinguish the boundaries. |
+| ORC-014 | Actual TypeScript supplies compile evidence; actual Worker/D1 supplies the error and cursor receiving evidence. No deployment or remote-provider claim. |
+| ORC-015 | All three generated properties declare required states and construct histories to enter them. |
+| ORC-016 | Fixed regressions reuse the generated property model/driver/check; lifecycle/bootstrap examples live in ordinary test files. |
+
+All sixteen requirements apply to some part of this change. The proof oracles
+do not claim a full framework audit. The affected operation's full mutation
+campaign is derived from its current AST call tree, including shared module data;
+it does not use a hand-maintained ID allowlist or impose literal message/hash
+requirements on the API.
+
+## Final proof receipts
+
+`2b9246c36af2`, `/private/tmp/classification-assertion-meta7-final`: 248 checks
+pass twice, zero nondeterminism, seven selected controls killed and zero gaps.
+The source controls restore the pure-return comma defect, admit an invalid
+program, ignore reproducible routes, truncate long data, unbind a choice path,
+ignore exact matcher evidence and admit nonenumerable data (`M81`). This is a
+selected control campaign, not every operator over the helper modules. Every
+normal generated campaign, fixed regression, constructor and budget remains.
+
+`/private/tmp/classification-final-ordinary.log`:19 tests pass across four
+ordinary files. They check compiler-thread protocol/cleanup, patch bootstrap,
+strict formatting recovery and real capture wiring. The capture witness reads
+the actual runner rows: long/deep matcher values, changed expected arguments and
+custom JSON flags retain the old diagnostic digest but change the exact matcher
+digest and certificate invariant. Unsupported non-JSON flags block proof;
+wording-only changes preserve matcher proof; an empty matcher trace certifies.
+This is a bounded receiving witness, not support for arbitrary matcher internals.
+
+Actual formatting recovery with the final patch also passes, recorded in
+`/private/tmp/formatting-baseline-final-capture.log`. It derives the same pinned
+baseline runner, preserves installed bytes and leaves the exact original
+pristine manifest in force. The final capture SHA256 is
+`6b8f220c4e88da596255bb26b25826dba6f502f95a16a2a71cbe4542e09f3cf6`.
+
+## Complete membership gate
+
+Receipt `cb4ade4ea9c4`: `npm run test:oracles:hopper-memberships -- --contexts 2`.
+The completed report is `/private/var/folders/m3/r413t_qj4kxg1mdnmk1zb8q80000gn/T/blygger-membership-classified-final3/results.json`.
+Both 128-check native baselines pass, with zero nondeterminism. The complete
+operation has 42 generated sites and two authored controls: 16 law kills,
+27 compiler-invalid candidates, one allowed choice, zero gaps and zero unowned
+candidates. Profiling was enabled only to record phase timing; no budget or
+history selection changed.
+
+The pinned framework describes this as a partial *source file* run because
+its `--only` option selects an operation. The wrapper derives every current
+same-file site in the operation call tree from its AST, including shared
+`HIDE_OWN_PRIVATE` data. The earlier 41-site sweep omitted that shared site.
+`M202` is now included and rejected by the private-scope law. Both authored
+dependency controls are rejected through reproducible membership and private
+scope laws. No ID-based exemption, sample or skipped owning history is used.
+
+| Candidate | Terminal evidence |
+| --- | --- |
+| `read-api.ts:M202` | Law rejection: `private scope laws` |
+| `read-api.ts:M222` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M223` | Law rejection: `membership cursor follows returned dependencies` |
+| `read-api.ts:M224` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M225` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M226` | Clean configured-project compiler rejection: TS1360, TS2769 |
+| `read-api.ts:M227` | Clean configured-project compiler rejection: TS1360, TS2769 |
+| `read-api.ts:M228` | Allowed nonempty `body.message` choice; 42 fully bound passing rows |
+| `read-api.ts:M229` | Clean configured-project compiler rejection: TS1360, TS2769 |
+| `read-api.ts:M230` | Clean configured-project compiler rejection: TS1360, TS2769, TS6133, TS6196 |
+| `read-api.ts:M231` | Clean configured-project compiler rejection: TS6133, TS6196 |
+| `read-api.ts:M232` | Clean configured-project compiler rejection: TS2345 |
+| `read-api.ts:M233` | Law rejection: `membership cursor follows returned dependencies` |
+| `read-api.ts:M234` | Law rejection: `membership cursor follows returned dependencies` |
+| `read-api.ts:M235` | Clean configured-project compiler rejection: TS2345 |
+| `read-api.ts:M236` | Clean configured-project compiler rejection: TS2345 |
+| `read-api.ts:M237` | Clean configured-project compiler rejection: TS2873 |
+| `read-api.ts:M238` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M239` | Clean configured-project compiler rejection: TS2345 |
+| `read-api.ts:M240` | Clean configured-project compiler rejection: TS2741 |
+| `read-api.ts:M241` | Clean configured-project compiler rejection: TS2741 |
+| `read-api.ts:M242` | Clean configured-project compiler rejection: TS2741 |
+| `read-api.ts:M243` | Clean configured-project compiler rejection: TS2741 |
+| `read-api.ts:M244` | Clean configured-project compiler rejection: TS2741 |
+| `read-api.ts:M245` | Clean configured-project compiler rejection: TS2741 |
+| `read-api.ts:M246` | Clean configured-project compiler rejection: TS6196 |
+| `read-api.ts:M247` | Clean configured-project compiler rejection: TS6196, TS2532, TS7006 |
+| `read-api.ts:M248` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M249` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M250` | Clean configured-project compiler rejection: TS2322 |
+| `read-api.ts:M251` | Clean configured-project compiler rejection: TS2322, TS6133 |
+| `read-api.ts:M252` | Clean configured-project compiler rejection: TS2322, TS6133, TS2769 |
+| `read-api.ts:M253` | Clean configured-project compiler rejection: TS6133, TS2698, TS2339 |
+| `read-api.ts:M254` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M255` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M256` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M257` | Clean configured-project compiler rejection: TS2322 |
+| `read-api.ts:M258` | Clean configured-project compiler rejection: TS2698 |
+| `read-api.ts:M259` | Clean configured-project compiler rejection: TS2322, TS6133 |
+| `read-api.ts:M260` | Clean configured-project compiler rejection: TS2322 |
+| `read-api.ts:M261` | Law rejection: `invalidation follows returned dependencies` |
+| `read-api.ts:M262` | Clean configured-project compiler rejection: TS2322 |
+| `authored:hopper-cursor-restores-reading-dependency` | Law rejection: `membership cursor follows returned dependencies`, `private scope laws` |
+| `authored:hopper-cursor-loses-returned-dependencies` | Law rejection: `membership cursor follows returned dependencies`, `private scope laws` |
+
+`M232` is rejected by TypeScript 5.9.3 with TS2345 because `CursorSource.name`
+is required. Its original `read-api.ts` SHA256 is
+`0f61eb38e39657d42d9c68d751ae58fd6a94dac66bb26532dbf8cf814624058d`
+and its exact overlaid source SHA256 is
+`970e641dd3cc39fba4561d73ee2c828fe92e71d63ba361c95e5323bef1aedb1d`.
+The baseline is clean. `M228` preserves 404, `not-found` and a nonempty message;
+the full raw trace and exact matcher evidence preserve everything outside that
+declared choice. Neither classification is counted as a kill.
+
+The current full gate resolves the two historical open classifications. The
+five affected operation campaigns in `read-efficiency-190.md` remain separate
+evidence for those operations; their API/migration source hashes are unchanged.
+This work does not claim coverage of all 99 API operations or all framework
+operators.
+
+## Historical control compatibility
+
+The new source-validity check exposed type-invalid historical controls. They
+still require a registered law kill; a compiler rejection cannot satisfy them.
+The release pagination control repeated the native replay's constant-null
+problem. Its original release shard fails with compiler evidence in
+`oracle-control-0H3PYY/oracle-mutation-2-authored.json`; the replacement keeps the
+same null-range behavior with the original nullable range type.
+
+Three polling controls also needed type-valid forms of the same runtime faults:
+
+| Control | Old compiler error | Same runtime fault after repair | Native law receipt |
+| --- | --- | --- | --- |
+| body-only ETag ABA | TS6133: unused `stamp` | `const body = (void stamp, xml)` still publishes XML without its generation stamp | `cd3eda90b791`: feed generation bytes / feed publication |
+| mixed feed read | TS6133: unused `same` | `void same; await readFeedRevision(...)` still reads then ignores the changed revision | `1a7b945de18f`: feed response / feed publication |
+| unchanged token skips changed feed | TS2339: inferred predicate over-narrows later code | `Boolean(artifact)` still admits any existing artifact, without an inferred type predicate | `ed71995a0030`: feed settled values, with captured seed/path/unit replay |
+
+Read-only exact-overlay probes show all three replacements compile cleanly in
+the full root project. Checkpoints, laws, patterns and replay settings are
+unchanged. Their final strict native CLI runs all pass. Initial un-escalated
+polling attempts could not start local Worker sockets and produced provisional
+zero-test reports; neither those attempts nor a Node-version retry count as
+kills. The successful runs use the same Node26 environment as the main gate and
+the required scoped local-socket permission.
+
+These later edits change control replacement strings only. The owned API,
+migrations, full-gate histories and classification framework remain the same
+as the complete `cb4ade4ea9c4` receipt. Final type and lint checks also pass with
+these metadata edits. The final ordinary capture/bootstrap/protocol/formatting
+rerun passes19 tests after making its capture fixture bootstrap the patch on a
+fresh installation.
+
+The complete `npm run test:mutations` release command also exits zero after all
+nine historical controls receive their original registered law rejections,
+including the repaired pagination control and the generated mention replays.
+Its log is `/private/tmp/blygger-classification-release-controls-green.log`.
+The three repaired polling controls pass their original strict commands and
+the independent full-project overlay compiler check. Type checks, oracle lint,
+the migration/registry check and `git diff --check` pass. There is no outstanding
+classification or confirmed compatibility finding from this review.
+
+## Historical source cut before PR preparation
+
+The API and migration hashes remain those in the preceding review record.
+This cut binds the final local framework, oracle and control changes:
+
+```text
+f953ae6767d4295c5055e1dc269f6d5ba86eebb33ca0f83061b85b9bfd4e4ccf  package.json
+f56a967d1c183d66a7716943504938f2074541f05e185934ac196f281c6b39f4  scripts/apply-oracle-classifications.ts
+da4a3a01ecdc4954d1a527019b4deb670f640f2da5ccaa14ba735dd8a81665d2  scripts/check-hopper-mutations.ts
+14bf1ece0a563eb1d56cc99c8a2cd4cff3c0c93b5d1160adfaa754ed500794d8  scripts/formatting-baseline-runner.ts
+64bb022fb8b967bc4931ecc3d5f765c362c48e44e1d494c5caa32f9c2f68fe3c  scripts/formatting-oracles.ts
+a99afe868568d7c24a024e7c44b8045ab022ff1eb63ba3ab6a8eb460bb7a6d8b  scripts/oracle-classification-inputs.json
+af95008d6c65f28c57c96a169db6971fc7878bc141267ba5822be7c2e2307d3c  scripts/oracle-classifications.patch
+b71449b9d2d1cefdb01bc324344d159187d9ccc2f33fed1814040bb18ecdde7e  scripts/oracle-gaps/allowed-evidence.d.mts
+0fa36d5d425b5b23e44452980805c49fcb5437f5f7893ee03a46c2a01149080d  scripts/oracle-gaps/allowed-evidence.mjs
+2cac45d2154719e1c839d39f40d854dca2e7cb9b3190ead47b83deedfdabd3c0  scripts/oracle-gaps/allowed-observations.d.mts
+d536f704e8b76922e46e3509ab3e92651113a7a60362c51dcdfdb429ee2a1d30  scripts/oracle-gaps/allowed-observations.mjs
+8ab2758dbabe786a4f9c46c0e0336377fa817f8b657dcb868ed8376f1a23504e  scripts/oracle-gaps/mutant-type-worker.d.mts
+7c8c20836e7d4f2ce4c35c8b9bd1145f0651f80f3074fc23ec5d7f6b360b999e  scripts/oracle-gaps/mutant-type-worker.mjs
+f244d84f1458a1f6c464e678e2bcd4e5ea063a63ef00bb16537af671761d9b5a  scripts/oracle-gaps/resolved-outcomes.ts
+4afe3bdb64e1b839084e2517f5a10c2f7101501e4cee8039370986ebe57af203  scripts/oracle-mutant-types.d.mts
+28575a8f67ace7d891730d811b8b1305904e5bab6e8c58b149a9b2f57b1cdc4c  scripts/oracle-mutant-types.mjs
+f942413d0ad47d0b331c8d7a177caa6c4ba45325d02bf033cfe629d0718759c3  scripts/oracle-mutation-control.ts
+50069dd9a3fa4e0793dc9ab03a275833235f5ab0c6dc5c381455c42143668bc3  scripts/oracles-cloudflare.ts
+c4c438c124f607261aeb4006cc6ca71f8629a4020f7f583e6b21f8feb494c685  scripts/run-browser-oracle-gaps.ts
+28f8de9435f9ac4a62c42e795ef1177c6f115821becfb05a8379fbca7d6776c9  scripts/run-oracle-gaps.ts
+e41786ef58997d92bb6e7ea71e8f5bf64834315593e71f5629061e2e868ad340  scripts/run-publish-oracle-gaps.ts
+ec6288152630e132c0ec89b377314764d1a48d0f6d36d064536b93c32b5b00d9  scripts/run-search-oracle-gaps.ts
+4885491cf2423c3344ce569591027ead8850e0d88b33ba45d23950236f0b9444  scripts/verify-oracle-mutations.ts
+a72f8328e930a969a00dff5e761d791ed7ff544a023606372e17e5d2de4ac640  scripts/verify-polling-cache-mutations.ts
+ab0b6044b98942dfb2e86f758e11e7018750d314f6f296a145b0fe8fe8166de9  scripts/verify-worker-oracle-runtime.ts
+1155f3c684b036569b00ebd86690bbcb43af0b9364e42af2c81ff9906dee6472  test-oracles/allowed-evidence.oracle.test.ts
+207c48350f43cdbfc0739d83d2312f86ff9ce9a4b0413ed2a172e434eed445cf  test-oracles/allowed-observation.ts
+2ed46f155842c55f819f624c1e0ce6862a089bdfa4fb44839af35929de196f75  test-oracles/allowed-observations.oracle.test.ts
+5ad60d3bd57e91b98a1889fa02fb3b86425b450969a7ce71bb1ea6f799ff8d1d  test-oracles/mutant-types.oracle.test.ts
+7ed4e8441afbcbd522348fed86baba3de1d9d0915d53726dccdd0dbf5faa9527  test-oracles/mutants/classifications.json
+e0ee3c01dd21436af38364cedb6253d48bebd95263b1b8d27052d74da67aa5d4  test-ui/classification-capture.test.ts
+547785534646bb2bca29b22834733193d288a7a5185e020e9d156e69fef81b07  test-ui/classification-patch.test.ts
+880dbb15a4ba2527226c927e02776117583a1ca72f5b9b87312307e7bceb0ab7  test-ui/formatting-baseline-runner.test.ts
+0dd5563f7403cda58b87bf8e26ee167ca50e51e51badf6ac659700e2d06117de  test-ui/mutation-type-worker.test.ts
+0f350824fc90145140d766cf2ddf63f64110dd83b73a7d52f786ac04dcae85a4  test/hopper-dependencies.oracle.test.ts
+59568e6a8585982f16dfe3dfda539be44cd7373931f044c2b326ae1f3316a7c2  test/oracle-property-registry.ts
+```

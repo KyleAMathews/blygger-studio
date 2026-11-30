@@ -1,0 +1,50 @@
+[
+  {
+    "id": "classification-loses-exact-assertions",
+    "source": "scripts/oracle-gaps/allowed-observations.mjs",
+    "find": " || !digest(before.assertedExact) || before.assertedExact !== after.assertedExact",
+    "replace": " ",
+    "intent": "Certify an allowed message variation while an undeclared matcher input changes beyond the legacy rendering bound.",
+    "author": "Classification assertion-proof negative control"
+  },
+  {
+    "id": "classification-return-comma",
+    "source": "scripts/oracle-mutant-types.mjs",
+    "find": "`void (${original})`",
+    "replace": "`(${original}, undefined)`",
+    "intent": "Manufacture a compiler refusal for a pure expression whose undefined return is assignable.",
+    "author": "Classification review negative control"
+  },
+  {
+    "id": "classification-accepts-invalid-program",
+    "source": "scripts/oracle-mutant-types.mjs",
+    "find": "status: diagnostics.length ? 'compile-invalid' : 'valid'",
+    "replace": "status: 'valid'",
+    "intent": "Admit a missing required field that the project compiler rejects.",
+    "author": "Classification review negative control"
+  },
+  {
+    "id": "classification-accepts-unknown-route",
+    "source": "scripts/oracle-gaps/allowed-observations.mjs",
+    "find": "if (!evidence.some(row => routes.has(row.route)) || !validAllowedEvidence(evidence)) return undefined;",
+    "replace": " ",
+    "intent": "Certify a message choice without a registered reproducible route.",
+    "author": "Classification review negative control"
+  },
+  {
+    "id": "classification-truncates-fixed-data",
+    "source": "scripts/oracle-gaps/allowed-evidence.mjs",
+    "find": "return 's' + JSON.stringify(current);",
+    "replace": "return 's' + JSON.stringify(current.slice(0,4000));",
+    "intent": "Hide an undeclared change after a long common prefix.",
+    "author": "Classification review negative control"
+  },
+  {
+    "id": "classification-unbinds-choice-path",
+    "source": "scripts/oracle-gaps/allowed-evidence.mjs",
+    "find": " || !samePath(choice.path, field.path)",
+    "replace": " ",
+    "intent": "Accept a value certified for a different path from its declared freedom.",
+    "author": "Classification review negative control"
+  }
+]

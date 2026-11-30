@@ -1,10 +1,13 @@
 /** Run real oracle baselines and mutations, and make open gaps fail CI. */
+import { applyOracleClassifications } from './apply-oracle-classifications.ts';
+import { resolvedMutation } from './oracle-gaps/resolved-outcomes.ts';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+applyOracleClassifications();
 const args = process.argv.slice(2);
 function take(name: string) {
   const index = args.indexOf(name);
@@ -65,9 +68,9 @@ child.on('exit', (code, signal) => {
   try {
     const report = JSON.parse(readFileSync(join(output, 'results.json'), 'utf8')) as {
       provisional: boolean; baseline: { file: string; ordinary: boolean; failed: number }[]; nondeterministic: string[];
-      results: { outcome: string }[];
+      results: Record<string,unknown>[];
     };
-    const gaps = report.results.filter(result => result.outcome !== 'killed' && result.outcome !== 'unowned');
+    const gaps = report.results.filter(result => !resolvedMutation(result));
     const oracleFiles = report.baseline.filter(file => !file.ordinary).map(file => resolve(file.file));
     const unstable = report.nondeterministic.filter(test => oracleFiles.some(file => test.startsWith(file + ' > ')));
     const failed = report.baseline.filter(file => file.failed).length;

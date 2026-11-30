@@ -1,3 +1,4 @@
+import { applyOracleClassifications } from './apply-oracle-classifications.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
@@ -13,6 +14,7 @@ import { browserEngine, browserEngines, browserIsolation, browserLaunchOptions }
 
 // The package generates histories and judges observations in Node. Production
 // formatting runs in the selected browser, including real React receiving paths.
+applyOracleClassifications();
 const args = process.argv.slice(2);
 const browserOption = args.indexOf('--browser');
 const engine = browserEngine(browserOption === -1 ? undefined : args[browserOption + 1]);
