@@ -195,8 +195,8 @@ oracleProperty({
  * Final positions and receipt are also checked after every publisher settles,
  * so an old caller cannot repair the observer's page and then leave bad state.
  */
-const publicationSchedules = ['cold-stale-last', 'warm-stale-last', 'old-first', 'serial', 'solo'] as const;
-type PublicationPlan = { count: number; limit: number; change: 'arrival' | 'pin' | 'private-arrival' | 'private-republish' | 'own-unpublish'; missing: boolean; schedule: typeof publicationSchedules[number]; continuation: boolean };
+const publicationSchedules = ['cold-stale-last', 'warm-stale-last', 'old-first', 'serial', 'solo', 'peer-reset'] as const;
+type PublicationPlan = { count: number; limit: number; change: 'arrival' | 'pin' | 'private-arrival' | 'private-republish' | 'own-unpublish' | 'presentation'; missing: boolean; schedule: typeof publicationSchedules[number]; continuation: boolean };
 type ReadOutcome = { ok: true; keys: string[]; hasContinuation: boolean } | { ok: false; error: { name: string; message: string } };
 type ReferencePage = { reference: string[]; hasContinuation: boolean };
 function deferredSignal() {
@@ -218,7 +218,7 @@ function publicationGate() {
     },
   };
 }
-function scheduledReaderDb(database: D1Database, beforePublish?: () => Promise<void>, beforeSelect?: () => Promise<void>): D1Database {
+function scheduledReaderDb(database: D1Database, beforePublish?: () => Promise<void>, beforeSelect?: () => Promise<void>, onHistoryLoad?: () => void): D1Database {
   const native = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
   const sqlByStatement = new WeakMap<D1PreparedStatement, string>();
   function wrap(statement: D1PreparedStatement, sql: string): D1PreparedStatement {
@@ -226,6 +226,7 @@ function scheduledReaderDb(database: D1Database, beforePublish?: () => Promise<v
       if (key === 'bind') return (...values: unknown[]) => wrap(target.bind(...values), sql);
       if (key === 'all' || key === 'first' || key === 'run' || key === 'raw') return async (...values: unknown[]) => {
         if (sql.includes('cursor_source')) await beforeSelect?.();
+        if (sql.includes('FROM imported_items ii JOIN subscriptions')) onHistoryLoad?.();
         return Reflect.apply(Reflect.get(target, key), target, values);
       };
       const value = Reflect.get(target, key);
@@ -238,7 +239,7 @@ function scheduledReaderDb(database: D1Database, beforePublish?: () => Promise<v
   return new Proxy(database, { get(target, key) {
     if (key === 'prepare') return (sql: string) => wrap(target.prepare(sql), sql);
     if (key === 'batch') return async (statements: D1PreparedStatement[]) => {
-      if (statements.some(statement => sqlByStatement.get(statement)?.includes('DELETE FROM reading_order'))) await beforePublish?.();
+      if (statements.some(statement => sqlByStatement.get(statement)?.includes('INSERT INTO reading_order_state'))) await beforePublish?.();
       return target.batch(statements.map(statement => native.get(statement) ?? statement));
     };
     const value = Reflect.get(target, key);
@@ -259,6 +260,8 @@ async function drivePublication(plan: PublicationPlan, observe: (checkpoint: str
     const oldPublish = publicationGate(), oldSelect = publicationGate(), observerSelect = publicationGate();
     const gates = [oldPublish, oldSelect, observerSelect];
     const tasks: Promise<ReadOutcome>[] = [];
+    let oldHistoryLoads = 0;
+    const changeState = plan.change === 'presentation' ? 'presentation-only' : `${plan.change}-input`;
     let serialOldReference: ReferencePage | null = null;
     const read = (database: D1Database, cursor?: string, captureCursor?: (value: string | null) => void) => {
       const task = readingData(database, { limit: plan.limit, cursor }, 'all', undefined, false, undefined, undefined, [], false, 'pace-layered')
@@ -303,7 +306,7 @@ async function drivePublication(plan: PublicationPlan, observe: (checkpoint: str
         env.DB.prepare("INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES('publication-private',1,'private','<p>Private</p>',?)").bind(at(plan.count / 2 + 0.25)),
       ]);
       if (plan.missing) await env.DB.prepare('DELETE FROM reading_order_state').run();
-      const old = read(plan.schedule === 'serial' ? env.DB : scheduledReaderDb(env.DB, oldPublish.wait, oldSelect.wait));
+      const old = read(plan.schedule === 'serial' ? env.DB : scheduledReaderDb(env.DB, oldPublish.wait, oldSelect.wait, () => { oldHistoryLoads++; }));
       if (plan.schedule === 'serial') {
         if (!await recordPage(old, 0, reference => { serialOldReference = reference; })) return;
       } else if (!await enter(oldPublish, old)) return;
@@ -315,6 +318,12 @@ async function drivePublication(plan: PublicationPlan, observe: (checkpoint: str
         env.DB.prepare("INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES('publication-private',1,'private','<p>Private</p>',?)").bind(at(plan.count / 2 + 0.25)),
       ]);
       else if (plan.change === 'private-republish') await env.DB.prepare("INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES('publication-private',2,'private two','<p>Private two</p>',?)").bind(at(plan.count + 10)).run();
+      else if (plan.change === 'presentation') {
+        const before = await env.DB.prepare('SELECT c.reading,COALESCE(r.inputs,0) AS inputs FROM change_state c LEFT JOIN reading_order_state r ON r.id=c.id WHERE c.id=1').first<{reading:number;inputs:number}>();
+        await env.DB.prepare("UPDATE subscriptions SET title='Presentation label' WHERE id='publication-sub'").run();
+        const after = await env.DB.prepare('SELECT c.reading,COALESCE(r.inputs,0) AS inputs FROM change_state c LEFT JOIN reading_order_state r ON r.id=c.id WHERE c.id=1').first<{reading:number;inputs:number}>();
+        observe('presentation revisions', { readingChanged: before!.reading !== after!.reading, sameInputs: before!.inputs === after!.inputs });
+      }
       else await env.DB.prepare("UPDATE items SET status='draft' WHERE id='publication-0'").run();
       if (plan.schedule === 'solo') {
         oldPublish.release();
@@ -323,7 +332,22 @@ async function drivePublication(plan: PublicationPlan, observe: (checkpoint: str
         await recordPage(old);
         await recordCache('cache');
         if (plan.missing) observe('reach', 'missing-counter-state');
-        observe('reach', 'solo'); observe('reach', `${plan.change}-input`); observe('reach', 'first-page');
+        observe('reach', 'solo'); observe('reach', changeState); observe('reach', 'first-page');
+        return;
+      }
+      // A peer may finish, then a cold-cache invalidation can retire its
+      // receipt before the delayed builder publishes. Keep that intermediate
+      // state visible instead of allowing an observer to repair it first.
+      if (plan.schedule === 'peer-reset') {
+        if (!await recordPage(read(env.DB))) return;
+        await env.DB.prepare("UPDATE reading_order_state SET generation='' WHERE id=1").run();
+        oldPublish.release();
+        if (!await enter(oldSelect, old)) return;
+        oldSelect.release();
+        await recordPage(old);
+        await recordCache('cache');
+        if (plan.missing) observe('reach', 'missing-counter-state');
+        observe('reach', 'peer-reset'); observe('reach', changeState); observe('reach', 'first-page');
         return;
       }
       if (plan.schedule === 'old-first') {
@@ -350,7 +374,7 @@ async function drivePublication(plan: PublicationPlan, observe: (checkpoint: str
       await recordPage(observer, plan.continuation ? plan.limit : 0);
       if (plan.missing) observe('reach', 'missing-counter-state');
       observe('reach', plan.schedule);
-      observe('reach', `${plan.change}-input`);
+      observe('reach', changeState);
       observe('reach', plan.continuation ? 'continuation' : 'first-page');
     } catch (error) {
       observe('production-error', { name: error instanceof Error ? error.name : 'Thrown', message: error instanceof Error ? error.message : String(error) });
@@ -368,6 +392,8 @@ async function drivePublication(plan: PublicationPlan, observe: (checkpoint: str
         observe('production-error', { name: error instanceof Error ? error.name : 'Thrown', message: error instanceof Error ? error.message : String(error) });
       }
       observe('settled', settled);
+      // A work observation, not a new scan bound or a clock-based assertion.
+      observe('old history loads', oldHistoryLoads);
     }
   });
 }
@@ -377,13 +403,19 @@ oracleProperty({
   law: {
     statement: 'For every source history, overlapping cache publication preserves the fresh ordered identities of each completed page and every position receipt that claims current inputs.',
     authority: 'docs/pace-layered-feed.md; Kyle Mathews (GitHub KyleAMathews), #170 correctness with bounded work, 2026-11-22.',
-    limits: 'Five controlled native local D1 schedules (solo is first-page only) with 4–8 own items, an arrival, pin, private arrival, private republish or own unpublish, present/missing counter state, first/continuation pages and at most three reading requests; the uncached history loader and ranker are a trusted base. No replica or ranker-formula claim.',
+    limits: 'Six controlled native local D1 schedules (solo and peer-reset are first-page only) with 4–8 own items, an arrival, pin, private arrival, private republish, own unpublish or presentation-only label edit, present/missing counter state, first/continuation pages and at most three reading requests; the uncached history loader and ranker are a trusted base. No replica or ranker-formula claim.',
   },
   histories: {
-    arbitrary: fc.record({ count: fc.integer({ min: 4, max: 8 }), limit: fc.integer({ min: 1, max: 7 }), change: fc.constantFrom('arrival' as const, 'pin' as const, 'private-arrival' as const, 'private-republish' as const, 'own-unpublish' as const), missing: fc.boolean(), schedule: fc.constantFrom(...publicationSchedules), continuation: fc.boolean() }),
+    arbitrary: fc.record({ count: fc.integer({ min: 4, max: 8 }), limit: fc.integer({ min: 1, max: 7 }), change: fc.constantFrom('arrival' as const, 'pin' as const, 'private-arrival' as const, 'private-republish' as const, 'own-unpublish' as const, 'presentation' as const), missing: fc.boolean(), schedule: fc.constantFrom(...publicationSchedules), continuation: fc.boolean() }),
     runs: 25, fixedSeeds: [1702026],
-    states: [...publicationSchedules, 'arrival-input', 'pin-input', 'private-arrival-input', 'private-republish-input', 'own-unpublish-input', 'missing-counter-state', 'first-page', 'continuation'],
+    states: [...publicationSchedules, 'arrival-input', 'pin-input', 'private-arrival-input', 'private-republish-input', 'own-unpublish-input', 'presentation-only', 'missing-counter-state', 'first-page', 'continuation'],
     constructed: [
+      { name: 'presentation keeps ranking inputs', build: (plan: PublicationPlan) => ({ ...plan, change: 'presentation' as const, missing: false, schedule: 'solo' as const, continuation: false }), enters: ['presentation-only', 'solo', 'first-page'] },
+      { name: 'presentation without counter state', build: (plan: PublicationPlan) => ({ ...plan, change: 'presentation' as const, missing: true, schedule: 'solo' as const, continuation: false }), enters: ['presentation-only', 'missing-counter-state', 'solo', 'first-page'] },
+      { name: 'missing-state peer reset after private arrival', build: (plan: PublicationPlan) => ({ ...plan, change: 'private-arrival' as const, missing: true, schedule: 'cold-stale-last' as const, continuation: true, limit: 1 }), enters: ['missing-counter-state', 'cold-stale-last', 'private-arrival-input', 'continuation'] },
+      { name: 'missing-state peer reset after own unpublish', build: (plan: PublicationPlan) => ({ ...plan, change: 'own-unpublish' as const, missing: true, schedule: 'cold-stale-last' as const, continuation: true, limit: 1 }), enters: ['missing-counter-state', 'cold-stale-last', 'own-unpublish-input', 'continuation'] },
+      { name: 'peer receipt retired after missing-state private arrival', build: (plan: PublicationPlan) => ({ ...plan, change: 'private-arrival' as const, missing: true, schedule: 'peer-reset' as const, continuation: false, limit: 1 }), enters: ['missing-counter-state', 'peer-reset', 'private-arrival-input', 'first-page'] },
+      { name: 'peer receipt retired after missing-state own unpublish', build: (plan: PublicationPlan) => ({ ...plan, change: 'own-unpublish' as const, missing: true, schedule: 'peer-reset' as const, continuation: false, limit: 1 }), enters: ['missing-counter-state', 'peer-reset', 'own-unpublish-input', 'first-page'] },
       ...publicationSchedules.map(schedule => ({ name: schedule, build: (plan: PublicationPlan) => ({ ...plan, schedule, continuation: false }), enters: [schedule, 'first-page'] })),
       ...(['arrival', 'pin', 'private-arrival', 'private-republish', 'own-unpublish'] as const).map(change => ({ name: `${change}-input`, build: (plan: PublicationPlan) => ({ ...plan, change }), enters: [`${change}-input`] })),
       ...(['cold-stale-last', 'warm-stale-last'] as const).map(schedule => ({ name: `${schedule}-pin-crosses-page`, build: (plan: PublicationPlan) => ({ ...plan, change: 'pin' as const, limit: plan.count - 1, schedule }), enters: [schedule, 'pin-input'] })),
@@ -408,11 +440,15 @@ oracleProperty({
   // An own unpublish removes one row; its continuation needs a remaining tail.
   resolve: history => {
     const count = Math.max(history.count, history.limit + 1);
-    return { ...history, count, continuation: history.schedule === 'solo' ? false : history.continuation, limit: history.change === 'own-unpublish' && history.continuation ? Math.min(history.limit, count - 2) : history.limit };
+    return { ...history, count, continuation: history.schedule === 'solo' || history.schedule === 'peer-reset' ? false : history.continuation, limit: history.change === 'own-unpublish' && history.continuation ? Math.min(history.limit, count - 2) : history.limit };
   },
   model: () => true,
   driver: drivePublication,
-  check: (_plan, trace) => {
+  check: (plan, trace) => {
+    if (plan.change === 'presentation') {
+      const premise = differs('presentation-only revision', publicationLaw, trace.find(entry => entry.checkpoint === 'presentation revisions')?.value, { readingChanged: true, sameInputs: true });
+      if (premise) return premise;
+    }
     for (const entry of trace) {
       if (entry.checkpoint === 'schedule-error' || entry.checkpoint === 'production-error') return differs(entry.checkpoint, publicationLaw, entry.value, null)!;
       if (entry.checkpoint === 'cache' || entry.checkpoint === 'final-cache') {

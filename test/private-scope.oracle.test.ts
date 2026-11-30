@@ -651,7 +651,10 @@ async function drive(history: History, observe: (checkpoint: string, value: unkn
       if (oldHiddenMembershipTrigger) {
         const event = history.event.includes('renamed') ? 'update' : history.event === 'hidden member inserted' ? 'insert' : 'delete';
         const name = `change_items_${event}`;
-        const previous = (env.TEST_MIGRATIONS as {name:string;queries:string[]}[]).filter(m => Number.parseInt(m.name,10) < 66).flatMap(m => m.queries).reverse().find(q => q.includes(`CREATE TRIGGER ${name}\n`))!;
+        const migrations = env.TEST_MIGRATIONS as {name:string;queries:string[]}[];
+        const held = migrations.findIndex(m => m.name.startsWith('0067_reader_held_inputs'));
+        if (held < 0) throw new Error('Missing reader held-input migration');
+        const previous = migrations.slice(0, held).flatMap(m => m.queries).reverse().find(q => q.includes(`CREATE TRIGGER ${name}\n`))!;
         await env.DB.batch([env.DB.prepare(`DROP TRIGGER ${name}`),env.DB.prepare(previous)]);
       }
       switch (history.event) {

@@ -159,7 +159,21 @@ async function hopperEntries(db: D1Database, selectedRows: Identity[], rules: re
 export async function readingEntries(db: D1Database, selectedRows: Identity[], rules: readonly BackgroundRule[]) {
   const ownIds = selectedRows.filter((r) => r.source === "own").map((r) => r.id);
   const importedIds = selectedRows.filter((r) => r.source === "imported");
-  // Public pages hold at most50 identities. JSON pairs also keep internal calls within D1 bind limits.
+  // JSON keeps normal pages and larger internal calls within D1's parameter
+  // count. Escaping can exceed its value limit even when each stored cell fits;
+  // in that case use direct tuples, at most 100 parameters per statement.
+  async function selectIdentities<T>(sql: string, columns: string[], rows: string[][]): Promise<{ results: T[] }> {
+    const json = JSON.stringify(rows), tuple = `(${columns.join(',')})`;
+    if (new TextEncoder().encode(json).length <= 2_000_000) return db.prepare(`${sql} WHERE ${tuple} IN
+      (SELECT ${columns.map((_, index) => `json_extract(value, '$[${index}]')`).join(',')} FROM json_each(?))`).bind(json).all<T>();
+    const results: T[] = [], width = Math.floor(100 / columns.length);
+    for (let start = 0; start < rows.length; start += width) {
+      const part = rows.slice(start, start + width);
+      results.push(...(await db.prepare(`${sql} WHERE ${tuple} IN (${part.map(row => `(${row.map(() => '?').join(',')})`).join(',')})`)
+        .bind(...part.flat()).all<T>()).results);
+    }
+    return { results };
+  }
   const [ownBodies, importedBodies, placementRows] = await Promise.all([
     // A private item has no public version; its latest private version stands in (Venkat, 2026-11-22).
     ownIds.length ? db.prepare(`SELECT i.id, i.kind, i.status, i.updated, i.bg_reasons, i.bg_detail, COALESCE(v.content_html, kept.content_html) AS content_html, previous.transclusions AS previous_transclusions, previous.kind AS previous_kind
@@ -168,13 +182,11 @@ export async function readingEntries(db: D1Database, selectedRows: Identity[], r
       LEFT JOIN versions previous ON previous.item_id = i.id AND previous.version = i.version - 1
       WHERE i.id IN (${ownIds.map(() => "?").join(",")})`).bind(...ownIds).all<{ id: string; kind: string; status: string; updated: string; bg_reasons: string | null; bg_detail: string | null; content_html: string | null; previous_transclusions: string | null; previous_kind: 'fragment' | 'thread' | 'withdrawn' | null }>() : { results: [] },
     // read_state is the owner's own (migration 0026); null means unread.
-    importedIds.length ? db.prepare(`SELECT i.*, rs.read_version, s.title AS subscription_title, s.origin, s.background AS sub_background FROM imported_items i JOIN subscriptions s ON s.id = i.subscription_id
-      LEFT JOIN read_state rs ON rs.subscription_id = i.subscription_id AND rs.remote_id = i.remote_id
-      WHERE (i.subscription_id, i.remote_id) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`)
-      .bind(JSON.stringify(importedIds.map(r => [r.sub, r.id]))).all<ImportedItemRow & { read_version: number | null; subscription_title: string; origin: string; sub_background: number; bg_reasons: string | null; bg_detail: string | null }>() : { results: [] },
-    db.prepare(`SELECT source, sub, id, placement FROM reading_placement
-      WHERE (source, sub, id) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?))`)
-      .bind(JSON.stringify(selectedRows.map(r => [r.source, r.sub, r.id]))).all<{ source: string; sub: string; id: string; placement: string }>(),
+    importedIds.length ? selectIdentities<ImportedItemRow & { read_version: number | null; subscription_title: string; origin: string; sub_background: number; bg_reasons: string | null; bg_detail: string | null }>(
+      `SELECT i.*, rs.read_version, s.title AS subscription_title, s.origin, s.background AS sub_background FROM imported_items i JOIN subscriptions s ON s.id = i.subscription_id
+      LEFT JOIN read_state rs ON rs.subscription_id = i.subscription_id AND rs.remote_id = i.remote_id`, ['i.subscription_id', 'i.remote_id'], importedIds.map(r => [r.sub, r.id])) : { results: [] },
+    selectIdentities<{ source: string; sub: string; id: string; placement: string }>('SELECT source, sub, id, placement FROM reading_placement',
+      ['source', 'sub', 'id'], selectedRows.map(r => [r.source, r.sub, r.id])),
   ]);
   const placements = new Map(placementRows.results.map((r) => [JSON.stringify([r.source, r.sub, r.id]), r.placement]));
   const placementOf = (source: string, sub: string, id: string) => placements.get(JSON.stringify([source, sub, id])) ?? null;

@@ -11,6 +11,10 @@ ALTER TABLE change_state ADD COLUMN imported_signals INTEGER NOT NULL DEFAULT 0 
 
 ALTER TABLE change_state ADD COLUMN thumb_labels INTEGER NOT NULL DEFAULT 0 CHECK(typeof(thumb_labels)='integer' AND thumb_labels BETWEEN 0 AND 9007199254740991);
 
+-- Keep the existing trailing-slash equivalence without scanning all signals
+-- to find a subscription with the same origin. Each matching target can then
+-- use signals' (subscription_id, remote_id) primary key.
+CREATE INDEX subscriptions_origin_normalized ON subscriptions(rtrim(origin,'/'));
 DROP TRIGGER change_imported_items_insert;
 CREATE TRIGGER change_imported_items_insert
 AFTER INSERT ON imported_items

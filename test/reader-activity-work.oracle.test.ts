@@ -120,7 +120,7 @@ function publishingDb(db: D1Database, before: () => Promise<void>): D1Database {
   return new Proxy(db, { get(target, key) {
     if (key === 'prepare') return (sql: string) => wrap(target.prepare(sql), sql);
     if (key === 'batch') return async (statements: D1PreparedStatement[]) => {
-      if (statements.some(statement => sqls.get(statement)?.includes('DELETE FROM reading_order'))) await before();
+      if (statements.some(statement => sqls.get(statement)?.includes('INSERT INTO reading_order_state'))) await before();
       return target.batch(statements.map(statement => native.get(statement) ?? statement));
     };
     const value = Reflect.get(target, key); return typeof value === 'function' ? value.bind(target) : value;

@@ -976,3 +976,94 @@ and bootstraps classifications only in mutation mode. The complete manifest
 check remains strict. Native RED/GREEN entry evidence and the two replacement
 source hashes are in `oracle-classifications-190.md` under the CI follow-up.
 No application behavior, migration, API promise or oracle budget changed.
+
+
+## PR215 external review repairs
+
+The external review checked head7138815bf42f7efcacab84f951415a411031ee92 by
+reading source. This section supersedes the earlier cache and collection-index
+source cuts. It reuses the adopted complete-identity, publication and cursor
+laws; it adds no guarantee about first-page409 responses, literal error text,
+constant Reading scans or cross-upgrade cursor durability.
+
+The new removal property uses eight enumerated histories:0,499,500,501,20,000
+and20,001 removals;501 wide removals interleaved with short survivors; and one
+quote-heavy identity. Widths are32,96,4,096 and1,000,000 bytes. Each warms
+Reading through owner HTTP, unsubscribes through the real operation, then reads
+twice. An independent identity array checks surviving pages and the complete
+stored order; the driver records actual native D1 binding sizes and receipt
+publications. Equal own/imported IDs remain distinct. Native local D1 accepts
+overlarge strings, so this measures violations of Cloudflare's documented
+2,000,000-byte string limit; it does not claim a reproduced deployed500.
+
+The unchanged single-delete implementation fails the20,000/20,001 histories
+at binding admission (RED42599bb9c416). A500-row-only repair fails the wide
+and escaped histories (REDcedb0eaf1a8f). The final writer bounds chunks by
+encoded bytes and uses individual cells when JSON escaping alone exceeds the
+limit. Removals, changed positions and the receipt retain one guarded batch.
+The receiving body/placement lookup needed the same protection for an already
+accepted wide ID. Its unchanged JSON binding also fails the warm HTTP read;
+the fallback now binds tuples directly, at most100 parameters per statement.
+Normal body queries are unchanged in number and shape.
+
+A presentation-only bump with existing ranking state previously loaded history
+twice; the snapshot-based fence loads it once. Missing-state preparation still
+loads twice after a source change. These are deterministic observations, not a
+new constant-cost law. The review's suggested live-row test fails two
+controlled peer-reset histories: a peer creates the missing state row and
+retires its receipt before the older builder publishes. The repair binds the
+prepared snapshot's generation nullness. Focused GREEN6ee3e106497d passes six
+checks twice and rejects that unsafe live-row control with no gaps. Existing
+missing-state, source-edit and concurrent-publication histories stay enabled.
+
+The normalized-origin join did not universally scan subscriptions as the
+review claimed. Native D1 chose a covering signals scan:51/501/5001 signals
+cost53/503/5003 matching-query reads and50/450/4450 reads for an imported
+insert with its triggers. The new expression index on
+`subscriptions(rtrim(origin,'/'))` gives4 query reads and11 trigger-insert
+reads at every measured size. Label revisions still advance once, including
+multiple trailing slashes. It adds one index-row write per subscription insert
+(measured5 to6 native writes per inserted subscription); it adds no imported
+write. These are native local metadata, not production Insights or billing.
+The proposed three-spelling IN predicate would change existing normalization.
+
+A native prior-domain cursor probe returns400 invalid-input. The API treats
+continuations as temporary, and does not promise durability across software
+upgrades. The0.75.1 changelog now names the affected upgrade and tells callers
+to restart. Cursor source hashing remains intact. The private-scope calibration
+selects migrations by the0067 name; it picks byte-identical prior trigger SQL
+for INSERT, UPDATE and DELETE, without a stale numeric cutoff.
+
+`npm run test:oracles:reader` is the exhaustive CI entry. It runs all44
+membership candidates, then discovers all46 reader controls in both fixture
+directories. Every authored control must receive a registered law kill.
+Compiler rejection, an allowed alternative and unowned work cannot satisfy
+that strict control gate. No control IDs are silently sampled. CI uploads
+results and logs for both phases.
+
+The complete365-test UI suite, Worker/UI/oracle type checks, lint and runtime
+registry accounting pass. Final native campaign receipts and the source cut
+follow after the complete runs; provisional runs are not credited as GREEN.
+
+
+Binding GREEN `fc990812ea62` passes all11 selected checks twice with zero
+nondeterminism. All four hostile controls receive real law kills: the original
+single removal JSON,500-row-only chunking, retained escaped-row JSON, and an
+oversized receiving-body JSON lookup. There are no compiler rejections,
+accepted variations or gaps in this focused four-control run. It is partial
+by command; the complete reader CI entry remains the separate wider gate.
+
+The reviewed source cut for these repairs (SHA-256) is:
+
+```text
+5d04c11a18c5358d310f09c2af6d373b378e23de4db2e4d7476adcd3f0c6f4cc  src/feeds/reader-order-cache.ts
+882e594e4cc798ea4932e28cde9f11b65ee7f2b54bf96745a9c45cc53b306bcb  src/reading-data.ts
+adfe56c3f3f45df7659d2d0430c3d0008421f8a5567e86d1a1ce27fcd6e057ae  migrations/0068_collection_revisions.sql
+33f677b9635f5f5bed4b5099ab56fc57d0c7568bae0808db33970c69b16f307a  test/reader-delta-boundaries.oracle.test.ts
+03d44ea2cd801fe723e0d798dbc3c2e53921ec9cdb424c95685cfcd76cb6d7fb  test/reader-cache-validity.oracle.test.ts
+87947d2e7f6b61b279d54fa990c3b82ccea9c751dfa2429c1a02f32621f214c7  test/private-scope.oracle.test.ts
+dcbace8d5d7cbea2e49efcdcb4b9495a69e4e3cacc4133a7c4b5a789aefa5b19  test/fixtures/reader-activity-mutants/cache.json
+5642f80c2bdc77aeefb4b59fa5fe5448fc8d13ba33456312cd11f29ad04fd0ca  test/fixtures/reader-work-mutants/reader.json
+c6d0a4b69bdecaa59b3bcfd0d1535d14f3c45ce4500d00b1389c04792152aafb  scripts/check-reader-mutations.ts
+7360b5bd7df1cdc6e4416c396fed181d77eecf0a4b8c83209e652db8b5dc5774  .github/workflows/check.yml
+```

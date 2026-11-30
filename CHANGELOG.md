@@ -31,6 +31,11 @@ of interactions, thumbs, imported Reading, hoppers and hopper memberships, plus
 search, use the revisions of the sources they return. Unrelated edits no longer
 expire their continuations.
 
+Cursors from earlier releases for these collections and search return
+`400 invalid-input` after this upgrade because their source identity changed.
+Discard those continuations and restart from the first page. Cursors are not
+durable bookmarks across client upgrades.
+
 The pinned oracle runner distinguishes permitted message wording and source
 programs rejected by the configured TypeScript project from law kills. These
 classifications preserve the API contract's existing freedoms.

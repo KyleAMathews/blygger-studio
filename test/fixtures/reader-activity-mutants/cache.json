@@ -18,16 +18,16 @@
   {
     "id": "reader-drops-removals",
     "source": "src/feeds/reader-order-cache.ts",
-    "find": "JSON.stringify(removed)),",
-    "replace": "JSON.stringify([])),",
+    "find": "...chunks(removed).map(remove),",
+    "replace": "...chunks((void removed, [])).map(remove),",
     "intent": "Leave entries from a removed subscription or item in the derived order.",
     "author": "Codex #190 control"
   },
   {
     "id": "reader-drops-deletion-only-delta",
     "source": "src/feeds/reader-order-cache.ts",
-    "find": "JSON.stringify(removed)),",
-    "replace": "JSON.stringify(changed.length ? removed : [])),",
+    "find": "...chunks(removed).map(remove),",
+    "replace": "...chunks(changed.length ? removed : []).map(remove),",
     "intent": "Drop removals when no retained identity changes its dense position.",
     "author": "Codex review R4 control"
   },
@@ -42,9 +42,49 @@
   {
     "id": "reader-loses-missing-state-fence",
     "source": "src/feeds/reader-order-cache.ts",
-    "find": "AND c.reading = ?",
-    "replace": "AND (? IS NOT NULL)",
+    "find": "OR c.reading = ?",
+    "replace": "OR (? IS NOT NULL)",
     "intent": "Allow stale zero-input builders to publish when the ranking state row was absent during a source edit.",
     "author": "Codex review R1 control"
+  },
+  {
+    "id": "reader-unchunked-removals",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "...chunks(removed).map(remove),",
+    "replace": "remove({ json: JSON.stringify(removed) }),",
+    "intent": "Restore an oversized single D1 binding for a large unsubscribe.",
+    "author": "Codex PR215 review control"
+  },
+  {
+    "id": "reader-fence-uses-live-state",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "(? IS NOT NULL OR c.reading = ?)",
+    "replace": "(? IS NOT NULL OR r.id IS NOT NULL OR c.reading = ?)",
+    "intent": "Forget that preparation started without ranking state after a peer recreates the row and retires its receipt.",
+    "author": "Codex PR215 review neighboring control"
+  },
+  {
+    "id": "reader-chunks-by-count-only",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "if (pending.length && bytes + 1 + size > valueLimit) flush();",
+    "replace": "if (pending.length && (void bytes, void size, pending.length === 500)) flush();",
+    "intent": "Ignore encoded widths and group deletions only by row count.",
+    "author": "Codex PR215 byte-shape control"
+  },
+  {
+    "id": "reader-keeps-escaped-json-row",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "encoder.encode(json).length > valueLimit ? { row: pending[0] } : { json }",
+    "replace": "(false && encoder.encode(json).length > valueLimit) ? { row: pending[0] } : { json }",
+    "intent": "Keep a JSON binding when escaping makes one otherwise valid identity exceed the D1 value limit.",
+    "author": "Codex PR215 byte-shape control"
+  },
+  {
+    "id": "reader-oversized-body-json",
+    "source": "src/reading-data.ts",
+    "find": "if (new TextEncoder().encode(json).length <= 2_000_000)",
+    "replace": "if (true || new TextEncoder().encode(json).length <= 2_000_000)",
+    "intent": "Aggregate accepted wide identities into an oversized JSON parameter in the receiving body or placement lookup.",
+    "author": "Codex PR215 receiving control"
   }
 ]
