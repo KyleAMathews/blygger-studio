@@ -147,7 +147,9 @@ jobs:
   studio-oracle-paging:
     name: studio-oracle-shards (1)
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # Configured-project compiler checks are part of this shard's 352 candidates.
+    # Its complete audit needs more than the former 35-minute job ceiling.
+    timeout-minutes: 60
     env:
       STUDIO_SHARD: '1'
     steps: &studio-oracle-steps

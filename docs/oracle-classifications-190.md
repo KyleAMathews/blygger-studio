@@ -400,3 +400,23 @@ supersede only these files in the earlier source cuts:
 f24732bc93a2b8a153908c44d1b774a6ba2d896f97a799fa25205637ef09b808  scripts/formatting-oracles.ts
 d2a6fc1d8485c8eee9f6daa9f1ae2470d6eae625b7a8a9e244fa874beea51c2b  test-ui/classification-patch.test.ts
 ```
+
+## CI follow-up: complete Studio shard time
+
+Run46514094859 on head8125da19a803de5da878603f01963bbe9ea15ce0 passed
+all14 formatting partitions and their aggregate. In particular,
+job142197925496 passed the workflows-1/interactions-3 partition that had exposed
+FMT-1. The strict planned dependency manifest remains enabled. These are
+baseline passes, not mutation kills.
+
+Studio paging job142185448625 then reached its35-minute outer job ceiling.
+Both unmutated passes passed2160 checks across17 files. Its last progress
+receipt judged300 of352 candidates with zero gaps before cancellation. That
+partial result does not establish a complete mutation audit. Configured-project
+compiler checks now run for the generated candidates in this shard.
+
+Only this job's outer ceiling increases to60 minutes. The candidate selection,
+history grammar, seed, assertions, contexts, per-candidate timeouts and complete
+result gate stay unchanged. The neighboring Studio shard keeps its35-minute
+ceiling. No application code or API promise changes. The rerun must complete
+the same352 candidates before this CI finding can close.
