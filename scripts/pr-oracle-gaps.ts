@@ -22,18 +22,22 @@ function requireCurrentPlan(planned: Plan) {
   if (planned.schema !== 1 || planned.head !== git('rev-parse', 'HEAD') || JSON.stringify(planned.run) !== JSON.stringify(runIdentity())) throw new Error('PR plan does not match this checkout/run attempt');
 }
 
-export function changedLines(diff: string): Map<string, Set<number>> {
-  const changed = new Map<string, Set<number>>();
+export function changedLines(diff: string): Map<string, { lines: Set<number>; deletionOnly: boolean }> {
+  const changed = new Map<string, { lines: Set<number>; deletionOnly: boolean }>();
   let file: string | undefined;
   let previous: string | undefined;
   for (const line of diff.split('\n')) {
     if (line.startsWith('--- ')) previous = line.startsWith('--- a/') ? line.slice(6) : undefined;
     if (line.startsWith('+++ ')) {
       file = line.startsWith('+++ b/') ? line.slice(6) : line === '+++ /dev/null' ? previous : undefined;
-      if (file) changed.set(file, changed.get(file) ?? new Set());
+      if (file) changed.set(file, changed.get(file) ?? { lines: new Set(), deletionOnly: false });
     }
     const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
-    if (hunk && file) for (let i = 0; i < Number(hunk[2] ?? 1); i++) changed.get(file)!.add(Number(hunk[1]) + i);
+    if (hunk && file) {
+      const change = changed.get(file)!;
+      if (Number(hunk[2] ?? 1) === 0) change.deletionOnly = true;
+      for (let i = 0; i < Number(hunk[2] ?? 1); i++) change.lines.add(Number(hunk[1]) + i);
+    }
   }
   return changed;
 }
@@ -79,8 +83,8 @@ export async function plan(baseRef: string, selection: 'line' | 'function' = 'li
   const sites: Site[] = [];
   for (const source of selectedSources) {
     const syntax = ts.createSourceFile(source, readFileSync(source, 'utf8'), ts.ScriptTarget.Latest, true);
-    const lines = changes.get(source)!;
-    if (!lines.size) warnings.push(`${source}: deletion-only change has no added-line sites; changed-function review remains necessary`);
+    const { lines, deletionOnly } = changes.get(source)!;
+    if (deletionOnly) warnings.push(`${source}: deletion-only hunk has no added-line sites; changed-function review remains necessary`);
     const functions = new Set<string>();
     if (selection === 'function') for (const line of lines) {
       const start = syntax.getPositionOfLineAndCharacter(line - 1, 0), end = syntax.text.indexOf('\n', start);

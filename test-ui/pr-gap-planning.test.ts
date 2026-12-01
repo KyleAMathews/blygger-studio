@@ -4,7 +4,11 @@ import { aggregate, changedLines, shardSites, supportsSource, verifyReport, type
 
 it('keeps only new-side changed lines, including deletion-only hunks and new files', () => {
   const diff = '+++ b/src/a.ts\n@@ -3,4 +3,2 @@\n+x\n+y\n@@ -10 +8,0 @@\n+++ b/src/new.ts\n@@ -0,0 +1 @@\n+x\n--- a/src/deleted.ts\n+++ /dev/null\n@@ -1 +0,0 @@';
-  expect([...changedLines(diff)].map(([file, lines]) => [file, [...lines]])).toEqual([['src/a.ts', [3, 4]], ['src/new.ts', [1]], ['src/deleted.ts', []]]);
+  expect([...changedLines(diff)].map(([file, change]) => [file, [...change.lines], change.deletionOnly])).toEqual([['src/a.ts', [3, 4], true], ['src/new.ts', [1], false], ['src/deleted.ts', [], true]]);
+});
+for (const [before, after] of [['-3,2 +2,0', '-8 +6'], ['-1,2 +0,0', '-8 +6']]) it('retains deletion-only hunks beside additions: ' + before, () => {
+  const change = changedLines(`+++ b/src/a.ts\n@@ ${before} @@\n@@ ${after} @@`).get('src/a.ts');
+  expect(change).toEqual({ lines: new Set([6]), deletionOnly: true });
 });
 const sites = Array.from({ length: 51 }, (_, index) => ({ id: `a.ts:M${index + 1}`, source: 'src/a.ts', line: index + 1, function: 'run', owners: ['test/a.oracle.test.ts'] }));
 const shards = shardSites(sites, 'worker', ['test/a.oracle.test.ts']);
