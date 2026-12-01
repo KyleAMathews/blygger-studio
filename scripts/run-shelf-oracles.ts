@@ -15,6 +15,16 @@ const required = [
   'shelf-confuses-reference-origins', 'shelf-refuses-first-save',
   'shelf-refuses-present-zero-row', 'shelf-unresolved-entry-takes-hidden-slot',
   'shelf-admits-withdrawn-reference', 'shelf-drops-retained-tombstone',
+  "review-reclassify-when-hidden-anchors",
+  "shelf-dedupes-imports-by-subscription",
+  "review-public-tainted-copy-top-level-leak",
+  "review-stored-unresolved-read",
+  "review-retains-dormant-on-replacement",
+  "review-stale-purges-dormant",
+  "review-temporal-entry-extras",
+  "review-public-taint-mark-leak",
+  "review-manage-only-draft-text",
+  "shelf-accepts-orphan-imports",
 ];
 for (const id of required) if (!controls.some(control => control.id === id)) throw new Error(`Missing required shelf control: ${id}`);
 const output = realpathSync(mkdtempSync(join(tmpdir(), 'blygger-shelf-gaps-')));

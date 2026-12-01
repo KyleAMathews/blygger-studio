@@ -43,7 +43,7 @@ export interface Shelf { entries: ShelfEntry[]; revision: number }
 const REVISION = 'COALESCE((SELECT revision FROM shelf_revision WHERE id = 1), 0)';
 // One resolution rule for reading, premerge slot allocation and atomic writes.
 const resolvesSql = (sub: string, id: string) => `(((${sub}) = '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM items i WHERE i.id = (${id}) AND i.status != 'withdrawn'))
-  OR ((${sub}) != '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM imported_items m WHERE m.subscription_id = (${sub}) AND m.remote_id = (${id})
+  OR ((${sub}) != '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM imported_items m JOIN subscriptions u ON u.id = m.subscription_id WHERE m.subscription_id = (${sub}) AND m.remote_id = (${id})
     AND (m.state = 'current' OR m.pinned_version_retained IS NOT NULL))))`;
 
 const readStatements = (db: D1Database) => [
