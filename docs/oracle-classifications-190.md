@@ -452,3 +452,19 @@ migration/registry accounting pass with the updated pinned-runner hashes.
 Fresh bootstrap tests remain part of that UI suite. Remaining auth controls
 and the final CI run are recorded in the PR's checks; an interrupted or
 provisional run is not credited as successful evidence.
+
+## CI follow-up: native report destination
+
+New reader job142278761369 on4bf6733 failed before its histories because the
+native capture bridge rejected a build-directory destination with403. That
+restriction is intentional: captures belong only in the active runner's
+temporary tree. The workflow now runs in a fresh temporary directory, then
+copies only its membership/authored reports to the artifact directory. A
+failing command still copies reports and returns its original failure status.
+The bridge and its path checks are unchanged.
+
+The exact YAML command passes bash syntax validation. Disposable command
+fixtures verify both exit0 and exit9 and all eight copied report files.
+The complete native local entry uses the same accepted temporary placement;
+final-head CI supplies the real workflow receiving witness. These command
+fixtures establish plumbing, not product behavior or mutation kills.

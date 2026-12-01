@@ -228,7 +228,23 @@ jobs:
           node-version: 22.18.0
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - run: bash scripts/check-ram-tmp.sh npm run test:oracles:reader -- --out build/reader-oracle-gate
+      # The native capture bridge accepts only the runner's temporary tree.
+      # Copy reports out after the command, including failed runs.
+      - run: |
+          bash scripts/check-ram-tmp.sh bash -c '
+            evidence=$(mktemp -d "${TMPDIR:-/tmp}/reader-oracles.XXXXXX")
+            status=0
+            npm run test:oracles:reader -- --out "$evidence" || status=$?
+            for phase in membership authored; do
+              mkdir -p "build/reader-oracle-gate/$phase"
+              for file in results.json summary.md stream.log error.log; do
+                if [ -f "$evidence/$phase/$file" ]; then
+                  cp "$evidence/$phase/$file" "build/reader-oracle-gate/$phase/$file"
+                fi
+              done
+            done
+            exit "$status"
+          '
       - uses: actions/upload-artifact@v4
         if: always()
         with:
