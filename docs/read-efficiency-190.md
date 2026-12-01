@@ -1120,3 +1120,240 @@ d749d1db8417a319cbf27a5d3401ce5b11831ba4d61f4fc6548b82b32c6f501a  src/reading-da
 67aaadc7f559ea5d2cf350c9b8a56bb11e5edd9def11af95ecb15a8fbd358fe8  test/reader-delta-boundaries.oracle.test.ts
 2d8373369a5f92e4f1c65ae05a5f7115438ad0dfa0bb6bf4c1cd40c523bb0633  test/fixtures/reader-activity-mutants/cache.json
 ```
+
+## Follow-up enforcement on 9f0da49
+
+This follow-up starts from dependency commit `9f0da49`, preserving its cache
+publication, origin index, upgrade notice, named migration selection and CI
+repairs. Earlier receipts above describe their named source cuts. The changes
+below supersede their Reading lookup implementation. All experiments use
+disposable local D1; none measures deployed billing or establishes the cloud
+value cutoff.
+
+### Existing promises, wider histories
+
+No new law or ID limit is needed. The importer already accepts nonempty string
+IDs. The read contract promises complete ordered pages and bounds cursors at
+8,192 characters. The same accepted identity must remain readable through body,
+placement, membership, label and burst-part resolution. Agentic editions resolve
+ReadingEntry values and permit repeated references across sections.
+
+The extended owner-HTTP oracle failed on unchanged `e26a072` in 36 checks, with
+27 passing neighbors. It reaches pace-layered, newest, Raw and hopper Reading,
+imported Reading, memberships, signals, thumbs and search. Long tuples could not
+fit a continuation; wide JSON lookup arguments exceeded the documented
+2,000,000-byte bound. Native D1 accepts some larger arguments, so this evidence
+is actual argument measurement against the provider contract, not a reproduced
+cloud 500. The earlier original-cache probe does reproduce SQLITE_TOOBIG and
+unchanged receipts on two retries with a 9,278,201-byte removal argument.
+
+Histories vary count, page width, identity length and plain/escaped/Unicode
+representation, thread/fragment kind, burst on/off, and related writes, read
+marks and foreign collection probes. Constructed histories force all nine
+paths. The small family uses 2–5 items, widths 1–3 and 0–18,000 code points;
+the wide family uses 40–60 items, widths 40–50 and 40,000–60,000 characters.
+Parts have real stored children with distinct canonical timestamps. Every page,
+exhaustion and post-change continuation is compared with independent fixture
+arrays; the model imports no cursor encoder, SQL predicate or cache token.
+
+A second receiving phase writes and reads Agentic editions with 0–150 repeated
+references, own/imported parents, private and withdrawn own items, L0 imports
+and nonempty burst parts. It compares exact layout, body, kind, flags,
+background metadata and part identity/order at both completed responses. On
+the earlier local repair, a parent repeated across query chunks produced four
+parts instead of two. This was an unpublished regression introduced here, not
+a defect in the reviewed JSON lookup. A separate pre-existing own-body lookup
+bound 101 parameters for three own references plus 98 repeats; its 100-reference
+neighbor passes. Both cases failed before the deduplication/own-body repair.
+
+The removal family includes zero/one surviving rows, two deletion causes,
+23/24/25, 31/32/33 and 499/500/501 boundaries, long/escaped/non-ASCII IDs and
+an individually valid scalar whose JSON envelope is too large. It checks the
+complete initial stored sequence using independent ordinal expectations, then
+complete removal and retry results. A real swap of the last two stored entries
+calibrates the observation beyond the returned first page. Numeric position
+encoding itself is free.
+
+### Implementation and cost
+
+Fitting boundaries retain v1 keyset continuations. An oversized tuple keeps
+the last bounded boundary plus a consumed-row count in a compact token bound
+to the same source and generation. The next fitting tuple resumes ordinary
+keyset seeks. No HTTP parameter, source-hash policy or accepted-ID limit changes.
+The redundant final base64 length guard is removed: at most 6,144 UTF-8 bytes
+already imply at most 8,192 unpadded base64 characters. The codec records and
+follows actual issued tokens while explicitly allowing their opaque bytes to vary.
+
+Consecutive oversized keys pay for skipped rows within that stable generation.
+A 500-row native indexed walk, width 25, reads 578 rows with short keys and
+5,309 with 18,000-character keys over 20 pages. Both return every row once,
+make three binding calls per page and write nothing; the long token is at most
+158 characters. This is an exceptional-key tradeoff, not a constant-scan claim.
+The existing deep-mention indexed-work bound remains unchanged.
+
+`d1-tuples.ts` binds stored scalars separately, at most 100 parameters per
+statement, and batches the reads. Full-tuple deduplication happens before
+chunking, preserving SQL IN multiplicity across repeated references. It serves
+Reading bodies, placements and parts, membership bodies and interaction labels.
+The optional aggregate-JSON lookup branch is removed; cache publication retains
+the dependency branch's byte-bounded JSON packing and scalar singleton fallback.
+A matched local label probe returns identical labels with one binding call and
+zero writes: 12 targets read 36 rows before and 24 after; 50 read 150 before and
+100 after. These are local metadata observations, not production Insights.
+
+### Verification state
+
+The final checkout passes 414 native checks in the affected-operation, removal,
+mixed-key and indexed-work files. The strengthened tail-swap calibration then
+passes all 23 selected removal checks. The Node24 baseline passes 405 codec,
+guard, mixed-key and indexed-work checks twice with no nondeterminism. Node24
+is used because Node22's experimental SQLite reader truncates stored strings
+at embedded NUL; that host defect is not counted as a product failure. Runtime
+registry accounting passes. Complete final mutation receipts remain pending;
+this paragraph does not credit provisional runs as completed audits.
+
+### Checklist v1
+
+| Requirement | Evidence and limits |
+| --- | --- |
+| ORC-001 | Existing ordered-page, generation, ReadingEntry and provider-argument promises; no added ID limit, exact token format or general scan bound. |
+| ORC-002 | Whole-fixture arrays and independent SQLite storage-class ordering predict results without production semantic helpers. |
+| ORC-003 | Prose separates contract, model, legal histories, real driver and completed-response comparisons. |
+| ORC-004 | Count, width, representation, source, rule and activity axes reconstruct the failures; short/100-reference neighbors remain. Invalid widths, reader names and overlong Agentic IDs are excluded by their actual contracts. |
+| ORC-005 | Real owner HTTP records pages, codes, parts and resolved editions; actual D1 binds record bytes and counts. Complete stored order is checked separately from first-page output. |
+| ORC-006 | Missing identities/parts, wrong part order, repeated edition parts, invalid binding sizes and an actual hidden-tail swap have calibrations. Original-source RED and final mutation receipts are kept separate. |
+| ORC-007 | Generated properties retain 25-run fixed and random lanes and direct seed/path replay. Bulk boundaries remain bounded enumeration. |
+| ORC-008 | No new state machine: the walk keeps owed pages and the event that ends acquisition; related changes distinguish expiry from read-mark preservation. |
+| ORC-009 | Source events map to body/signal writes, native read marks and foreign requests; cursor generation remains distinct from item version. |
+| ORC-010 | Existing native storage/SQLite cleanup wrappers remain; setup errors, assertion failures and interrupted stale campaigns are recorded separately. |
+| ORC-011 | Whole-array slicing differs from SQL keyset predicates; the same mixed-key model receives Node SQLite and Worker D1 observations. Actual UTF-8 argument bytes differ from JSON code-unit counting. |
+| ORC-012 | This versioned record identifies the base cut, experiments, costs and open audit state; final receipts will identify the completed source cut. |
+| ORC-013 | Count/arity, short/long, escaped/plain, rule on/off, repeated/unique and related/unrelated neighbors distinguish narrow repairs. |
+| ORC-014 | Worker D1 and owner routes supply receiving witnesses. A cloud 2 MB rejection and deployed billing are not claimed. |
+| ORC-015 | Constructed histories force all nine paths, long/escaped/Unicode/short boundaries, actual parts, repeated editions and lifecycle crossings. |
+| ORC-016 | Existing oracle files are extended; ordinary meter checks stay in the ordinary test file. No new oracle test file is added. |
+
+### Lossless review accounting
+
+| ID | Verdict and action | Lasting value |
+| --- | --- | --- |
+| C1 removal poison pill | Confirmed on original code; repaired in dependency head. Row count alone is insufficient for escaped or long IDs. | Byte-bound publication, retained receipt and repeated retry histories. |
+| C2 broad fence | Redundant rebuild confirmed; dependency head captures missing-state status. The suggested live-row fence loses two delayed peer-reset histories. | Snapshot authority and presentation-only overlap coverage. |
+| C3 origin join | Literal universal subscription scan and estimate are unsupported by the measured plan. Expression index repairs actual large-signal work; finite slash spellings change valid matching. | Keep exact normalization, semantic neighbors and measured row costs. |
+| C4 upgrade cursors | One real old hopper continuation returns 400 after the domain-hash change; other five changes are source-checked. Dependency changelog documents the upgrade restart. | Preserve temporary-cursor contract and separate source identity from generation expiry. |
+| C5 unused controls | Confirmed missing execution lane; dependency head adds exhaustive discovery and strict law-kill checks. Final 59-control execution is still running. | Every authored fixture joins CI; compiler errors and permitted choices cannot count as law kills. |
+| C6 migration cutoff | Stale bound confirmed; current predecessor text was identical. Dependency head selects the named migration boundary. | Durable calibration selection without a false claim of current product failure. |
+| C7 permission footnote | User explicitly says the reviewer's personal test-file rule does not govern this PR. No removal. | Preserve applicable-instruction scope. |
+| C8 domain narrowing praise | Retained as bounded source evidence, with existing affected-source receiving checks. | Positive source review is not proof of upgrade compatibility or every history. |
+| C9 trigger rewrite praise | Retained as bounded comparison with prior definitions and native trigger checks. | Semantic preservation and work cost remain separate claims. |
+
+Sibling obligations remain separate: S1 initial aggregate upserts and S3 delayed
+peer publication are repaired in the dependency head. S2 accepted-ID cursor
+overflow and S4 oversized projection arguments have local repairs. S5 repeated
+parts was introduced and repaired locally; S6 unbounded own-body parameters was
+a pre-existing receiving defect. Their final complete audits remain open.
+
+The review usefully found the persistent-failure class and disclosed that it
+ran nothing. Hire with reservations: the proposed count-only chunks, live-row
+fence and finite origin variants need stronger edge analysis, and the scan
+estimate was not measured. Final pushed-head CI and intended branch integration
+have not been verified here. Whole-PR readiness remains unproven.
+
+The final ordinary regression run passes 41 tests across nine Reading,
+Agentic, interaction, hopper and background files. All three TypeScript
+projects and oracle lint pass after the last oracle edit. The query-encoding
+preservation comparison temporarily restores guarded JSON selection in a
+separate idle checkout, retaining the deduplication and own-body fixes: the
+same 103 receiving/removal checks pass, then the exact source bytes are restored.
+An earlier alias-only attempt is not credited as path evidence.
+
+The mixed-key drivers also receive a valid v1 boundary directly and check its
+next slice against the same complete-array model. This forces the six-range
+query independently of production's choice of outgoing token encoding. A
+reach-state crash in the first final audit exposed that coupling; it was not
+a product failure or a law kill. The focused replacement passes 405 checks
+twice and classifies M207 as compiler-invalid, with zero gaps. The complete
+cursor audit is rerunning.
+
+During validation, dependency commit `f5df661` added the existing Raw owner
+oracle to the full reader gate and made the missing-note control type-valid
+without restoring its missing field. Both changes are retained here. Later
+TypeScript edits invalidated the compiler snapshots in two concurrent audits;
+those runs were stopped and supply no final result. Their complete replacements
+run against the frozen project. Documentation edits do not change that project.
+
+## Extended receiving and proof checks
+
+The earlier verification states above identify older source cuts. The current
+receiving extension adds distinct own-reference boundaries at 100/101 and
+200/201, held subscription identities, legacy empty/null transclusion markers,
+source titles, imported page/L0 URLs, versions and read marks, published copies,
+optional parts presence and stale burst hints targeting fragments. Every raw
+resolved edition and Background entry must also satisfy ReadingEntrySchema,
+so a missing required nullable field cannot collapse into null unnoticed.
+
+These strengthen existing contracts. Accepted imported IDs remain supported;
+no ID limit, new cursor format promise or new API page size is introduced.
+An empty stored source title leaves its string value free, including empty.
+Named titles remain exact. Complete raw values and explicit allowed-choice
+certificates preserve that freedom while every other observed field stays fixed.
+
+The latest ordinary receiving run passes 370 checks. Receipt915b39b228d9
+passes those checks twice and after mutation, and all ten new negative controls
+receive registered law kills: none is a compiler error, permitted variation,
+timeout or unowned control. The gate discovers 69 unique authored reader
+controls with exact source matches. The prior 59-control execution completes in receipt 3b0960855b22: all 59
+receive law kills after 753 checks pass twice and on final recheck, with zero
+gaps or nondeterminism. The added ten controls complete separately in
+receipt 915b39b228d9. These are two source-cut receipts, not a claimed single
+69-control execution on the final source.
+
+Independent review found an observation gap in required nullable fields and
+an evidence gap for empty source titles. It also reproduced a separate proof
+defect: a malformed baseline raw digest could pass accepted-variation
+classification. The expanded proof grammar rejects that original helper in
+three checks while 370 neighbors pass. A digest-only repair passes all 373.
+A separate frozen prototype reduces repeated certificate validation to the
+existing Zod library, preserves null prototypes and signed zero, and keeps
+unsupported data fail-closed. It is integrated into this checkout. Repository receipt 5c88147135fa
+passes 397 checks twice, with 319 law kills, one allowed encoding alternative
+and zero gaps or nondeterminism; the seven authored proof controls all fail
+at their intended laws.
+
+No new oracle test file is added. The source cleanup removes payload guards
+guaranteed by buildReadingFeed, empty-input guards already enforced by
+tupleRead, and empty-object variants consumed only through object spread.
+The same receiving checks pass before and after that cleanup. The model
+comparison preserves earlier observations in 1,208 edition cases and 50,000
+source histories, seed 20261130, after projecting away added observations.
+This bounded comparison does not prove every history. Final pushed-head CI
+and branch integration remain unverified.
+
+The complete projection audit derives every site in the static call trees
+of readingEntries and withLabels and the complete d1-tuples helper, limited
+to their three source files. Receipt5a602d564fd6 passes 491 checks twice and
+on final recheck:196 candidates,61 law kills,135 compiler-invalid programs,
+zero gaps, unowned candidates or nondeterminism. Compiler rejection is validity
+evidence, not sensitivity. The earlier15 projection gaps are superseded by
+stronger histories/observations or by removing code whose result the existing
+callers cannot distinguish. The same native receiving checks pass before and
+after cleanup; the source and oracle files stayed frozen during each audit.
+
+Cursor receipt 0590cc1eb923 covers the unchanged final cursor source:405
+checks twice and final recheck,242 candidates,152 law kills,89 compiler-invalid
+programs and one allowed earlier-switch encoding, with zero gaps or
+nondeterminism. Empty/alternative source titles complete separately as two
+allowed variations in receipt 9e34d0142126; named titles, schema validity and
+all other fields stay exact.
+
+The complete 69-control CI lane retains every owning file and its individual
+timeouts, seeds and assertions. Its outer job limit is180 minutes: the measured
+local 59-control mutation phase alone took104 minutes. This allocates execution
+time rather than omitting controls or weakening their tests.
+
+The integrated Worker capture is verified separately in receipt bd286ae7db53:
+305 checks pass twice and on final recheck; the required-nullable omission
+receives a law kill and both title alternatives remain recognized choices,
+with zero gaps or nondeterminism. The final ordinary API runs pass 39 tests
+in nine existing files. All three TypeScript projects, oracle lint, registry
+accounting and diff whitespace checks pass.

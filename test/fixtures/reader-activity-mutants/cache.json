@@ -82,8 +82,8 @@
   {
     "id": "reader-oversized-body-json",
     "source": "src/reading-data.ts",
-    "find": "if (new TextEncoder().encode(json).length <= 2_000_000)",
-    "replace": "if (true || new TextEncoder().encode(json).length <= 2_000_000)",
+    "find": "  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) =>\n    tupleRead<T>(db, rows, values => `${sql} WHERE (${columns.join(',')}) IN ${values}`);\n",
+    "replace": "  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) => {\n    const json = JSON.stringify(rows);\n    return db.prepare(`${sql} WHERE (${columns.join(',')}) IN (SELECT ${columns.map((_, index) => `json_extract(value, '$[${index}]')`).join(',')} FROM json_each(?))`).bind(json).all<T>();\n  };\n",
     "intent": "Aggregate accepted wide identities into an oversized JSON parameter in the receiving body or placement lookup.",
     "author": "Codex PR215 receiving control"
   },
@@ -98,32 +98,32 @@
   {
     "id": "reader-oversized-burst-json",
     "source": "src/reading-data.ts",
-    "find": "selectIdentities<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>(`SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items\n      WHERE state = 'current' AND ${isBurst(\"bg_reasons\")} AND`, ['subscription_id', \"json_extract(bg_detail, '$.thread')\"], importedThreads, ' ORDER BY created')",
+    "find": "tupleRead<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>(db, importedThreads, values => `SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items\n      WHERE state = 'current' AND ${isBurst(\"bg_reasons\")}\n        AND (subscription_id, json_extract(bg_detail, '$.thread')) IN ${values}\n      ORDER BY created`)",
     "replace": "db.prepare(`SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items\n      WHERE state = 'current' AND ${isBurst(\"bg_reasons\")}\n        AND (subscription_id, json_extract(bg_detail, '$.thread')) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))\n      ORDER BY created`).bind(JSON.stringify(importedThreads)).all<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>()",
     "intent": "Restore the unbounded imported burst-parts JSON while retaining bounded body and placement lookups.",
     "author": "Codex independent PR215 review control"
   },
   {
     "id": "reader-ignores-tuple-arity",
-    "source": "src/reading-data.ts",
-    "find": "Math.floor(100 / columns.length)",
+    "source": "src/d1-tuples.ts",
+    "find": "Math.floor(100 / rows[0].length)",
     "replace": "100",
     "intent": "Bind up to100 tuples instead of100 cells, exceeding the provider limit for34 placement triples.",
     "author": "Codex PR215 tuple boundary control"
   },
   {
     "id": "reader-drops-tuple-tail",
-    "source": "src/reading-data.ts",
-    "find": "start < rows.length; start += width",
-    "replace": "start < Math.min(width, rows.length); start += width",
+    "source": "src/d1-tuples.ts",
+    "find": "length: Math.ceil(rows.length / size)",
+    "replace": "length: Math.min(1, Math.ceil(rows.length / size))",
     "intent": "Omit later bounded tuple groups, losing foreground placement values after the33-row boundary.",
     "author": "Codex PR215 tuple boundary control"
   },
   {
     "id": "reader-json-counts-code-units",
     "source": "src/reading-data.ts",
-    "find": "new TextEncoder().encode(json).length",
-    "replace": "json.length",
+    "find": "  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) =>\n    tupleRead<T>(db, rows, values => `${sql} WHERE (${columns.join(',')}) IN ${values}`);\n",
+    "replace": "  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) => {\n    const json = JSON.stringify(rows);\n    if (json.length <= 2_000_000) return db.prepare(`${sql} WHERE (${columns.join(',')}) IN (SELECT ${columns.map((_, index) => `json_extract(value, '$[${index}]')`).join(',')} FROM json_each(?))`).bind(json).all<T>();\n    return tupleRead<T>(db, rows, values => `${sql} WHERE (${columns.join(',')}) IN ${values}`);\n  };\n",
     "intent": "Measure JSON code units instead of UTF-8 bytes, admitting an oversized aggregate of non-ASCII identities.",
     "author": "Codex PR215 byte-unit control"
   }

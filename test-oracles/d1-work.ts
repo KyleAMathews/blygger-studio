@@ -8,6 +8,7 @@
  */
 export function measureD1(database: D1Database) {
   const totals = { calls: 0, returned: 0, written: 0, read: 0 };
+  const bindings = { maxStringBytes: 0, maxParameters: 0 };
   const statements: { sql: string; read: number; written: number; returned: number }[] = [];
   const originals = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
   const sqlByStatement = new WeakMap<D1PreparedStatement, string>();
@@ -20,7 +21,13 @@ export function measureD1(database: D1Database) {
   function statement(target: D1PreparedStatement, sql: string): D1PreparedStatement {
     const wrapped = new Proxy(target, {
       get(value, key) {
-        if (key === 'bind') return (...args: unknown[]) => statement(value.bind(...args), sql);
+        if (key === 'bind') return (...args: unknown[]) => {
+          bindings.maxParameters = Math.max(bindings.maxParameters, args.length);
+          for (const argument of args) if (typeof argument === 'string') {
+            bindings.maxStringBytes = Math.max(bindings.maxStringBytes, new TextEncoder().encode(argument).length);
+          }
+          return statement(value.bind(...args), sql);
+        };
         if (key === 'all' || key === 'run') return async () => {
           totals.calls++;
           const answer = await value[key]();
@@ -76,9 +83,11 @@ export function measureD1(database: D1Database) {
   return {
     db,
     totals,
+    bindings,
     statements,
     reset() {
       totals.calls = totals.returned = totals.written = totals.read = 0;
+      bindings.maxStringBytes = bindings.maxParameters = 0;
       statements.length = 0;
     }
   };

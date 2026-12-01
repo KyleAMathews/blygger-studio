@@ -12,6 +12,8 @@ export const workerOracleProperties = [
   "reader-activity-work",
   "reader-delta-boundaries",
   "reader-removal-bindings",
+  "reader-removal-scale",
+  "large-key-cursor-receiving",
   "reader-private-generation",
   "reader-private-state-atomic",
   "reading-owner-derived-work",

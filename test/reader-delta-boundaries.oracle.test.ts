@@ -385,3 +385,126 @@ oracleProperty({
     { name: 'too many D1 parameters despite correct entries', law: removalLaw, history: { enumerated: 12 }, corrupt: trace => trace.map(event => event.checkpoint === 'warm' ? { ...event, value: { ...(event.value as object), maximumParameters: 101 } } : event) },
   ],
 });
+
+/** Bulk removal has the same held-identity law at a larger transport boundary.
+ * The initial page and cache count establish a materialized source. Subsequent
+ * reads must remove every lost identity and preserve an equal ID held under a
+ * different subscription. Count plus at most two retained positions represents
+ * the complete expected result, including unexpected extras, without retaining
+ * multi-megabyte snapshots of the old cache. The array model orders independent
+ * fixture arrival times; it does not read the ranker or a generation counter.
+ *
+ * These bounded histories vary row count, scalar text and removal path. Long
+ * text and JSON escapes make aggregate value size independent of row count.
+ * Both reads after removal owe the same page; only the first may do linear
+ * derived work. Native Worker D1 supplies the actual binding and transaction.
+ * Cloud D1's documented value limit is stricter than this local runtime's limit.
+ * We also observe actual native bind arguments against the published2MB/100
+ * parameter constraints. A wide page distinguishes valid scalar source IDs
+ * from an oversized projection aggregate. No measured cloud cutoff is claimed.
+ */
+type BulkPlan = { count: number; tail: string; keep: boolean; removal: 'subscription' | 'items'; width?: number };
+const bulkMain = 'bulk-main', bulkOther = 'bulk-other';
+const bulkId = (index: number, plan: BulkPlan) => `bulk-${String(index).padStart(6, '0')}${plan.tail}`;
+const bulkLaw = 'complete reader identity deltas';
+function bulkModel(plan: BulkPlan) {
+  const source = Array.from({ length: plan.count }, (_, index) => ({ source: 'imported' as const, sub: bulkMain, id: bulkId(index, plan), time: index }));
+  if (plan.keep) source.push({ source: 'imported', sub: bulkOther, id: bulkId(0, plan), time: plan.count + 1 });
+  const ordered = source.sort((left, right) => right.time - left.time);
+  return { initial: ordered.map(identity), retained: ordered.filter(row => row.sub !== bulkMain).map(identity) };
+}
+async function driveBulk(plan: BulkPlan, observe: Observe, swapTail = false) {
+  await withOracleStorage(async () => {
+    await env.DB.batch([bulkMain, bulkOther].map(sub => env.DB.prepare("INSERT INTO subscriptions(id,kind,origin,feed_url,created) VALUES(?,'blyg',?,?,'2026-01-01')").bind(sub, `https://${sub}.example/`, `https://${sub}.example/feed.xml`)));
+    // Fixture generation stays in SQLite: no aggregate test parameter supplies
+    // the very large value that the production publication must avoid.
+    if (plan.count) await env.DB.prepare(`WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n+1 < ?)
+      INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,created,updated,observed_at,content_html)
+      SELECT ?,printf('bulk-%06d',n)||?,'fragment','current',1,
+        strftime('%Y-%m-%dT%H:%M:%fZ','2026-01-01',printf('+%d seconds',n)),
+        strftime('%Y-%m-%dT%H:%M:%fZ','2026-01-01',printf('+%d seconds',n)),
+        '2026-11-30T00:00:00.000Z','<p>Body</p>' FROM seq`).bind(plan.count, bulkMain, plan.tail).run();
+    if (plan.keep) await env.DB.prepare("INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,created,updated,observed_at,content_html) VALUES(?,?,'fragment','current',1,?,?,'2026-11-30T00:00:00.000Z','<p>Body</p>')")
+      .bind(bulkOther, bulkId(0, plan), new Date(Date.UTC(2026, 0, 1) + (plan.count + 1) * 1000).toISOString(), new Date(Date.UTC(2026, 0, 1) + (plan.count + 1) * 1000).toISOString()).run();
+    const meter = measureD1(env.DB);
+    async function read(checkpoint: string) {
+      meter.reset();
+      try {
+        const result = await readingData(meter.db, { limit: plan.width ?? 1 }, 'all', undefined, false, undefined, undefined, [], false, 'pace-layered');
+        const work = { ...meter.totals }, bindings = { ...meter.bindings };
+        // A calibration simulates a wrong publication outside the work meter.
+        if (swapTail && checkpoint === 'materialized') {
+          const last = plan.count + Number(plan.keep) - 1;
+          await env.DB.prepare('UPDATE reading_order SET position = CASE position WHEN ? THEN ? ELSE ? END WHERE position IN (?,?)').bind(last, last - 1, last, last, last - 1).run();
+        }
+
+        const count = await env.DB.prepare('SELECT count(*) AS n FROM reading_order').first<number>('n');
+        const rows = result.items.map(row => ({ source: row.source, sub: row.imported?.subscriptionId ?? '', id: row.imported?.remoteId ?? row.own!.id }));
+        const positions = checkpoint === 'materialized' ? [] : (await env.DB.prepare('SELECT source,sub,id FROM reading_order ORDER BY position LIMIT 2').all<Identity>()).results;
+        // Check the entire initial sequence without copying megabyte identities
+        // into the trace. This independent arrival-array formula compares every
+        // full stored identity in order; count is separate. The ordinal does not
+        // prescribe a numeric encoding for positions.
+        const initialMismatches = checkpoint === 'materialized' ? await env.DB.prepare(`WITH ordered AS (SELECT source,sub,id,ROW_NUMBER() OVER (ORDER BY position,source,sub,id)-1 AS ordinal FROM reading_order)
+          SELECT count(*) AS n FROM ordered
+          WHERE ordinal < 0 OR ordinal >= ? OR source <> 'imported'
+            OR sub <> CASE WHEN ? AND ordinal = 0 THEN ? ELSE ? END
+            OR id <> CASE WHEN ? AND ordinal = 0 THEN 'bulk-000000' || ?
+              ELSE printf('bulk-%06d', ? - 1 + ? - ordinal) || ? END`)
+          .bind(plan.count + Number(plan.keep), Number(plan.keep), bulkOther, bulkMain, Number(plan.keep), plan.tail, plan.count, Number(plan.keep), plan.tail).first<number>('n') : null;
+        observe(checkpoint, { status: 200, rows, count, positions, initialMismatches, more: result.page.nextCursor !== null, work, bindings });
+      } catch (error) { observe(checkpoint, { status: 500, error: error instanceof Error ? { name: error.name, message: error.message } : String(error), work: { ...meter.totals }, bindings: { ...meter.bindings } }); }
+    }
+    await read('materialized');
+    if (plan.removal === 'subscription') await env.DB.prepare('DELETE FROM subscriptions WHERE id=?').bind(bulkMain).run();
+    else await env.DB.prepare('DELETE FROM imported_items WHERE subscription_id=?').bind(bulkMain).run();
+    await read('removed'); await read('retried');
+  });
+  observe('complete', true);
+}
+oracleProperty({
+  id: 'reader-removal-scale', owns: ['src/d1-tuples.ts', 'src/feeds/reader-order-cache.ts#ensureReaderOrder', 'src/reading-data.ts#readingData'],
+  law: { statement: 'For every enumerated removal history, completed Reading pages and the complete stored order retain exactly the held identities on the first read and each retry, with valid D1 binding arguments, existing linear changed-input work and zero warm derived writes.',
+    authority: 'Kyle Mathews (GitHub KyleAMathews), #170 derived-work decision, 2026-11-22; #171 held-item rule; docs/api.md Reading identity/order contract; Cloudflare D1 platform limits for string values and SQL parameters.',
+    limits: 'Native local primary D1; bounded enumeration over small, 500-row and multi-megabyte removal inputs, first-version fragments and one retained equal ID in another subscription. No cloud value-cutoff or billing claim.' },
+  histories: { enumerated: [
+    ...[0, 23, 24, 25, 31, 32, 33, 499, 500, 501].map(count => ({ count, tail: '', keep: count % 2 === 1, removal: 'items' as const })),
+    { count: 501, tail: 'x'.repeat(4000), keep: true, removal: 'subscription' as const },
+    { count: 600, tail: '😀'.repeat(1000), keep: false, removal: 'items' as const },
+    { count: 2300, tail: 'x'.repeat(4000), keep: true, removal: 'subscription' as const },
+    { count: 600, tail: 'x'.repeat(18000), keep: false, removal: 'subscription' as const },
+    { count: 1200, tail: '\\'.repeat(4000), keep: false, removal: 'items' as const },
+    { count: 51, tail: 'x'.repeat(50000), keep: true, removal: 'subscription' as const, width: 50 },
+    { count: 1, tail: '\\'.repeat(1000000), keep: false, removal: 'items' as const, width: 2 },
+  ], states: ['empty-source', 'many-identities', 'long-identities', 'escaped-identities', 'retained-collision', 'subscription-loss', 'source-deletion', 'giant-scalar'] },
+  label: (plan: BulkPlan) => `${plan.count}-${plan.tail.length}-${plan.tail.codePointAt(0) ?? 0}-${plan.keep}-${plan.removal}${plan.width ? `-width${plan.width}` : ''}`,
+  model: bulkModel, driver: driveBulk,
+  reached: (plan, trace) => trace.some(event => event.checkpoint === 'materialized' && (event.value as { status: number }).status === 200) ? [
+    ...(plan.count === 0 ? ['empty-source'] : []), ...(plan.tail.length >= 1000000 ? ['giant-scalar'] : []), ...(plan.count > 500 ? ['many-identities'] : []), ...(plan.tail.length ? ['long-identities'] : []), ...(plan.tail.includes('\\') ? ['escaped-identities'] : []), ...(plan.keep ? ['retained-collision'] : []), plan.removal === 'subscription' ? 'subscription-loss' : 'source-deletion',
+  ] : [],
+  check: (plan, trace, expected) => {
+    // This observes real arguments at the D1 interface, without simulating a
+    // cloud failure that the local runtime's larger value limit does not cause.
+    for (const event of trace.filter(event => ['materialized', 'removed', 'retried'].includes(event.checkpoint))) {
+      const bindings = (event.value as { bindings?: { maxStringBytes: number; maxParameters: number } }).bindings;
+      if (!bindings || bindings.maxStringBytes > 2000000 || bindings.maxParameters > 100) return violation(event.checkpoint, 'Invalid D1 binding arguments', bulkLaw, { actual: bindings, expected: { maxStringBytes: 2000000, maxParameters: 100 } });
+    }
+    const width = plan.width ?? 1;
+    const built = trace.find(event => event.checkpoint === 'materialized')?.value as { status: number; rows: Identity[]; count: number; initialMismatches: number; more: boolean } | undefined;
+    const initial = differs('materialized', bulkLaw, built && { status: built.status, rows: built.rows, count: built.count, initialMismatches: built.initialMismatches, more: built.more }, { status: 200, rows: expected.initial.slice(0, width), count: expected.initial.length, initialMismatches: 0, more: expected.initial.length > width }); if (initial) return initial;
+    for (const [index, checkpoint] of ['removed', 'retried'].entries()) {
+      const page = trace.find(event => event.checkpoint === checkpoint)?.value as { status: number; rows: Identity[]; count: number; positions: Identity[]; more: boolean; work: { written: number; returned: number; calls: number } } | undefined;
+      const mismatch = differs(checkpoint, bulkLaw, page && { status: page.status, rows: page.rows, count: page.count, positions: page.positions, more: page.more }, { status: 200, rows: expected.retained.slice(0, width), count: expected.retained.length, positions: expected.retained, more: expected.retained.length > width }); if (mismatch) return mismatch;
+      const extent = expected.initial.length + expected.retained.length;
+      if (page!.work.written > (index ? 0 : 4 * extent + 4)) return violation(checkpoint, 'Unnecessary derived writes', bulkLaw, { actual: page!.work.written, expected: index ? 0 : 4 * extent + 4 });
+      if (page!.work.returned > 12 + (index ? 0 : 3 * extent) || page!.work.calls > 24 + (index ? 0 : extent)) return violation(checkpoint, 'Exceeded the existing derived-work allowance', bulkLaw, { actual: page!.work, expected: { returned: 12 + (index ? 0 : 3 * extent), calls: 24 + (index ? 0 : extent) } });
+    }
+    return differs('complete', bulkLaw, trace.some(event => event.checkpoint === 'complete'), true) ?? pass;
+  },
+  calibrations: [
+    { name: 'initial tail order differs', law: bulkLaw, history: { enumerated: 1 }, driver: (plan, observe) => driveBulk(plan, observe, true) },
+    { name: 'empty page hides retained positions', law: bulkLaw, history: { enumerated: 0 }, corrupt: trace => trace.map(event => event.checkpoint === 'removed' ? { ...event, value: { ...(event.value as object), count: 1 } } : event) },
+    { name: 'oversized argument despite local success', law: bulkLaw, history: { enumerated: 0 }, corrupt: trace => trace.map(event => event.checkpoint === 'materialized' ? { ...event, value: { ...(event.value as object), bindings: { maxStringBytes: 2000001, maxParameters: 1 } } } : event) },
+    { name: 'too many scalar parameters', law: bulkLaw, history: { enumerated: 0 }, corrupt: trace => trace.map(event => event.checkpoint === 'materialized' ? { ...event, value: { ...(event.value as object), bindings: { maxStringBytes: 1, maxParameters: 101 } } } : event) },
+  ],
+});

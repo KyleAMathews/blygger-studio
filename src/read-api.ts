@@ -1,3 +1,4 @@
+import { tupleRead } from './d1-tuples.ts';
 import { OWNER_SCOPES } from "./auth-scopes.ts";
 import { hiddenItemSql, hiddenWorkingCopySql, readableWorkingCopySql, seesPrivate, visibleItemsSql } from "./private-access.ts";
 import { success, created, failure, modelFailure, type OperationContext, type OperationInput } from './operation-types.ts';
@@ -157,7 +158,7 @@ const listHopperMembershipsOperation = async (context: OperationContext, input: 
     sql: `SELECT * FROM hopper_items WHERE hopper_id = ?${seesPrivate(context.access) ? '' : HIDE_OWN_PRIVATE}`, binds: [input.path.id],
     order: [{ column: 'added_at', direction: 'desc' }, { column: 'subscription_id', direction: 'asc' }, { column: 'remote_id', direction: 'asc' }],
     project: async rows => {
-      const bodies = rows.length ? (await context.env.DB.prepare(`SELECT * FROM imported_items WHERE (subscription_id, remote_id) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`).bind(JSON.stringify(rows.map(row => [row.subscription_id, row.remote_id]))).all<ImportedItemRow>()).results : [];
+      const bodies = (await tupleRead<ImportedItemRow>(context.env.DB, rows.map(row => [row.subscription_id, row.remote_id]), values => `SELECT * FROM imported_items WHERE (subscription_id, remote_id) IN ${values}`)).results;
       return Promise.all(rows.map(async row => {
         const body = bodies.find(item => item.subscription_id === row.subscription_id && item.remote_id === row.remote_id);
         return { ...membershipResource(row), item: body ? importedResource({ ...body, content_html: await sanitizeHtml(body.content_html) }) : null };

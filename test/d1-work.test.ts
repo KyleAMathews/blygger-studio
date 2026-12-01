@@ -28,3 +28,13 @@ it('counts native index and trigger writes, while a batch is one binding call', 
   // exec omits native index/read metadata; this is a write lower bound only.
   expect(meter.totals.written).toBeGreaterThanOrEqual(2);
 });
+
+
+it('observes UTF-8 value bytes and parameter counts at native bind calls', async () => {
+  const meter = measureD1(env.DB);
+  const result = await meter.db.prepare('SELECT ? AS first, ? AS second').bind('😀', 'é').all();
+  expect(result.results).toEqual([{ first: '😀', second: 'é' }]);
+  expect(meter.bindings).toEqual({ maxStringBytes: 4, maxParameters: 2 });
+  meter.reset();
+  expect(meter.bindings).toEqual({ maxStringBytes: 0, maxParameters: 0 });
+});

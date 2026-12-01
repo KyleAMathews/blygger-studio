@@ -22,6 +22,8 @@ not have its own repo until session 26.
 
 ## 0.75.1 — Update only changed Reading positions
 
+- Complete Reading walks for long imported IDs with bounded continuations. Scalar lookups respect D1's parameter limit and keep repeated Agentic references from duplicating burst parts.
+
 Reading updates only the saved positions that changed instead of replacing the
 whole order (#190). A rebuild that keeps the same order writes only its receipt.
 Dense positions remain, so an arrival at the front can still move the whole order.

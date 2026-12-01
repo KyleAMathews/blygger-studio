@@ -63,19 +63,20 @@ const rejected: Result = { returned: false };
 
 // Repetition count and UTF-8/escaping width vary outgoing size independently.
 // 6144 bytes alone already fill 8192 base64url characters, before the envelope.
-const outputHistories = fc.record({ count: fc.integer({ min: 0, max: 9000 }), unit: fc.constantFrom('x', 'é', '😀', '"', '\n', '\0') });
+const outputHistories = fc.record({ epochLength: fc.integer({ min: 0, max: 9000 }), count: fc.integer({ min: 0, max: 9000 }), unit: fc.constantFrom('x', 'é', '😀', '"', '\n', '\0') });
 type OutputHistory = typeof outputHistories extends fc.Arbitrary<infer H> ? H : never;
 const outputLaw = 'bounded outgoing cursors';
 oracleProperty({
   id: 'cursor-output-bound', owns: ['src/cursor-page.ts#cursorPage'],
   law: { statement: 'For every generated continuation, return at most 8192 characters or reject the page, while valid neighboring pages remain usable.', authority,
-    limits: 'Two rows, repeated string units with 0–9000 repetitions, native SQLite. Any bounded output representation is allowed; exact encoding and rejection errors are free.' },
-  histories: { arbitrary: outputHistories, runs: 25, fixedSeeds: [20261118], states: ['empty-key', 'near-envelope-bound', 'oversized-ascii', 'oversized-unicode', 'escaped-key'], constructed: [
-    { name: 'empty-key', enters: ['empty-key'], build: (h): OutputHistory => ({ ...h, count: 0 }) },
-    { name: 'near-envelope-bound', enters: ['near-envelope-bound'], build: (h): OutputHistory => ({ ...h, count: 6000, unit: 'x' }) },
-    { name: 'oversized-ascii', enters: ['oversized-ascii'], build: (h): OutputHistory => ({ ...h, count: 6144, unit: 'x' }) },
-    { name: 'oversized-unicode', enters: ['oversized-unicode'], build: (h): OutputHistory => ({ ...h, count: 6144, unit: '😀' }) },
-    { name: 'escaped-key', enters: ['escaped-key'], build: (h): OutputHistory => ({ ...h, count: 6144, unit: '\0' }) },
+    limits: 'Two rows, repeated string units and nonempty generation epochs with 0–9000 repetitions, native SQLite. Epoch zero retains the ordinary fixture; oversized epochs remain legal strings under readChanges. Any bounded output representation is allowed; exact encoding and rejection errors are free.' },
+  histories: { arbitrary: outputHistories, runs: 25, fixedSeeds: [20261118], states: ['empty-key', 'near-envelope-bound', 'oversized-ascii', 'oversized-unicode', 'escaped-key', 'oversized-generation'], constructed: [
+    { name: 'oversized-generation', enters: ['oversized-generation'], build: (h): OutputHistory => ({ ...h, epochLength: 7000, count: 0, unit: 'x' }) },
+    { name: 'empty-key', enters: ['empty-key'], build: (h): OutputHistory => ({ ...h, epochLength: 0, count: 0 }) },
+    { name: 'near-envelope-bound', enters: ['near-envelope-bound'], build: (h): OutputHistory => ({ ...h, epochLength: 0, count: 6000, unit: 'x' }) },
+    { name: 'oversized-ascii', enters: ['oversized-ascii'], build: (h): OutputHistory => ({ ...h, epochLength: 0, count: 6144, unit: 'x' }) },
+    { name: 'oversized-unicode', enters: ['oversized-unicode'], build: (h): OutputHistory => ({ ...h, epochLength: 0, count: 6144, unit: '😀' }) },
+    { name: 'escaped-key', enters: ['escaped-key'], build: (h): OutputHistory => ({ ...h, epochLength: 0, count: 6144, unit: '\0' }) },
   ] },
   // Bounded continuation and rejection are both allowed. The small positive
   // neighbor retains the established usable-page promise from the codec oracle.
@@ -84,8 +85,10 @@ oracleProperty({
     const peer = cursorSqlite('cursor_guard_fixture', ['id', 'value'], [[1, 'small'], [2, 'small']]);
     await withOracleCleanup(async () => {
       observe('neighbor', await invoke(peer.db));
+      if (plan.epochLength) peer.epoch('e'.repeat(plan.epochLength));
       peer.execute('UPDATE cursor_guard_fixture SET value=?', plan.unit.repeat(plan.count));
       observe('candidate', await invoke(peer.db));
+      if (plan.epochLength >= 7000) observe('reach', 'oversized-generation');
       if (!plan.count) observe('reach', 'empty-key');
       if (plan.count === 6000 && plan.unit === 'x') observe('reach', 'near-envelope-bound');
       if (plan.count >= 6144 && plan.unit === 'x') observe('reach', 'oversized-ascii');

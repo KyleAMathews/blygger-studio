@@ -1,3 +1,4 @@
+import { tupleRead, type IdentityTuple } from './d1-tuples.ts';
 import { readSyndication } from "./syndication.ts";
 import { withoutComments } from "./comments.ts";
 import { renderMarkdown } from "./markdown.ts";
@@ -159,35 +160,21 @@ async function hopperEntries(db: D1Database, selectedRows: Identity[], rules: re
 export async function readingEntries(db: D1Database, selectedRows: Identity[], rules: readonly BackgroundRule[]) {
   const ownIds = selectedRows.filter((r) => r.source === "own").map((r) => r.id);
   const importedIds = selectedRows.filter((r) => r.source === "imported");
-  // JSON keeps normal pages and larger internal calls within D1's parameter
-  // count. Escaping can exceed its value limit even when each stored cell fits;
-  // in that case use direct tuples, at most 100 parameters per statement.
-  // The prefix ends where the identity predicate begins; the suffix keeps
-  // each lookup's existing ordering after either parameter representation.
-  async function selectIdentities<T>(prefix: string, columns: string[], rows: string[][], suffix = ''): Promise<{ results: T[] }> {
-    const json = JSON.stringify(rows), tuple = `(${columns.join(',')})`;
-    if (new TextEncoder().encode(json).length <= 2_000_000) return db.prepare(`${prefix} ${tuple} IN
-      (SELECT ${columns.map((_, index) => `json_extract(value, '$[${index}]')`).join(',')} FROM json_each(?))${suffix}`).bind(json).all<T>();
-    const results: T[] = [], width = Math.floor(100 / columns.length);
-    for (let start = 0; start < rows.length; start += width) {
-      const part = rows.slice(start, start + width);
-      results.push(...(await db.prepare(`${prefix} ${tuple} IN (${part.map(row => `(${row.map(() => '?').join(',')})`).join(',')})${suffix}`)
-        .bind(...part.flat()).all<T>()).results);
-    }
-    return { results };
-  }
+  // Keep stored identities as separate scalars within D1's value and
+  // parameter limits. Read chunks share one native batch.
+  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) =>
+    tupleRead<T>(db, rows, values => `${sql} WHERE (${columns.join(',')}) IN ${values}`);
   const [ownBodies, importedBodies, placementRows] = await Promise.all([
     // A private item has no public version; its latest private version stands in (Venkat, 2026-11-22).
-    ownIds.length ? db.prepare(`SELECT i.id, i.kind, i.status, i.updated, i.bg_reasons, i.bg_detail, COALESCE(v.content_html, kept.content_html) AS content_html, previous.transclusions AS previous_transclusions, previous.kind AS previous_kind
+    selectIdentities<{ id: string; kind: string; status: string; updated: string; bg_reasons: string | null; bg_detail: string | null; content_html: string | null; previous_transclusions: string | null; previous_kind: 'fragment' | 'thread' | 'withdrawn' | null }>(`SELECT i.id, i.kind, i.status, i.updated, i.bg_reasons, i.bg_detail, COALESCE(v.content_html, kept.content_html) AS content_html, previous.transclusions AS previous_transclusions, previous.kind AS previous_kind
       FROM items i LEFT JOIN versions v ON v.item_id = i.id AND v.version = i.version
       LEFT JOIN private_versions kept ON i.status = 'private' AND kept.item_id = i.id AND kept.version = (SELECT MAX(version) FROM private_versions WHERE item_id = i.id)
-      LEFT JOIN versions previous ON previous.item_id = i.id AND previous.version = i.version - 1
-      WHERE i.id IN (${ownIds.map(() => "?").join(",")})`).bind(...ownIds).all<{ id: string; kind: string; status: string; updated: string; bg_reasons: string | null; bg_detail: string | null; content_html: string | null; previous_transclusions: string | null; previous_kind: 'fragment' | 'thread' | 'withdrawn' | null }>() : { results: [] },
+      LEFT JOIN versions previous ON previous.item_id = i.id AND previous.version = i.version - 1`, ['i.id'], ownIds.map(id => [id])),
     // read_state is the owner's own (migration 0026); null means unread.
     importedIds.length ? selectIdentities<ImportedItemRow & { read_version: number | null; subscription_title: string; origin: string; sub_background: number; bg_reasons: string | null; bg_detail: string | null }>(
       `SELECT i.*, rs.read_version, s.title AS subscription_title, s.origin, s.background AS sub_background FROM imported_items i JOIN subscriptions s ON s.id = i.subscription_id
-      LEFT JOIN read_state rs ON rs.subscription_id = i.subscription_id AND rs.remote_id = i.remote_id WHERE`, ['i.subscription_id', 'i.remote_id'], importedIds.map(r => [r.sub, r.id])) : { results: [] },
-    selectIdentities<{ source: string; sub: string; id: string; placement: string }>('SELECT source, sub, id, placement FROM reading_placement WHERE',
+      LEFT JOIN read_state rs ON rs.subscription_id = i.subscription_id AND rs.remote_id = i.remote_id`, ['i.subscription_id', 'i.remote_id'], importedIds.map(r => [r.sub, r.id])) : { results: [] },
+    selectIdentities<{ source: string; sub: string; id: string; placement: string }>('SELECT source, sub, id, placement FROM reading_placement',
       ['source', 'sub', 'id'], selectedRows.map(r => [r.source, r.sub, r.id])),
   ]);
   const placements = new Map(placementRows.results.map((r) => [JSON.stringify([r.source, r.sub, r.id]), r.placement]));
@@ -213,34 +200,33 @@ export async function readingEntries(db: D1Database, selectedRows: Identity[], r
   const shown = entries.filter((e) => e !== null);
   if (!rules.includes("burst")) return shown;
   // A thread's burst, listed on the thread (plan §2, "+N parts"); the parts themselves sit in Background.
-  const ownThreads = shown.filter((e) => e.source === "own" && e.kind === "thread" && e.own).map((e) => e.own!.id);
-  const importedThreads = shown.filter((e) => e.source === "imported" && e.kind === "thread" && e.imported).map((e) => [e.imported!.subscriptionId, e.imported!.remoteId]);
-  if (!ownThreads.length && !importedThreads.length) return shown;
+  // buildReadingFeed always supplies the payload matching its source tag.
+  const ownThreads = shown.filter((e) => e.source === "own" && e.kind === "thread").map((e) => e.own!.id);
+  const importedThreads = shown.filter((e) => e.source === "imported" && e.kind === "thread").map((e): [string, string] => [e.imported!.subscriptionId, e.imported!.remoteId]);
   const isBurst = (column: string) => `EXISTS (SELECT 1 FROM json_each(COALESCE(${column}, '[]')) WHERE value = 'burst')`;
   const [ownParts, importedParts] = await Promise.all([
-    ownThreads.length ? selectIdentities<{ id: string; kind: string; thread: string; content_html: string | null }>(`SELECT i.id, i.kind, json_extract(i.bg_detail, '$.thread') AS thread, v.content_html FROM items i
+    tupleRead<{ id: string; kind: string; thread: string; content_html: string | null }>(db, ownThreads.map(id => [id]), values => `SELECT i.id, i.kind, json_extract(i.bg_detail, '$.thread') AS thread, v.content_html FROM items i
       LEFT JOIN versions v ON v.item_id = i.id AND v.version = i.version
-      WHERE i.status = 'public' AND ${isBurst("i.bg_reasons")} AND`, ["json_extract(i.bg_detail, '$.thread')"], ownThreads.map(id => [id]), ' ORDER BY i.created') : { results: [] },
-    importedThreads.length ? selectIdentities<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>(`SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items
-      WHERE state = 'current' AND ${isBurst("bg_reasons")} AND`, ['subscription_id', "json_extract(bg_detail, '$.thread')"], importedThreads, ' ORDER BY created') : { results: [] },
+      WHERE i.status = 'public' AND ${isBurst("i.bg_reasons")} AND json_extract(i.bg_detail, '$.thread') IN ${values}
+      ORDER BY i.created`),
+    tupleRead<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>(db, importedThreads, values => `SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items
+      WHERE state = 'current' AND ${isBurst("bg_reasons")}
+        AND (subscription_id, json_extract(bg_detail, '$.thread')) IN ${values}
+      ORDER BY created`),
   ]);
   return shown.map((e) => {
-    const parts = e.source === "own" && e.own
+    const parts = e.source === "own"
       ? ownParts.results.filter((p) => p.thread === e.own!.id).map((p) => ({ sub: OWN_SUBSCRIPTION, id: p.id, label: linkLabel(p.content_html ?? "", p.kind) }))
-      : e.imported
-        ? importedParts.results.filter((p) => p.subscription_id === e.imported!.subscriptionId && p.thread === e.imported!.remoteId).map((p) => ({ sub: p.subscription_id, id: p.remote_id, label: linkLabel(p.content_html, p.kind) }))
-        : [];
+      : importedParts.results.filter((p) => p.subscription_id === e.imported!.subscriptionId && p.thread === e.imported!.remoteId).map((p) => ({ sub: p.subscription_id, id: p.remote_id, label: linkLabel(p.content_html, p.kind) }));
     return parts.length ? { ...e, parts } : e;
   });
 }
 
 /** §16.14: a held item's copies, re-filtered on the way out (src/syndication.ts). */
 function syndicationOf(row: { syndication_json?: string | null }) {
-  if (!row.syndication_json) return {};
+  // This helper is consumed only by object spread: absence contributes no fields.
   try {
-    const entries = readSyndication(JSON.parse(row.syndication_json));
-    return entries ? { syndication: entries } : {};
-  } catch {
-    return {};
-  }
+    const entries = readSyndication(JSON.parse(String(row.syndication_json)));
+    if (entries) return { syndication: entries };
+  } catch { /* Malformed stored metadata has no well-formed copies. */ }
 }
