@@ -43,6 +43,14 @@
  * read-then-publish-then-save history. Its receipt and the later shelf trace
  * witness the real route; SQL events separately isolate the two D1 seams.
  *
+ * Confidential bytes vary independently in paired settled worlds. Complete
+ * restricted response bodies must remain equal, including excerpts and encoded
+ * extra metadata. Controlled host time and entropy stay equal. Two clients
+ * submitting the same revision get one winner and one conflict; the loser cannot
+ * alter the winner's owner list. Conditional GET compares opaque validators and
+ * complete bytes after visibility, availability and no-op replacement events.
+ * These are the API's existing privacy, conditional-write and validator promises.
+ *
  * A pure rank-based array model predicts every compared observation from the
  * fixture and command. The driver seeds disposable D1 rows, calls createOwnerApi
  * with explicit scopes (or a fixture owner cookie), and compares read, reply,
@@ -60,12 +68,14 @@
  * generation provenance and token authentication have their own oracles.
  * Limits: five role classes with independent delegated read authority, own and
  * imported references, one replacement with replay/save-back, resolution-return
- * continuations and two local D1 scheduling seams. Deployed replica behavior and
+ * continuations, paired confidential-text worlds, two competing conditional saves,
+ * conditional shelf reads and two local D1 scheduling seams. Deployed replica behavior and
  * arbitrary malformed input are not established here.
  */
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import { vi } from 'vitest';
 import { Hono } from 'hono';
-import { oracleProperty, type Observation } from '@tanstack/oracles';
+import { differs, oracleProperty, type Observation } from '@tanstack/oracles';
 import { createOwnerApi } from '../src/owner-api.ts';
 import { pollSubscription } from '../src/importer/poll.ts';
 import { getSubscription } from '../src/importer/store.ts';
@@ -76,7 +86,7 @@ import { completed, exactTrace, type Observe } from './network-oracle-observatio
 import {
   hiddenShelfItem, managesShelf, scopesFor, seesNotebook, shelfLabel, shelfModel, shelfPlans,
   shelfPlanName, shelfRacePlans, shelfCeiling, type ShelfItem, type ShelfPlan,
-  unresolvedShelfItems, shelfExpectedRevision, type ShelfReply, type ShelfView, type ShelfOrder,
+  unresolvedShelfItems, shelfExpectedRevision, competingShelfModels, cachedShelfModels, type ShelfReply, type ShelfView, type ShelfOrder,
 } from './shelf-oracle-model.ts';
 
 const SUB = 'shelf-oracle-sub';
@@ -93,7 +103,14 @@ const entry = (plan: ShelfPlan, index: number) => ({
 // These are disposable visibility states, using the same items/imports/shelf
 // storage fixtures as shelf.test.ts. Private versions exist independently of
 // public versions; a public tainted copy has a clean public version to project.
-async function seed(plan: ShelfPlan) {
+function fixtureCopy(plan: ShelfPlan, index: number, alternate = false) {
+    const item = plan.items[index];
+    const confidential = plan.withoutRead ? item === 'draft' || item === 'private' || item.startsWith('tainted') : !seesNotebook(plan.caller) && (hiddenShelfItem(item) || item === 'tainted public');
+    return !alternate || !confidential || (plan.privacyItem !== undefined && plan.privacyItem !== index) ? marker(index) : plan.privacyPair === 'equal' ? marker(0) : plan.privacyPair === 'markup' ? `<&hidden-${index}-虹-"&>` : plan.privacyPair === 'length' ? `Q${index}` : `changed-confidential-${index}-abcdefghijklmnopqrstuvwxyz`;
+}
+
+async function seed(plan: ShelfPlan, alternate = false) {
+  const copy = (index: number) => fixtureCopy(plan, index, alternate);
   const db = env.DB, at = '2026-11-30T00:00:00.000Z';
   const statements: D1PreparedStatement[] = [
     db.prepare('DELETE FROM shelf'),
@@ -113,11 +130,11 @@ async function seed(plan: ShelfPlan) {
     const status = item === 'tainted draft' ? 'draft' : item === 'tainted public' ? 'public' : item;
     const version = status === 'public' || status === 'withdrawn' ? 1 : 0;
     statements.push(db.prepare("INSERT INTO items(id,kind,status,created,updated,version,content_md,private_taint) VALUES(?,'fragment',?,?,?,?,?,?)")
-      .bind(id(index), status, at, at, version, marker(index), item.startsWith('tainted') ? 1 : 0));
+      .bind(id(index), status, at, at, version, copy(index), item.startsWith('tainted') ? 1 : 0));
     if (version) statements.push(db.prepare('INSERT INTO versions(item_id,version,content_md,content_hash,published_at,content_html) VALUES(?,1,?,?,?,?)')
       .bind(id(index), item === 'tainted public' ? 'public fixture words' : marker(index), '0'.repeat(64), at, '<p>public fixture words</p>'));
     if (status === 'private') statements.push(db.prepare('INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES(?,1,?,?,?)')
-      .bind(id(index), marker(index), `<p>${marker(index)}</p>`, at));
+      .bind(id(index), copy(index), `<p>${copy(index)}</p>`, at));
   });
   plan.stored.forEach((index, position) => statements.push(db.prepare('INSERT INTO shelf(subscription_id,remote_id,position) VALUES(?,?,?)')
     .bind(entry(plan, index).sub, entry(plan, index).remoteId, position)));
@@ -128,15 +145,17 @@ async function seed(plan: ShelfPlan) {
  * rows remain untouched; a fresh implementation can combine admission with
  * mutation in its batch. The seam then occurs before that combined operation.
  */
-function scheduledDb(db: D1Database, plan: ShelfPlan, change: () => Promise<void>) {
+function scheduledDb(db: D1Database, plan: ShelfPlan, change: () => Promise<void>, beforeWrite?: () => Promise<void>) {
+  let paused = false;
   let entered = false;
   let boundary: string | null = null;
   const statements = new WeakMap<D1PreparedStatement, { native: D1PreparedStatement; sql: string }>();
-  const writes = (sql: string) => /\b(?:DELETE FROM|INSERT INTO|UPDATE)\s+shelf\b/i.test(sql);
+  const writes = (sql: string) => /\b(?:DELETE FROM|INSERT INTO|UPDATE)\s+shelf(?:_revision)?\b/i.test(sql);
   const reads = (sql: string) => /\bFROM\s+shelf\b/i.test(sql);
   const event = async (at: string) => { if (!entered) { entered = true; boundary = at; await change(); } };
   async function execute<T>(sql: readonly string[], operation: () => T | Promise<T>): Promise<T> {
     const writing = sql.some(writes);
+    if (writing && beforeWrite && !paused) { paused = true; await beforeWrite(); }
     if (writing && plan.change?.when !== 'before request' && plan.change !== null) await event(plan.change.when === 'before write' ? 'before write' : 'before combined write');
     const result = await operation();
     if (plan.change?.when === 'after shelf read' && sql.some(reads) && !writing) await event('after shelf read');
@@ -162,17 +181,17 @@ function scheduledDb(db: D1Database, plan: ShelfPlan, change: () => Promise<void
   return { database, seam: () => boundary };
 }
 
-type Answer = { status: number; text: string; body: Record<string, any> | null };
+type Answer = { status: number; text: string; body: Record<string, any> | null; etag?: string | null; cache?: string | null };
 function receiver(cookie: string, plan?: ShelfPlan) {
   const app = new Hono().route('/api', createOwnerApi(plan?.caller !== 'owner' && plan ? { scope: scopesFor(plan.caller, plan.withoutRead), clientId: 'shelf-oracle', userId: 'owner' } : undefined));
-  return async (method: string, body?: unknown, database = env.DB, path = '/shelf'): Promise<Answer> => {
+  return async (method: string, body?: unknown, database = env.DB, path = '/shelf', etag?: string | null): Promise<Answer> => {
     const ctx = createExecutionContext();
     const response = await app.fetch(new Request(`https://example.com/api${path}`, {
-      method, headers: { cookie, 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      method, headers: { cookie, 'Content-Type': 'application/json', ...(etag ? { 'If-None-Match': etag } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }), { ...env, DB: database, API_READ_LIMIT: '100000', API_WRITE_LIMIT: '100000', API_DELEGATED_READ_LIMIT: '100000', API_DELEGATED_WRITE_LIMIT: '100000' }, ctx);
     await waitOnExecutionContext(ctx);
     const text = await response.text();
-    return { status: response.status, text, body: (() => { try { return JSON.parse(text); } catch { return null; } })() };
+    return { status: response.status, text, etag: response.headers.get('etag'), cache: response.headers.get('cache-control'), body: (() => { try { return JSON.parse(text); } catch { return null; } })() };
   };
 }
 
@@ -248,9 +267,12 @@ function changedAnswer(answer: Answer, body: Record<string, unknown>, escaped = 
   return { ...answer, text, body: JSON.parse(text) };
 }
 
-async function drive(plan: ShelfPlan, observe: Observe, corrupt?: (checkpoint: string, answer: Answer) => Answer) {
+async function drive(plan: ShelfPlan, observe: Observe, corrupt?: (checkpoint: string, answer: Answer) => Answer, alternate = false, capture?: (checkpoint: string, answer: Answer) => void) {
+  if (plan.competing) return driveCompeting(plan, observe);
+  if (plan.revalidate) return driveCache(plan, observe, corrupt);
+  const answerAt = (checkpoint: string, answer: Answer) => { const received = corrupt?.(checkpoint, answer) ?? answer; capture?.(checkpoint, received); return received; };
   await withOracleStorage(async () => {
-    await seed(plan);
+    await seed(plan, alternate);
     const cookie = await login(), owner = receiver(cookie), caller = receiver(cookie, plan);
     if (plan.pollAfterUnsubscribe) {
       const sub = (await getSubscription(env.DB, SUB))!;
@@ -271,7 +293,7 @@ async function drive(plan: ShelfPlan, observe: Observe, corrupt?: (checkpoint: s
     }
     observe('owner before', view(plan, await owner('GET'), true));
     const read = await caller('GET');
-    observe('caller read', view(plan, corrupt?.('caller read', read) ?? read));
+    observe('caller read', view(plan, answerAt('caller read', read)));
     const restore = async () => {
       const index = plan.restore!.item;
       if (plan.items[index] === 'withdrawn') await env.DB.prepare("UPDATE items SET status = 'public' WHERE id = ?").bind(id(index)).run();
@@ -310,25 +332,178 @@ async function drive(plan: ShelfPlan, observe: Observe, corrupt?: (checkpoint: s
     }
     const expectedRevision = shelfExpectedRevision(plan);
     const received = await caller('PUT', { entries: plan.given.map(index => entry(plan, index)), expectedRevision }, scheduled.database);
-    const answer = corrupt?.('replacement reply', received) ?? received;
+    const answer = answerAt('replacement reply', received);
     observe('write seam', scheduled.seam());
     observe('replacement reply', reply(plan, answer));
     let after = await owner('GET');
     observe('owner after', view(plan, after, true));
     if (plan.restore?.when === 'after replacement') after = await restore();
-    observe('stale replay', reply(plan, await caller('PUT', { entries: plan.given.map(index => entry(plan, index)), expectedRevision })));
+    observe('stale replay', reply(plan, answerAt('stale replay', await caller('PUT', { entries: plan.given.map(index => entry(plan, index)), expectedRevision }))));
     observe('owner after replay', view(plan, await owner('GET'), true));
     observe('owner save-back', reply(plan, await owner('PUT', { entries: after.body?.entries, expectedRevision: after.body?.revision }), true));
     observe('owner saved-back', view(plan, await owner('GET'), true));
   });
 }
 
+// Paired settled worlds share all public inputs and host time/entropy. Only
+// confidential working-copy bytes change. Keep complete bodies: an excerpt,
+// encoding or extra key must not disappear through identity projection.
+async function drivePrivacyPair(plan: ShelfPlan, observe: Observe, corrupt?: (checkpoint: string, answer: Answer, alternate: boolean) => Answer) {
+  const restores: Array<() => void> = [];
+  const bodies: Array<Array<{ checkpoint: string; status: number; text: string }>> = [[], []];
+  const alternate: Observation[] = [];
+  try {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T00:00:00Z'));
+    const uuid = vi.spyOn(crypto, 'randomUUID').mockReturnValue('00000000-0000-4000-8000-000000000000');
+    restores.push(() => uuid.mockRestore());
+    const random = vi.spyOn(crypto, 'getRandomValues').mockImplementation(value => {
+      if (value) new Uint8Array(value.buffer, value.byteOffset, value.byteLength).fill(73);
+      return value;
+    });
+
+    restores.push(() => random.mockRestore());
+    const nonce = vi.spyOn(Math, 'random').mockReturnValue(0.125);
+    restores.push(() => nonce.mockRestore());
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(100);
+    restores.push(() => clock.mockRestore());
+    for (const variant of [0, 1]) await drive(plan, variant ? (checkpoint, value) => alternate.push({ checkpoint, value }) : observe, corrupt ? (checkpoint, answer) => corrupt(checkpoint, answer, !!variant) : undefined, !!variant, (checkpoint, answer) => bodies[variant].push({ checkpoint, status: answer.status, text: answer.text }));
+    observe('private text independence', { original: bodies[0], alternate: bodies[1], observations: alternate });
+  } finally { for (const restore of restores.reverse()) restore(); vi.useRealTimers(); }
+}
+
+// Both clients submit r. Release the selected native write completely before
+// the other, then inspect state before a fresh successor can conceal damage.
+async function driveCompeting(plan: ShelfPlan, observe: Observe) {
+  await withOracleStorage(async () => {
+    await seed(plan);
+    const cookie = await login(), owner = receiver(cookie), competitor = { ...plan, caller: plan.competing!.caller, given: plan.competing!.given };
+    const writers = [plan, competitor], winner = plan.competing!.winner, loser = 1 - winner;
+    const gates = writers.map(() => {
+      let enter!: () => void, release!: () => void;
+      const entered = new Promise<void>(resolve => { enter = resolve; });
+      const opened = new Promise<void>(resolve => { release = resolve; });
+      return { entered, release, pause: async () => { enter(); await opened; } };
+    });
+    observe('owner before', view(plan, await owner('GET'), true));
+    const attempts: Array<Promise<{ kind: 'returned'; value: Answer } | { kind: 'threw'; error: string }>> = [];
+    try {
+      for (const [index, writer] of writers.entries()) {
+        const db = scheduledDb(env.DB, writer, async () => {}, gates[index].pause).database;
+        attempts.push(receiver(cookie, writer)('PUT', { entries: writer.given.map(item => entry(writer, item)), expectedRevision: plan.initialRevision ?? 1 }, db)
+          .then(value => ({ kind: 'returned' as const, value }), error => ({ kind: 'threw' as const, error: String(error) })));
+      }
+      const entered = await Promise.all(gates.map((gate, index) => Promise.race([gate.entered.then(() => true), attempts[index].then(() => false)])));
+      observe('competing write arrivals', entered);
+      gates[winner].release();
+      const first = await attempts[winner];
+      observe('winner reply', first.kind === 'returned' ? reply(writers[winner], first.value) : first);
+      observe('owner after winner', view(plan, await owner('GET'), true));
+      gates[loser].release();
+      const second = await attempts[loser];
+      observe('loser reply', second.kind === 'returned' ? reply(writers[loser], second.value) : second);
+      const after = await owner('GET');
+      observe('owner after loser', view(plan, after, true));
+      const next = await receiver(cookie, writers[loser])('PUT', { entries: writers[loser].given.map(item => entry(writers[loser], item)), expectedRevision: after.body?.revision });
+      observe('fresh successor reply', reply(writers[loser], next));
+      observe('owner after successor', view(plan, await owner('GET'), true));
+    } finally {
+      for (const gate of gates) gate.release();
+      await Promise.allSettled(attempts);
+    }
+  });
+}
+function expectedCompeting(plan: ShelfPlan): ExpectedShelfTrace {
+  const models = competingShelfModels(plan), winner = plan.competing!.winner;
+  return { readableCopies: { 'winner reply': shelfModel(models.writers[winner]).readableCopies.reply, 'loser reply': models.loser.readableCopies.reply, 'fresh successor reply': models.next.readableCopies.reply }, trace: [
+    { checkpoint: 'owner before', value: shelfModel(plan).before },
+    { checkpoint: 'competing write arrivals', value: [true, true] },
+    { checkpoint: 'winner reply', value: models.winner.reply },
+    { checkpoint: 'owner after winner', value: models.winner.after },
+    { checkpoint: 'loser reply', value: models.loser.reply },
+    { checkpoint: 'owner after loser', value: models.winner.after },
+    { checkpoint: 'fresh successor reply', value: models.next.reply },
+    { checkpoint: 'owner after successor', value: models.next.after },
+  ] };
+}
+
+async function driveCache(plan: ShelfPlan, observe: Observe, corrupt?: (checkpoint: string, answer: Answer) => Answer) {
+  await withOracleStorage(async () => {
+    await seed(plan);
+    const cookie = await login(), caller = receiver(cookie, plan), warmPlan = { ...plan, caller: plan.revalidate!.warmCaller ?? plan.caller, withoutRead: undefined }, warmer = receiver(cookie, warmPlan), owner = receiver(cookie);
+    const warm = await warmer('GET');
+    observe('cache warm', view(warmPlan, warm));
+    const unchanged = await warmer('GET', undefined, env.DB, '/shelf', warm.etag);
+    const event = plan.revalidate!.event;
+    let receipt: Answer | undefined;
+    if (event === 'private' || event === 'withdraw') {
+      const item = await owner('GET', undefined, env.DB, `/items/${id(0)}`);
+      receipt = await owner('POST', { ...(event === 'private' ? { visibility: 'private' } : {}), expectedRevision: item.body?.revision }, env.DB, `/items/${id(0)}/${event === 'private' ? 'publish' : 'withdraw'}`);
+    } else if (event === 'tainted draft') await env.DB.prepare('UPDATE items SET private_taint = 1 WHERE id = ?').bind(id(0)).run();
+    else if (event === 'restore') await env.DB.prepare("UPDATE items SET status = 'public' WHERE id = ?").bind(id(0)).run();
+    else if (event === 'import unavailable' || event === 'import return') await env.DB.prepare('UPDATE imported_items SET state = ? WHERE subscription_id = ? AND remote_id = ?').bind(event === 'import return' ? 'current' : 'tombstone', SUB, entry(plan, 0).remoteId).run();
+    else if (event === 'unsubscribe') receipt = await owner('DELETE', undefined, env.DB, `/subscriptions/${SUB}`);
+    else if (event === 'noop save') {
+      const current = await owner('GET');
+      receipt = await owner('PUT', { entries: current.body?.entries, expectedRevision: current.body?.revision });
+    }
+    observe('cache event', receipt?.status ?? null);
+    // The conditional request precedes fresh GET, so fresh rendering cannot
+    // repair the stale stamp before it is challenged. DB identity stays fixed.
+    const received = await caller('GET', undefined, env.DB, '/shelf', warm.etag);
+    const conditional = corrupt?.('cache conditional', received) ?? received;
+    const rawFresh = await caller('GET');
+    const fresh = corrupt?.('cache current', rawFresh) ?? rawFresh;
+    const repeat = await caller('GET', undefined, env.DB, '/shelf', fresh.etag);
+    const currentPlan: ShelfPlan = event === 'private' || event === 'tainted draft' ? { ...plan, change: { item: 0, to: event, when: 'before request' } } : plan;
+    observe('cache current', view(currentPlan, fresh));
+    observe('cache representations', { warm, unchanged, conditional, fresh, repeat, crossAccess: warmPlan.caller !== plan.caller });
+  });
+}
+function expectedCache(plan: ShelfPlan): ExpectedShelfTrace {
+  const model = cachedShelfModels(plan), event = plan.revalidate!.event;
+  return { cached: true, readableCopies: { 'cache warm': shelfModel({ ...plan, caller: plan.revalidate!.warmCaller ?? plan.caller, withoutRead: undefined }).readableCopies.read, 'cache current': model.readableCopies }, trace: [
+    { checkpoint: 'cache warm', value: model.warm },
+    { checkpoint: 'cache event', value: ['private', 'withdraw', 'unsubscribe', 'noop save'].includes(event) ? 200 : null },
+    { checkpoint: 'cache current', value: model.current },
+  ] };
+}
+function judgeCache(value: { warm: Answer; unchanged: Answer; conditional: Answer; fresh: Answer; repeat: Answer; crossAccess: boolean }, namedLaw: string) {
+  const { warm, unchanged, conditional, fresh, repeat, crossAccess } = value;
+  const same = warm.text === fresh.text;
+  const conditionalStatus = same && crossAccess ? [200, 304] : [same ? 304 : 200];
+  for (const [checkpoint, answer] of Object.entries({ warm, unchanged })) {
+    const headers = differs(`cache ${checkpoint}`, namedLaw, { tag: Boolean(answer.etag), cache: answer.cache }, { tag: true, cache: 'private, no-cache' });
+    if (headers) return headers;
+  }
+  if (fresh.status === 403) {
+    for (const [checkpoint, answer] of Object.entries({ conditional, fresh, repeat })) {
+      const denied = differs(`cache denied ${checkpoint}`, namedLaw, { status: answer.status, text: answer.text, tag: Boolean(answer.etag), cache: answer.cache }, { status: 403, text: fresh.text, tag: false, cache: 'no-store' });
+      if (denied) return denied;
+    }
+    return differs('cache unchanged', namedLaw, { status: unchanged.status, text: unchanged.text, etag: unchanged.etag }, { status: 304, text: '', etag: warm.etag });
+  }
+  for (const [checkpoint, answer] of Object.entries({ conditional, fresh, repeat })) {
+    const headers = differs(`cache ${checkpoint}`, namedLaw, { tag: Boolean(answer.etag), cache: answer.cache }, { tag: true, cache: 'private, no-cache' });
+    if (headers) return headers;
+  }
+  return differs('cache unchanged', namedLaw, { status: unchanged.status, text: unchanged.text, etag: unchanged.etag }, { status: 304, text: '', etag: warm.etag })
+    ?? differs('cache conditional status', namedLaw, conditionalStatus.includes(conditional.status), true)
+    ?? differs('cache conditional body', namedLaw, conditional.text, conditional.status === 304 ? '' : fresh.text)
+    ?? differs('cache conditional validator', namedLaw, conditional.etag, fresh.etag)
+    ?? (conditional.status === 304 ? differs('cache conditional match', namedLaw, conditional.etag, warm.etag) : undefined)
+    ?? (crossAccess && same ? undefined : differs('cache changed validator', namedLaw, warm.etag === fresh.etag, same))
+    ?? differs('cache repeat', namedLaw, { status: repeat.status, text: repeat.text, etag: repeat.etag }, { status: 304, text: '', etag: fresh.etag });
+}
+
 // One complete receiving trace prevents a correct immediate reply from masking
 // a wrong owner list, a hidden identity in a conflict, or a revision side effect.
-type ExpectedShelfTrace = { trace: Observation[]; readableCopies: Record<string, string[]> };
+type ExpectedShelfTrace = { trace: Observation[]; readableCopies: Record<string, string[]>; paired?: boolean; cached?: boolean };
 function expected(plan: ShelfPlan, order: ShelfOrder = 'private change first', seam: string | null = null, pollOrphan = false): ExpectedShelfTrace {
+  if (plan.competing) return expectedCompeting(plan);
+  if (plan.revalidate) return expectedCache(plan);
   const model = shelfModel(plan, order);
-  return { readableCopies: { 'caller read': model.readableCopies.read, 'replacement reply': model.readableCopies.reply, 'stale replay': model.readableCopies.retry }, trace: [
+  return { paired: !!plan.privacyPair, readableCopies: { 'caller read': model.readableCopies.read, 'replacement reply': model.readableCopies.reply, 'stale replay': model.readableCopies.retry }, trace: [
     ...(plan.pollAfterUnsubscribe ? [{ checkpoint: 'unsubscribe receipt', value: { status: 200 } }, { checkpoint: 'poll completed after unsubscribe', value: { orphan: pollOrphan } }] : []),
     { checkpoint: 'owner before', value: model.before },
     { checkpoint: 'caller read', value: model.read },
@@ -348,20 +523,41 @@ function expected(plan: ShelfPlan, order: ShelfOrder = 'private change first', s
 // Copy markers are an allowed set: visible pre-change text can be optional
 // outer metadata, while confidential text is forbidden in every representation.
 // The allowance belongs to this whole serial-order model, not to each event.
-function judge(trace: readonly Observation[], model: ExpectedShelfTrace, namedLaw: string) {
+function judge(trace: readonly Observation[], model: ExpectedShelfTrace, namedLaw: string): ReturnType<typeof exactTrace> {
   const confidential = trace.map(event => {
     const value = event.value as ShelfView | ShelfReply;
     if (!value || !Array.isArray(value.workingCopies)) return event;
     const allowed = model.readableCopies[event.checkpoint] ?? [];
     return { ...event, value: { ...value, workingCopies: value.workingCopies.filter(copy => !allowed.includes(copy)) } };
   });
-  return exactTrace(confidential, model.trace, namedLaw);
+  const pair = trace.find(event => event.checkpoint === 'private text independence')?.value as { original: unknown; alternate: unknown; observations: Observation[] } | undefined;
+  const cache = trace.find(event => event.checkpoint === 'cache representations')?.value as Parameters<typeof judgeCache>[0] | undefined;
+  const ordinary = confidential.filter(event => event.checkpoint !== 'private text independence' && event.checkpoint !== 'cache representations');
+  const base = exactTrace(ordinary, model.trace, namedLaw);
+  if (base.kind !== 'pass' || !trace.some(event => event.checkpoint === 'network oracle complete')) return base;
+  if (model.paired) {
+    const presence = differs('private text independence presence', namedLaw, Boolean(pair), true);
+    if (presence) return presence;
+    if (pair) {
+      const secondary = judge([...pair.observations, { checkpoint: 'network oracle complete', value: true }], { ...model, paired: false }, namedLaw);
+      if (secondary.kind !== 'pass') return secondary;
+      const relation = differs('private text independence', namedLaw, pair.alternate, pair.original);
+      if (relation) return relation;
+    }
+  }
+  if (model.cached) return differs('cache representations presence', namedLaw, Boolean(cache), true) ?? (cache ? judgeCache(cache, namedLaw) : undefined) ?? base;
+  return base;
 }
-const driver = (plan: ShelfPlan, observe: Observe) => completed(observe, () => drive(plan, observe));
-const authority = 'Decision by Kyle Mathews (GitHub KyleAMathews), 2026-11-30: merging is permitted when the shelf contains private items; a restricted token replaces its visible portion and preserves hidden members. An overlapping save and private change may take either complete ordering. Existing shelf law 8, sealed-content-build-plan §1 0f; Venkat Rao (GitHub vgururao), 2026-11-24 (session 85): no product cap, technical ceiling 1,000 on the stored list; docs/api.md Shelf, src/contract/resources.ts ShelfEntrySchema.strict(), src/private-access.ts working-copy rule.';
+const driver = (plan: ShelfPlan, observe: Observe) => completed(observe, () => plan.privacyPair ? drivePrivacyPair(plan, observe) : drive(plan, observe));
+const authority = 'Decision by Kyle Mathews (GitHub KyleAMathews), 2026-11-30: merging is permitted when the shelf contains private items; a restricted token replaces its visible portion and preserves hidden members. An overlapping save and private change may take either complete ordering. Existing shelf law 8, sealed-content-build-plan §1 0f; Venkat Rao (GitHub vgururao), 2026-11-24 (session 85): no product cap, technical ceiling 1,000 on the stored list; docs/api.md Shelf, src/contract/resources.ts ShelfEntrySchema.strict(), src/private-access.ts working-copy rule; docs/api.md HTTP responses and Shelf validators, Kyle Mathews 2026-11-18 correct private-resource validators.';
 const law = 'shelf replacement preserves the caller-visible portion';
 const states = ['owner', 'reader', 'manager', 'private reader', 'private manager', 'private member', 'tainted draft member', 'draft member', 'public tainted copy', 'empty replacement', 'capacity', 'stale revision', 'trailing hidden anchor', 'separated hidden anchors', 'shared origin IDs', 'hidden own ID shares a visible import', 'never-written shelf', 'written empty shelf', 'present zero revision row', 'missing revision row', ...unresolvedShelfItems.map(item => `unresolvable ${item}`), 'repeated request at ceiling', 'repeated request over ceiling', 'private publish route', 'same subscription distinct imports', 'stored withdrawn', 'stored unretained tombstone', 'resolution return before replacement', 'resolution return after replacement', 'manager without read', 'private manager without read', 'later positive revision', 'future stale revision', 'held import without subscription', 'poll completed after unsubscribe'];
 function reached(plan: ShelfPlan, trace: readonly Observation[]) {
+  if (plan.competing) return trace.some(event => event.checkpoint === 'owner after loser') ? ['competing saves', `winning writer ${plan.competing.winner}`, ...(plan.initialRevision === 0 ? [plan.missingRevisionRow ? 'competing missing zero' : 'competing present zero'] : ['competing later revision'])] : [];
+  if (plan.revalidate) {
+    const representation = trace.find(event => event.checkpoint === 'cache representations')?.value as Parameters<typeof judgeCache>[0] | undefined;
+    return representation ? ['conditional shelf reads', `cache event ${plan.revalidate.event}`, representation.warm.text === representation.fresh.text ? 'cache same representation' : 'cache changed representation', ...(representation.crossAccess ? ['cache foreign access'] : []), ...(representation.fresh.status === 403 ? ['cache forbidden read'] : [])] : [];
+  }
   if (!trace.some(event => event.checkpoint === 'replacement reply')) return [];
   const origins = new Map<string, Set<string>>(), imports = new Map<string, Set<string>>();
   const hiddenOwn = new Set<string>(), visibleImports = new Set<string>();
@@ -378,6 +574,7 @@ function reached(plan: ShelfPlan, trace: readonly Observation[]) {
     if (ref.sub === '~own' && hiddenShelfItem(item) && plan.stored.includes(index)) hiddenOwn.add(ref.remoteId);
   });
   return [plan.caller,
+    ...(plan.privacyPair && trace.some(event => event.checkpoint === 'private text independence') ? ['private text pair', `private text ${plan.privacyPair}`] : []),
     ...(plan.stored.some(index => plan.items[index] === 'private') ? ['private member'] : []),
     ...(plan.stored.some(index => plan.items[index] === 'tainted draft') ? ['tainted draft member'] : []),
     ...(plan.stored.some(index => plan.items[index] === 'draft') ? ['draft member'] : []),
@@ -439,25 +636,48 @@ oracleProperty({
 });
 
 oracleProperty({
-  id: 'private-scope-shelf', owns: ['src/shelf.ts', 'src/api.ts#putShelfOperation', 'src/api.ts#getShelfOperation'],
-  law: { statement: 'For every settled shelf replacement, the caller replaces its visible portion in order while existing hidden members retain their places; success advances revision once, refusal changes no shelf state, and responses respect notebook visibility, strict entry shape and the 1,000-entry ceiling.', authority, limits: 'Five role classes with independent delegated read authority; own/imported references and subscription presence; settled D1 state with resolution-return continuations for dormant shelf membership. Other item lifecycle effects and arbitrary malformed-input validation are separate contracts.' },
-  histories: { enumerated: shelfPlans, states, measured: ['orphan recreated by poll'] }, label: shelfPlanName,
+  id: 'private-scope-shelf', owns: ['src/shelf.ts', 'src/api.ts#putShelfOperation', 'src/api.ts#getShelfOperation', 'src/conditional-operation.ts#conditionalOperation'],
+  law: { statement: 'For every settled shelf replacement, the caller replaces its visible portion in order while existing hidden members retain their places; success advances revision once, refusal changes no shelf state, and responses respect notebook visibility, strict entry shape and the 1,000-entry ceiling; confidential-text changes cannot alter restricted response content, competing writes admit one matching revision, and conditional reads validate the complete current representation.', authority, limits: 'Five role classes with independent delegated read authority; own/imported references and subscription presence; settled D1 state with resolution-return continuations for dormant shelf membership. Paired settled text worlds, two native-write-gated clients and conditional GET visibility/availability events are included. Other simultaneous lifecycle effects, implementations serializing before the controlled write seam and arbitrary malformed-input validation are not established.' },
+  histories: { enumerated: shelfPlans, states: [...states, 'private text pair', 'private text letters', 'private text markup', 'private text length', 'private text equal', 'competing saves', 'winning writer 0', 'winning writer 1', 'competing present zero', 'competing missing zero', 'competing later revision', 'conditional shelf reads', 'cache same representation', 'cache changed representation', 'cache foreign access', 'cache forbidden read', ...['private', 'tainted draft', 'withdraw', 'restore', 'import unavailable', 'import return', 'unsubscribe', 'noop save', 'unchanged'].map(event => `cache event ${event}`)], measured: ['orphan recreated by poll'] }, label: shelfPlanName,
   model: plan => plan.pollAfterUnsubscribe ? [expected(plan, 'private change first', null, false), expected(plan, 'private change first', null, true)] : [expected(plan)], driver, reached,
   check: (_plan, trace, models) => {
     const judgments = models.map(model => judge(trace, model, law));
     return judgments.find(result => result.kind === 'pass') ?? judgments[0];
   },
   calibrations: [
-    { name: 'restricted empty replacement deletes a hidden member', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'manager' && plan.items[0] === 'private' && !plan.given.length) }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after' ? { ...event, value: { ...(event.value as ShelfView), entries: [] } } : event) },
-    { name: 'GET exposes a hidden identity outside entries', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'manager' && plan.items[0] === 'private' && plan.stale) }, corrupt: trace => trace.map(event => event.checkpoint === 'caller read' ? { ...event, value: { ...(event.value as ShelfView), protectedMentions: [shelfLabel(0)] } } : event) },
-    { name: 'stale replay advances revision again', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'owner' && plan.items[0] === 'public' && plan.initialRevision === undefined && !plan.stale && plan.given.join(',') === '1,0,1') }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after replay' ? { ...event, value: { ...(event.value as ShelfView), revision: 3 } } : event) },
-    { name: 'empty owner GET returns no entries array', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'owner' && plan.items[0] === 'public' && plan.initialRevision === undefined && !plan.stale && !plan.given.length) }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after' ? { ...event, value: { ...(event.value as ShelfView), entries: null } } : event) },
-    { name: 'conflict loses its documented message', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'owner' && plan.items[0] === 'public' && plan.initialRevision === undefined && !plan.stale && plan.given.join(',') === '1,0,1') }, corrupt: trace => trace.map(event => event.checkpoint === 'stale replay' ? { ...event, value: { ...(event.value as ShelfReply), conflictMessage: 'different conflict' } } : event) },
-    { name: 'deduplication before request validation accepts an oversized list', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'owner' && plan.given.length > shelfCeiling && new Set(plan.given).size === 1) }, driver: (plan, observe) => completed(observe, () => drive({ ...plan, given: [...new Set(plan.given)] }, observe)) },
-    { name: 'raw public-tainted working copy leaks outside entries', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'manager' && plan.items[0] === 'tainted public') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debugWorkingCopy: marker(0) }) : answer)) },
-    { name: 'private taint mark leaks without content', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'manager' && plan.items[0] === 'tainted public') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debugWorkingCopy: { private_taint: 1 } }) : answer)) },
-    { name: 'manage without read leaks ordinary draft text', law, history: { enumerated: shelfPlans.findIndex(plan => plan.withoutRead && plan.caller === 'manager' && plan.items[2] === 'draft' && !plan.stale) }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'replacement reply' ? changedAnswer(answer, { ...answer.body, debugDraftText: marker(2) }) : answer)) },
-    { name: 'private scope alone leaks identity in forbidden GET', law, history: { enumerated: shelfPlans.findIndex(plan => plan.withoutRead && plan.caller === 'private reader') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debug: id(0) }) : answer)) },
-    { name: 'Unicode escaped hidden identity outside entries', law, history: { enumerated: shelfPlans.findIndex(plan => plan.caller === 'manager' && plan.items[0] === 'private') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debug: id(0) }, true) : answer)) },
+    ...(['prefix', 'suffix', 'middle', 'entities', 'escaped key'] as const).map(form => ({
+      name: `paired private working-copy ${form} disclosure`, law,
+      history: { enumerated: shelfPlans.findIndex(plan => plan.privacyPair === 'letters' && plan.caller === 'manager' && plan.items[0] === 'tainted public') },
+      driver: (plan: ShelfPlan, observe: Observe) => completed(observe, () => drivePrivacyPair(plan, observe, (checkpoint, answer, alternate) => {
+        if (checkpoint !== 'caller read') return answer;
+        const secret = fixtureCopy(plan, 0, alternate);
+        const excerpt = form === 'suffix' ? secret.slice(-7) : form === 'middle' ? secret.slice(4, 11) : secret.slice(0, 9);
+        const value = form === 'entities' ? [...excerpt].map(character => `&#${character.charCodeAt(0)};`).join('') : excerpt;
+        if (form !== 'escaped key') return changedAnswer(answer, { ...answer.body, debugExcerpt: value });
+        const body = { ...answer.body, [excerpt]: true };
+        const text = JSON.stringify(body).replaceAll(excerpt, [...excerpt].map(character => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
+        return { ...answer, text, body: JSON.parse(text) };
+      })),
+    })),
+    { name: 'competing loser also reports success', law, history: { enumerated: shelfPlans.findIndex(plan => plan.competing?.winner === 0 && plan.initialRevision === 7) }, corrupt: trace => trace.map(event => event.checkpoint === 'loser reply' ? { ...event, value: { ...(event.value as ShelfReply), status: 200, code: null } } : event) },
+    { name: 'newly private working copy leaks in current cached representation', law, history: { enumerated: shelfPlans.findIndex(plan => plan.revalidate?.event === 'private' && plan.caller === 'manager') }, driver: (plan, observe) => completed(observe, () => driveCache(plan, observe, (checkpoint, answer) => checkpoint === 'cache current' || checkpoint === 'cache conditional' ? changedAnswer(answer, { ...answer.body, debugWorkingCopy: marker(0) }) : answer)) },
+    { name: 'equal foreign bytes cannot304an unmatched validator', law, history: { enumerated: shelfPlans.findIndex(plan => plan.revalidate?.warmCaller === 'owner' && plan.caller === 'private manager' && !plan.withoutRead) }, corrupt: trace => trace.map(event => {
+      if (event.checkpoint !== 'cache representations') return event;
+      const value = event.value as Parameters<typeof judgeCache>[0];
+      return { ...event, value: { ...value, warm: { ...value.warm, etag: 'T1' }, unchanged: { ...value.unchanged, etag: 'T1' }, conditional: { ...value.conditional, status: 304, text: '', body: null, etag: 'T2' }, fresh: { ...value.fresh, etag: 'T2' }, repeat: { ...value.repeat, etag: 'T2' } } };
+    }) },
+    { name: 'cached owner stamp bypasses forbidden target read', law, history: { enumerated: shelfPlans.findIndex(plan => !!plan.revalidate && !!plan.withoutRead) }, corrupt: trace => trace.map(event => event.checkpoint === 'cache representations' ? { ...event, value: { ...(event.value as Record<string, unknown>), conditional: { status: 304, text: '', body: null, etag: (event.value as { warm: Answer }).warm.etag, cache: 'private, no-cache' } } } : event) },
+    { name: 'stale shelf validator hides a changed representation', law, history: { enumerated: shelfPlans.findIndex(plan => plan.revalidate?.event === 'private' && plan.caller === 'manager') }, corrupt: trace => trace.map(event => event.checkpoint === 'cache representations' ? { ...event, value: { ...(event.value as Record<string, unknown>), conditional: { status: 304, text: '', body: null, etag: (event.value as { warm: Answer }).warm.etag, cache: 'private, no-cache' } } } : event) },
+    { name: 'restricted empty replacement deletes a hidden member', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'manager' && plan.items[0] === 'private' && !plan.given.length) }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after' ? { ...event, value: { ...(event.value as ShelfView), entries: [] } } : event) },
+    { name: 'GET exposes a hidden identity outside entries', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'manager' && plan.items[0] === 'private' && plan.stale) }, corrupt: trace => trace.map(event => event.checkpoint === 'caller read' ? { ...event, value: { ...(event.value as ShelfView), protectedMentions: [shelfLabel(0)] } } : event) },
+    { name: 'stale replay advances revision again', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'owner' && plan.items[0] === 'public' && plan.initialRevision === undefined && !plan.stale && plan.given.join(',') === '1,0,1') }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after replay' ? { ...event, value: { ...(event.value as ShelfView), revision: 3 } } : event) },
+    { name: 'empty owner GET returns no entries array', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'owner' && plan.items[0] === 'public' && plan.initialRevision === undefined && !plan.stale && !plan.given.length) }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after' ? { ...event, value: { ...(event.value as ShelfView), entries: null } } : event) },
+    { name: 'conflict loses its documented message', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'owner' && plan.items[0] === 'public' && plan.initialRevision === undefined && !plan.stale && plan.given.join(',') === '1,0,1') }, corrupt: trace => trace.map(event => event.checkpoint === 'stale replay' ? { ...event, value: { ...(event.value as ShelfReply), conflictMessage: 'different conflict' } } : event) },
+    { name: 'deduplication before request validation accepts an oversized list', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'owner' && plan.given.length > shelfCeiling && new Set(plan.given).size === 1) }, driver: (plan, observe) => completed(observe, () => drive({ ...plan, given: [...new Set(plan.given)] }, observe)) },
+    { name: 'raw public-tainted working copy leaks outside entries', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'manager' && plan.items[0] === 'tainted public') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debugWorkingCopy: marker(0) }) : answer)) },
+    { name: 'private taint mark leaks without content', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'manager' && plan.items[0] === 'tainted public') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debugWorkingCopy: { private_taint: 1 } }) : answer)) },
+    { name: 'manage without read leaks ordinary draft text', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.withoutRead && plan.caller === 'manager' && plan.items[2] === 'draft' && !plan.stale) }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'replacement reply' ? changedAnswer(answer, { ...answer.body, debugDraftText: marker(2) }) : answer)) },
+    { name: 'private scope alone leaks identity in forbidden GET', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.withoutRead && plan.caller === 'private reader') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debug: id(0) }) : answer)) },
+    { name: 'Unicode escaped hidden identity outside entries', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'manager' && plan.items[0] === 'private') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debug: id(0) }, true) : answer)) },
   ],
 });

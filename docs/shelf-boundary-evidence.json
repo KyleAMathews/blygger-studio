@@ -1,0 +1,1465 @@
+{
+  "date": "2026-11-30",
+  "reviewedCommit": "00cb8afb887c52c1d5e60e8f70dab4bedf672890",
+  "scope": {
+    "existingProperties": [
+      "private-scope-shelf",
+      "shelf-visibility-atomicity"
+    ],
+    "newOracleFiles": 0,
+    "newProductLaws": 0,
+    "productionUnchanged": true,
+    "limits": "Finite paired local response-body worlds with named host inputs held equal; two clients controlled at native-write gates without simultaneous visibility change; cache visibility/availability histories. No deployed replicas, real token authentication, arbitrary uncontrolled entropy or arbitrary concurrent lifecycle claims."
+  },
+  "sourceHashes": {
+    "src/api.ts": "4c7f9333145730930d32794c51a94fb7b824ee99e80e308f0526295ccadd6077",
+    "src/shelf.ts": "be9e780c8c2f5ec7740ff0d58d51730dacc63fb56f631e1b273456c7abc17ec2",
+    "src/conditional-operation.ts": "6c7f2223acd44e749808991383ccd4b59adf98a525025019b77d66ed89dded86",
+    "test/shelf.oracle.test.ts": "6f7e6c62f0779ea7c88e915f2436b7b014ae02c3cd9ce1945067569f15e8a61a",
+    "test/shelf-oracle-model.ts": "9a8bbfe3cc082ebe1dcc909f56f4616f727fc2246fc5b8db8ec787cdefc49c84",
+    "scripts/run-shelf-oracles.ts": "f97ba3cebddf8accedd1d1d0b2cd17a4d788d649259f5d9a2b54f9613ae8c670",
+    "test/fixtures/shelf-mutants/boundaries.json": "f8eb8779fa666ca79644e1956d03b0bfd4a770478029537b18fb885ab46c5305"
+  },
+  "beforeExtension": {
+    "run": "7b79bf210a00",
+    "seed": "20261001",
+    "sources": [
+      "src/shelf.ts",
+      "src/api.ts",
+      "src/conditional-operation.ts"
+    ],
+    "provisional": false,
+    "baseline": [
+      {
+        "file": "test/shelf.oracle.test.ts",
+        "ordinary": false,
+        "passed": 935,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "nondeterministic": [],
+    "excluded": [],
+    "results": [
+      {
+        "id": "authored:shelf-nonatomic-preflight",
+        "source": "src/shelf.ts",
+        "line": 81,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "outcome": "survived"
+      },
+      {
+        "id": "authored:shelf-private-excerpt-prefix",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "survived"
+      }
+    ]
+  },
+  "firstExtension": {
+    "run": "4871ea468dba",
+    "seed": "20261001",
+    "sources": [
+      "src/shelf.ts",
+      "src/api.ts",
+      "src/conditional-operation.ts"
+    ],
+    "provisional": false,
+    "baseline": [
+      {
+        "file": "test/shelf.oracle.test.ts",
+        "ordinary": false,
+        "passed": 1121,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "nondeterministic": [],
+    "excluded": [],
+    "results": [
+      {
+        "id": "authored:shelf-nonatomic-preflight",
+        "source": "src/shelf.ts",
+        "line": 81,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > competing owner, given 0,2,2, winner 0; manager; public/private/public; stored 0,1; given empty; current; settled; initial revision 7"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-private-excerpt-prefix",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair letters, item all; manager; tainted public/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-stale-validator",
+        "source": "src/conditional-operation.ts",
+        "line": 43,
+        "function": "handler",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > cache private, warm manager; manager; draft/public/private; stored 0,1,2; given empty; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-validator-ignores-access",
+        "source": "src/conditional-operation.ts",
+        "line": 32,
+        "function": "conditionalOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > cache unchanged, warm private reader; reader; private/public/private; stored 0,1; given empty; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-validator-conflates-private",
+        "source": "src/conditional-operation.ts",
+        "line": 32,
+        "function": "conditionalOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > cache unchanged, warm private reader; reader; private/public/private; stored 0,1; given empty; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-private-text-equality",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair equal, item 2; manager; private/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      }
+    ]
+  },
+  "nativeCampaign": {
+    "run": "3243b2c2c336",
+    "seed": "20261001",
+    "sources": [
+      "src/shelf.ts",
+      "src/api.ts",
+      "src/conditional-operation.ts"
+    ],
+    "provisional": false,
+    "baseline": [
+      {
+        "file": "test/shelf.oracle.test.ts",
+        "ordinary": false,
+        "passed": 1122,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "nondeterministic": [],
+    "excluded": [],
+    "results": [
+      {
+        "id": "shelf.ts:M1",
+        "source": "src/shelf.ts",
+        "line": 50,
+        "function": "readStatements",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M2",
+        "source": "src/shelf.ts",
+        "line": 51,
+        "function": "readStatements",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M3",
+        "source": "src/shelf.ts",
+        "line": 53,
+        "function": "readStatements",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M20",
+        "source": "src/shelf.ts",
+        "line": 72,
+        "function": "resolveShelfEntries",
+        "operator": "return-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given empty; current; private after shelf read"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M28",
+        "source": "src/shelf.ts",
+        "line": 84,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M29",
+        "source": "src/shelf.ts",
+        "line": 85,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M30",
+        "source": "src/shelf.ts",
+        "line": 85,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M31",
+        "source": "src/shelf.ts",
+        "line": 86,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M32",
+        "source": "src/shelf.ts",
+        "line": 87,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M33",
+        "source": "src/shelf.ts",
+        "line": 91,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M34",
+        "source": "src/shelf.ts",
+        "line": 91,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M35",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "if-true",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M36",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "if-false",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M37",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "arithmetic-swap",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M38",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "return-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M39",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M40",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "arithmetic-swap",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-nonatomic-preflight",
+        "source": "src/shelf.ts",
+        "line": 81,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > competing owner, given 0,2,2, winner 0; manager; public/private/public; stored 0,1; given empty; current; settled; initial revision 7"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-private-excerpt-prefix",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair letters, item all; manager; tainted public/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-private-excerpt-suffix",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair letters, item all; manager; tainted public/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-private-excerpt-middle",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair letters, item all; manager; tainted public/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-private-excerpt-encoded",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair letters, item all; manager; tainted public/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-stale-validator",
+        "source": "src/conditional-operation.ts",
+        "line": 43,
+        "function": "handler",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > cache private, warm manager; manager; draft/public/private; stored 0,1,2; given empty; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-validator-ignores-access",
+        "source": "src/conditional-operation.ts",
+        "line": 32,
+        "function": "conditionalOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > cache unchanged, warm private reader; reader; private/public/private; stored 0,1; given empty; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-validator-conflates-private",
+        "source": "src/conditional-operation.ts",
+        "line": 32,
+        "function": "conditionalOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > cache unchanged, warm private reader; reader; private/public/private; stored 0,1; given empty; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-private-text-equality",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair equal, item 2; manager; private/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-refuses-first-save",
+        "source": "src/shelf.ts",
+        "line": 81,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; private/public/draft; stored ; given empty; current; settled; initial revision 0"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-reclassifies-success-receipt",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-success-exposes-hidden-anchors",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,2,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-confuses-reference-origins",
+        "source": "src/api.ts",
+        "line": 1023,
+        "function": "isOwn",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/imported/other origin; stored 0,1,2; given 2,0,1,2; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-admits-withdrawn-reference",
+        "source": "src/shelf.ts",
+        "line": 45,
+        "function": "resolvesSql",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/public; stored 2,0,1; given 3,0; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-drops-retained-tombstone",
+        "source": "src/shelf.ts",
+        "line": 47,
+        "function": "resolvesSql",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; retained tombstone/public/private; stored 0,1; given 1,0,1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-reclassify-when-hidden-anchors",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,2,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-dedupes-imports-by-subscription",
+        "source": "src/shelf.ts",
+        "line": 67,
+        "function": "unique",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; private/imported/imported/public; stored 1,0,2; given 2,1,2; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-public-tainted-copy-top-level-leak",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair letters, item all; manager; tainted public/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-stored-unresolved-read",
+        "source": "src/shelf.ts",
+        "line": 51,
+        "function": "readStatements",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/public; stored 2,0,1; given 3,0; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-retains-dormant-on-replacement",
+        "source": "src/shelf.ts",
+        "line": 84,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/public; stored 2,0,1; given 3,0; current; settled; resolution return after replacement"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-stale-purges-dormant",
+        "source": "src/shelf.ts",
+        "line": 84,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/public; stored 2,0,1; given 3,0; stale; settled; resolution return after replacement"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-temporal-entry-extras",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:review-public-taint-mark-leak",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > privacy pair letters, item all; manager; tainted public/public/private; stored 0,1; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-manage-only-draft-text",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > manager without read; private/public/draft; stored 0,1,2; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-accepts-orphan-imports",
+        "source": "src/shelf.ts",
+        "line": 46,
+        "function": "resolvesSql",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/imported; stored 0,1; given 2,0; current; settled; absent subscription"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-unresolved-entry-takes-hidden-slot",
+        "source": "src/api.ts",
+        "line": 1040,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > manager; public/private/withdrawn/draft; stored 0,1; given 2,0; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-refuses-present-zero-row",
+        "source": "src/shelf.ts",
+        "line": 88,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; private/public/draft; stored ; given empty; current; settled; initial revision 0"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      }
+    ]
+  },
+  "nativeOracleSourceHash": "da7e3b3b532b5ebf13db229b74789097569489bc83ecf8fb796b6f5a82cd4026",
+  "postNativeStaticCleanup": {
+    "beforeHash": "da7e3b3b532b5ebf13db229b74789097569489bc83ecf8fb796b6f5a82cd4026",
+    "afterHash": "6f7e6c62f0779ea7c88e915f2436b7b014ae02c3cd9ce1945067569f15e8a61a",
+    "emittedJavaScriptExceptPureExpectedCompetingIdentical": true,
+    "emittedJavaScriptExceptHelperHash": "5fd1cc0506eb683720cfa4ee023005ae5f4aeabc4cd34cb8e3517e01a5dd390d",
+    "completeExpectedTraceComparisons": 8744,
+    "domain": "All1093histories, both serial orders and all four seam arguments",
+    "changes": [
+      "Unused pure loser arithmetic local removed",
+      "Explicit recursive checker return type; emits unchangedJavaScript"
+    ]
+  },
+  "preservation": {
+    "oldHistories": 916,
+    "retained": 916,
+    "modelComparisons": 1832,
+    "settled": 1014,
+    "temporal": 79,
+    "unique": 1093,
+    "pairs": 50,
+    "competing": 72,
+    "cached": 55
+  },
+  "reach": {
+    "shelf-visibility-atomicity": {
+      "combined adapter delivery": 1,
+      "delivered after shelf read": 36,
+      "delivered before combined write": 1,
+      "delivered before write": 42,
+      "existing hidden anchor overlap": 60,
+      "fresh private text overlap": 6,
+      "private publish route": 24,
+      "private requested after shelf read": 25,
+      "private requested before write": 27,
+      "tainted draft requested after shelf read": 12,
+      "tainted draft requested before write": 15
+    },
+    "private-scope-shelf": {
+      "cache changed representation": 41,
+      "cache event import return": 5,
+      "cache event import unavailable": 5,
+      "cache event noop save": 5,
+      "cache event private": 5,
+      "cache event restore": 5,
+      "cache event tainted draft": 5,
+      "cache event unchanged": 15,
+      "cache event unsubscribe": 5,
+      "cache event withdraw": 5,
+      "cache forbidden read": 2,
+      "cache foreign access": 10,
+      "cache same representation": 14,
+      "capacity": 14,
+      "competing later revision": 24,
+      "competing missing zero": 24,
+      "competing present zero": 24,
+      "competing saves": 72,
+      "conditional shelf reads": 55,
+      "draft member": 157,
+      "empty replacement": 110,
+      "future stale revision": 23,
+      "held import without subscription": 23,
+      "hidden own ID shares a visible import": 4,
+      "later positive revision": 15,
+      "manager": 201,
+      "manager without read": 10,
+      "missing revision row": 20,
+      "never-written shelf": 40,
+      "orphan recreated by poll": 3,
+      "owner": 174,
+      "poll completed after unsubscribe": 3,
+      "present zero revision row": 20,
+      "private manager": 181,
+      "private manager without read": 10,
+      "private member": 534,
+      "private publish route": 1,
+      "private reader": 156,
+      "private text equal": 2,
+      "private text length": 16,
+      "private text letters": 16,
+      "private text markup": 16,
+      "private text pair": 50,
+      "public tainted copy": 52,
+      "reader": 175,
+      "repeated request at ceiling": 2,
+      "repeated request over ceiling": 2,
+      "resolution return after replacement": 66,
+      "resolution return before replacement": 30,
+      "same subscription distinct imports": 30,
+      "separated hidden anchors": 34,
+      "shared origin IDs": 250,
+      "stale revision": 89,
+      "stored unretained tombstone": 66,
+      "stored withdrawn": 66,
+      "tainted draft member": 95,
+      "trailing hidden anchor": 260,
+      "unresolvable missing imported": 45,
+      "unresolvable missing subscription": 45,
+      "unresolvable unknown": 45,
+      "unresolvable unretained tombstone": 48,
+      "unresolvable withdrawn": 48,
+      "winning writer 0": 36,
+      "winning writer 1": 36,
+      "written empty shelf": 10
+    }
+  },
+  "pairCheckerProbes": [
+    {
+      "name": "harmless constant metadata",
+      "want": "pass",
+      "actual": "pass",
+      "pass": true
+    },
+    {
+      "name": "visible public text",
+      "want": "pass",
+      "actual": "pass",
+      "pass": true
+    },
+    {
+      "name": "constant prefix coincidence",
+      "want": "pass",
+      "actual": "pass",
+      "pass": true
+    },
+    {
+      "name": "private prefix",
+      "want": "violation",
+      "actual": "violation",
+      "checkpoint": "private text independence",
+      "pass": true
+    },
+    {
+      "name": "encoded private excerpt",
+      "want": "violation",
+      "actual": "violation",
+      "checkpoint": "private text independence",
+      "pass": true
+    },
+    {
+      "name": "private relational bit",
+      "want": "violation",
+      "actual": "violation",
+      "checkpoint": "private text independence",
+      "pass": true
+    }
+  ],
+  "cacheCheckerBefore": [
+    {
+      "name": "equal foreign bytes with distinct current tag",
+      "want": "pass",
+      "actual": "pass"
+    },
+    {
+      "name": "foreign unmatched tag incorrectly304",
+      "want": "violation",
+      "actual": "pass"
+    },
+    {
+      "name": "equal foreign bytes matching304",
+      "want": "pass",
+      "actual": "pass"
+    },
+    {
+      "name": "changed representation304",
+      "want": "violation",
+      "actual": "violation",
+      "checkpoint": "cache conditional status"
+    },
+    {
+      "name": "changed representation200",
+      "want": "pass",
+      "actual": "pass"
+    }
+  ],
+  "cacheCheckerAfter": [
+    {
+      "name": "equal foreign bytes with distinct current tag",
+      "want": "pass",
+      "actual": "pass"
+    },
+    {
+      "name": "foreign unmatched tag incorrectly304",
+      "want": "violation",
+      "actual": "violation",
+      "checkpoint": "cache conditional match"
+    },
+    {
+      "name": "equal foreign bytes matching304",
+      "want": "pass",
+      "actual": "pass"
+    },
+    {
+      "name": "changed representation304",
+      "want": "violation",
+      "actual": "violation",
+      "checkpoint": "cache conditional status"
+    },
+    {
+      "name": "changed representation200",
+      "want": "pass",
+      "actual": "pass"
+    }
+  ],
+  "cleanupProbes": [
+    {
+      "version": "before",
+      "probe": "second request setup throws",
+      "started": true,
+      "drainedAtRestore": false,
+      "error": "Error: second receiver setup failed"
+    },
+    {
+      "version": "before",
+      "probe": "second spy setup throws",
+      "fakeClockLeft": true,
+      "uuidMockLeft": true,
+      "error": "Error: random spy setup failed"
+    },
+    {
+      "version": "after",
+      "probe": "second request setup throws",
+      "started": true,
+      "drainedAtRestore": true,
+      "error": "Error: second receiver setup failed"
+    },
+    {
+      "version": "after",
+      "probe": "second spy setup throws",
+      "fakeClockLeft": false,
+      "uuidMockLeft": false,
+      "error": "Error: random spy setup failed"
+    }
+  ],
+  "gatePostcheck": {
+    "mode": "Postcheck probe with controlled child copying actual 27 native killed results; not a native oracle run",
+    "results": [
+      {
+        "name": "valid",
+        "expectedExit": 0,
+        "actualExit": 0,
+        "pass": true
+      },
+      {
+        "name": "missing",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "duplicate",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "unexpected",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "unowned",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "crashed",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "malformed",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "arguments",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      }
+    ]
+  },
+  "lossAudit": {
+    "totals": {
+      "fixed-now": 28,
+      "confirmed-open": 1,
+      "duplicate": 2,
+      "stale": 4
+    },
+    "items": [
+      {
+        "id": "W01",
+        "rawClaim": "Existing response extractor and checker reject full private fixture text but accept an excerpt missing marker ending.",
+        "source": "root self-review, executed observer probe",
+        "location": "test/shelf.oracle.test.ts:215",
+        "severity": "oracle enforcement gap",
+        "disposition": "fixed-now",
+        "resolution": "Complete paired body/status relation catches excerpt and encoded leaks; visible/constant metadata neighbors pass.",
+        "durableValue": "Private text need not appear as an entire fixture marker to disclose content"
+      },
+      {
+        "id": "W02",
+        "rawClaim": "Driver has no competing saves from two clients at same revision; replay and save-back are sequential.",
+        "source": "root self-review source audit",
+        "location": "test/shelf.oracle.test.ts:311",
+        "severity": "missing history dimension",
+        "disposition": "fixed-now",
+        "resolution": "72 gated pairs compose winner, loser conflict and fresh successor; non-atomic preflight now fails.",
+        "durableValue": "Conditional replacement must remain atomic against independent clients"
+      },
+      {
+        "id": "W03",
+        "rawClaim": "Shelf driver discards headers and never sends If-None-Match, so cannot reject stale304 after visibility changes.",
+        "source": "root self-review source audit",
+        "location": "test/shelf.oracle.test.ts:165;docs/api.md Shelf",
+        "severity": "missing receiving observation/history",
+        "disposition": "fixed-now",
+        "resolution": "55 conditional-read histories check full bytes, current authority, matching validators and cache policy.",
+        "durableValue": "A correct fresh GET cannot establish correct cached reads"
+      },
+      {
+        "id": "W04",
+        "rawClaim": "Prior D1 deployed row-cost measurement remains open as DR06-R2.",
+        "source": "prior review carry-over",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "external evidence gap",
+        "disposition": "confirmed-open",
+        "resolution": "Prior DR06-R2 deployed D1 billed-row measurement remains open; no production work was added.",
+        "durableValue": "Correctness evidence does not measure billed D1 reads"
+      },
+      {
+        "id": "TW01",
+        "rawClaim": "Loser continuation must use winner owner membership, not filtered receipt.",
+        "source": "independent temporal design review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Continuation uses winner.after full owner state.",
+        "durableValue": "Private anchors survive across independently scoped commands"
+      },
+      {
+        "id": "TW02",
+        "rawClaim": "Both actual requests must retain original r even when synthesized loser model is stale at r+1.",
+        "source": "independent temporal design review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Both real dispatches retain initial r, including revision7.",
+        "durableValue": "Expected inputs and modeled stale conditions are different"
+      },
+      {
+        "id": "TW03",
+        "rawClaim": "Observe owner state after loser before successful fresh continuation can mask damage.",
+        "source": "independent temporal design review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Owner state after loser is checked before fresh successor.",
+        "durableValue": "Intermediate contractual observations cannot be replaced by final state"
+      },
+      {
+        "id": "TW04",
+        "rawClaim": "Pause admission including shelf_revision writes; implementations serialized before that seam are unsupported schedule evidence, not bug proof.",
+        "source": "independent temporal design review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Gate covers membership and revision writes; unsupported pre-seam serialization is an explicit driver limit.",
+        "durableValue": "A chosen seam must not become a new product obligation"
+      },
+      {
+        "id": "TW05",
+        "rawClaim": "Race arrival against early request settlement, then release and drain both requests before restoring fixtures.",
+        "source": "independent temporal design review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Arrival races early completion; finally releases/drains every started request.",
+        "durableValue": "Avoid stranded barriers and writes after fixture restoration"
+      },
+      {
+        "id": "TW06",
+        "rawClaim": "Preflight control must remove transactional guards; show old sequential behavior passes and new competing history fails.",
+        "source": "independent temporal design review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Native old oracle survives preflight control; extended oracle kills it at competing behavior.",
+        "durableValue": "Test the causal atomicity failure, not an unrelated broken guard"
+      },
+      {
+        "id": "OP01",
+        "rawClaim": "Several exact sentinels still miss arbitrary excerpts; use paired settled worlds differing only confidential bytes and retain all response metadata.",
+        "source": "independent observation design review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Paired settled worlds replace exact-marker-only sensitivity; earlier whole-order marker checks retained.",
+        "durableValue": "Observe dependence on secrets rather than one spelling of a leak"
+      },
+      {
+        "id": "OP02",
+        "rawClaim": "Leak controls must derive from each world's secret; constant injected excerpt is public and should pass.",
+        "source": "independent observation design review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Controls derive from each actual world secret; harmless constant/visible metadata probes pass.",
+        "durableValue": "Keep privacy sensitivity separate from a ban on optional metadata"
+      },
+      {
+        "id": "CP01",
+        "rawClaim": "Validators follow full representation including revision, not counters, scope names, or entries alone.",
+        "source": "independent cache design review",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Independent model predicts entries/revision; opaque relations compare complete bytes.",
+        "durableValue": "A changed dependency need not change a representation"
+      },
+      {
+        "id": "CP02",
+        "rawClaim": "Warm only source access at identical URL/DB identity; use each observation's effective scope; missing tags must fail at named check.",
+        "source": "independent cache design review",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Identical URL/DB identity, per-cut access, warm-only source and named tag checks.",
+        "durableValue": "Do not accidentally defeat or repair the cache before challenging it"
+      },
+      {
+        "id": "CP03",
+        "rawClaim": "Extend existing shelf property and explicitly own conditionalOperation; keep generic SDK/batching/eviction with existing owners.",
+        "source": "independent cache design review",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Same existing property/file; explicit conditionalOperation ownership, generic cache laws retained.",
+        "durableValue": "Receiving evidence belongs with the feature model while generic cache laws retain their owner"
+      },
+      {
+        "id": "CACHE-F01",
+        "rawClaim": "Unconditional equal-byte/equal-tag assertion overrides allowed foreign-access200withdifferenttag freedom.",
+        "source": "independent cache implementation review",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Equal foreign bytes may use distinct tags with200; matching304 remains allowed.",
+        "durableValue": "Do not constrain tags solely by authority names"
+      },
+      {
+        "id": "CACHE-F02",
+        "rawClaim": "Cache current readableCopies comes from pre-event state, potentially allowing newly private marker0 in fresh GET metadata.",
+        "source": "independent cache implementation review",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Current-cut copy allowance comes from post-event model; raw-answer leak calibration isolates it.",
+        "durableValue": "Each observation needs its own visibility premise"
+      },
+      {
+        "id": "CACHE-F03",
+        "rawClaim": "Allcache histories grant read and checker cannot represent403conditional request; missing private-delegated versus restricted stamp neighbor.",
+        "source": "independent cache implementation review",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Denied conditional/fresh reads remain403/no-store without ETag.",
+        "durableValue": "Warm metadata cannot substitute for current authority"
+      },
+      {
+        "id": "PAIR-F01",
+        "rawClaim": "Math.random and performance.now remain uncontrolled, so legal public nonce/timing metadata can differ between worlds.",
+        "source": "independent observation implementation review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Date, crypto UUID/bytes, Math.random and performance.now are paired public host inputs.",
+        "durableValue": "Noninterference requires equal public inputs, not identical accidental output"
+      },
+      {
+        "id": "PAIR-F02",
+        "rawClaim": "Implementation compares raw answer.text, while some design prose says decoded bodies; state exact relation.",
+        "source": "independent observation implementation review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Evidence and prose state raw response-body bytes, retaining encoded keys/values.",
+        "durableValue": "Keep executable observation and claimed relation aligned"
+      },
+      {
+        "id": "PAIR-F03",
+        "rawClaim": "All confidential copies vary together with correlated templates; equality-between-two-secrets leak can stay constant.",
+        "source": "independent observation implementation review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Single-item variations and two unequal/equal-copy histories kill relational equality disclosure.",
+        "durableValue": "Per-item confidentiality includes relations among secrets"
+      },
+      {
+        "id": "TW07",
+        "rawClaim": "All48two-writer pairs have exactly one empty list, omitting distinct nonempty submissions.",
+        "source": "independent temporal implementation review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Distinct nonempty lists added to original empty/repeated pairs.",
+        "durableValue": "Competing reorder and removal are distinct legal inputs"
+      },
+      {
+        "id": "TW08",
+        "rawClaim": "No owner read occurs after winner completion before releasing loser.",
+        "source": "independent temporal implementation review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Owner state observed after winner before releasing loser.",
+        "durableValue": "Winner receipt and committed state must already agree"
+      },
+      {
+        "id": "PAIR-F04",
+        "rawClaim": "Mock setup occurs before try; failed spy installation can leave Date or earlier spies active.",
+        "source": "independent observation implementation review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Guarded mock setup restores completed spies/clock after setup failure; old/new fault probe confirms.",
+        "durableValue": "Fixture setup failure must not corrupt later oracle histories"
+      },
+      {
+        "id": "TW07-startup",
+        "rawClaim": "Attempts construction before try can strand first gate if second request setup throws synchronously.",
+        "source": "independent temporal final source review, original ID TW07",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Request startup moved inside try; old/new probe confirms draining before fixture restoration.",
+        "durableValue": "Cleanup begins with first asynchronous operation, not after startup completes"
+      },
+      {
+        "id": "TW08-range",
+        "rawClaim": "All48pairs contain one empty list; distinct nonempty pair absent.",
+        "source": "independent temporal final source review, original ID TW08",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "duplicate",
+        "duplicateOf": "TW07",
+        "resolution": "Duplicate of TW07 with independent source detail retained.",
+        "durableValue": "Same range concern independently confirmed"
+      },
+      {
+        "id": "TW09-checkpoint",
+        "rawClaim": "No owner read after winner before loser release.",
+        "source": "independent temporal final source review, original ID TW09",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "duplicate",
+        "duplicateOf": "TW08",
+        "resolution": "Duplicate of TW08 with independent source detail retained.",
+        "durableValue": "Same checkpoint concern independently confirmed"
+      },
+      {
+        "id": "CACHE-F03-warm",
+        "rawClaim": "When adding no-read cache target, spread warmPlan must not inherit target withoutRead if warmer has read.",
+        "source": "independent cache missing-neighbor followup",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Warmer read authority is explicit and does not inherit target withoutRead.",
+        "durableValue": "Every cached read has its own current authority"
+      },
+      {
+        "id": "CACHE-F04",
+        "rawClaim": "A validator key partitioning owner sessions versus all tokens can pass49histories; private-token→restricted at identicalURL must200filteredbody.",
+        "source": "independent cache implementation review",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Private-token/restricted crossings and owner-session/token alias control close nearby stamp collision.",
+        "durableValue": "Delegated scopes remain separate cache identities"
+      },
+      {
+        "id": "CACHE-F01-R1",
+        "rawClaim": "Equal foreign bytes can still accept304withcurrentT2 when request supplied unmatchedT1.",
+        "source": "independent cache re-review",
+        "location": "test/shelf.oracle.test.ts#judgeCache",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Any304must match both supplied warm tag and fresh current tag; before/after probe and coherent calibration distinguish it.",
+        "durableValue": "Allowed foreign-scope200 must not authorize unmatched304"
+      },
+      {
+        "id": "PROBE-SETUP",
+        "rawClaim": "CommonJS require.resolve cannot resolve import-only @tanstack/oracles export.",
+        "source": "root cache helper probe",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "stale",
+        "resolution": "Import-only package resolution error corrected; not product or checker evidence.",
+        "durableValue": "Respect package export conditions in standalone probes"
+      },
+      {
+        "id": "OT-POS",
+        "rawClaim": "Paired public host inputs, cleanup, independent item variation, equal-neighbor and real storage equality control now align; no new concrete gap within task; no campaigns run.",
+        "source": "observation final source re-review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "stale",
+        "resolution": "Positive observation source review retained separately from root runtime evidence.",
+        "durableValue": "Source acceptance cannot replace receiving mutation sensitivity"
+      },
+      {
+        "id": "CT-POS",
+        "rawClaim": "72pairsretain48andaddbothnonempty; startupcleanup/fullownercomposition/originalr and both owner checkpoints align; no new finding within task; native pending.",
+        "source": "temporal final source re-review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "stale",
+        "resolution": "Positive temporal source review retained separately from root runtime evidence.",
+        "durableValue": "Checkpoint and request input review guard against model-driven fixtures"
+      },
+      {
+        "id": "DT-POS",
+        "rawClaim": "Cache current allowances, deniedreadneighbors and delegated private/restricted stamp family align; R1 separately pending corrected control.",
+        "source": "cache final source re-review",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "stale",
+        "resolution": "Positive cache source review retained; residual R1 handled separately.",
+        "durableValue": "Keep residual issues visible within positive reviews"
+      },
+      {
+        "id": "TYPE-F01",
+        "rawClaim": "Root tsconfig catches unused loser local and recursive judge return type inference; narrower oracle-only config passed.",
+        "source": "full repository typecheck",
+        "location": "test/shelf.oracle.test.ts and test/shelf-oracle-model.ts",
+        "severity": "oracle review",
+        "disposition": "fixed-now",
+        "resolution": "Full types pass after unused local removal and explicit recursive return type;8744expected traces preserved.",
+        "durableValue": "Run all repository type configurations, not only oracle config"
+      }
+    ]
+  },
+  "openEvidence": {
+    "id": "W04",
+    "priorId": "DR06-R2",
+    "gap": "Deployed billed D1 row cost of prior production repair remains unmeasured.",
+    "owner": "PR maintainer",
+    "resumeCondition": "Authorized deployed measurement",
+    "newProductionCost": "None; this change modifies oracle and gate evidence only."
+  }
+}

@@ -16,6 +16,10 @@ export type ShelfPlan = {
   missingSubscription?: true;
   pollAfterUnsubscribe?: true;
   combinedAdapter?: true;
+  privacyPair?: 'letters' | 'markup' | 'length' | 'equal';
+  privacyItem?: number;
+  competing?: { caller: ShelfCaller; given: number[]; winner: 0 | 1 };
+  revalidate?: { event: 'private' | 'tainted draft' | 'withdraw' | 'restore' | 'import unavailable' | 'import return' | 'unsubscribe' | 'noop save' | 'unchanged'; warmCaller?: ShelfCaller };
   restore?: { item: number; when: 'before replacement' | 'after replacement' };
   // Physical fixture representation only; both zero forms have one logical state.
   missingRevisionRow?: true;
@@ -146,6 +150,27 @@ export function shelfModel(plan: ShelfPlan, order: ShelfOrder = 'private change 
   };
 }
 
+// Conditional revision composes the same replacement law twice. The loser
+// sees the winner's full owner membership, never its filtered receipt.
+export function competingShelfModels(plan: ShelfPlan) {
+  const competitor = { ...plan, caller: plan.competing!.caller, given: plan.competing!.given };
+  const writers = [plan, competitor];
+  const winning = writers[plan.competing!.winner], losing = writers[1 - plan.competing!.winner];
+  const winner = shelfModel(winning);
+  const stored = winner.after.entries!.map(label => Number(label.slice(5)));
+  const continuation = { ...losing, stored, initialRevision: winner.after.revision };
+  return { writers, winner, loser: shelfModel({ ...continuation, stale: true }), next: shelfModel({ ...continuation, stale: false }) };
+}
+
+// Validators name representations, not change counters. A visibility change
+// can alter a restricted read while leaving the owner's representation equal.
+export function cachedShelfModels(plan: ShelfPlan) {
+  const event = plan.revalidate!.event;
+  const items = plan.items.map((item, index): ShelfItem => index !== 0 ? item : event === 'private' || event === 'tainted draft' ? event : event === 'withdraw' ? 'withdrawn' : event === 'restore' ? 'public' : event === 'import unavailable' ? 'unretained tombstone' : event === 'import return' ? 'imported' : item);
+  const current = { ...plan, items, initialRevision: (plan.initialRevision ?? 1) + Number(event === 'noop save'), ...(event === 'unsubscribe' ? { missingSubscription: true as const } : {}) };
+  return { warm: shelfModel({ ...plan, caller: plan.revalidate!.warmCaller ?? plan.caller, withoutRead: undefined }).read, current: shelfModel(current).read, readableCopies: shelfModel(current).readableCopies.read };
+}
+
 // Role names distinguish manage/private. Delegated read authority varies
 // separately below; route admission alone is not a successful write witness.
 const callers: ShelfCaller[] = ['owner', 'reader', 'manager', 'private reader', 'private manager'];
@@ -247,6 +272,30 @@ for (const caller of callers) {
 export const shelfPollRemoteId = 'l0-ba74da82a9fe27a62b0b0855bacebcfb'; // Fixture origin + NUL + RSS guid, SHA-256 prefix.
 for (const caller of ['owner', 'manager', 'private manager'] as ShelfCaller[]) shelfPlans.push({ caller, items: ['public', 'private', 'imported'], remoteIds: [0, 1, shelfPollRemoteId], stored: [0, 1], given: [2, 0], missingSubscription: true, pollAfterUnsubscribe: true, stale: false, change: null });
 
+// Vary only confidential bytes in a paired world. Visible text and public
+// snapshots stay fixed; excerpts and encodings need not contain a full token.
+for (const privacyPair of ['letters', 'markup', 'length'] as const) {
+  for (const caller of ['reader', 'manager'] as ShelfCaller[]) {
+    for (const secret of ['private', 'tainted draft', 'tainted public'] as ShelfItem[]) shelfPlans.push({ caller, items: [secret, 'public', 'private'], stored: [0, 1], given: [1], stale: false, change: null, privacyPair });
+  }
+  for (const caller of ['manager', 'private manager'] as ShelfCaller[]) shelfPlans.push({ caller, items: ['draft', 'public', 'private'], stored: [0, 1], given: [1], withoutRead: true, stale: false, change: null, privacyPair });
+}
+for (const [caller, competitor] of [['manager', 'owner'], ['owner', 'manager'], ['manager', 'private manager'], ['manager', 'manager']] as Array<[ShelfCaller, ShelfCaller]>) {
+  for (const winner of [0, 1] as const) for (const revision of ['zero', 'missing zero', 'later'] as const) for (const listForm of ['primary empty', 'contender empty', 'both nonempty'] as const) shelfPlans.push({ caller, items: ['public', 'private', 'public'], stored: revision === 'later' ? [0, 1] : [], given: listForm === 'primary empty' ? [] : [2, 0, 2], stale: false, change: null, initialRevision: revision === 'later' ? 7 : 0, ...(revision === 'missing zero' ? { missingRevisionRow: true as const } : {}), competing: { caller: competitor, given: listForm === 'contender empty' ? [] : [0, 2, 2], winner } });
+}
+for (const caller of callers) {
+  for (const event of ['private', 'tainted draft', 'withdraw', 'restore', 'import unavailable', 'import return', 'unsubscribe', 'noop save', 'unchanged'] as const) {
+    const first: ShelfItem = event === 'restore' ? 'withdrawn' : event === 'withdraw' ? 'public' : event === 'import unavailable' || event === 'unsubscribe' ? 'imported' : event === 'import return' ? 'unretained tombstone' : 'draft';
+    shelfPlans.push({ caller, items: [first, 'public', 'private'], remoteIds: [0, 1, 2], stored: [0, 1, 2], given: [], stale: false, change: null, revalidate: { event } });
+  }
+}
+for (const [warmCaller, caller] of [['owner', 'reader'], ['reader', 'owner'], ['reader', 'manager'], ['manager', 'reader']] as Array<[ShelfCaller, ShelfCaller]>) shelfPlans.push({ caller, items: ['private', 'public', 'private'], stored: [0, 1], given: [], stale: false, change: null, revalidate: { event: 'unchanged', warmCaller } });
+
+shelfPlans.push(...shelfPlans.filter(plan => plan.privacyPair).map(plan => ({ ...plan, privacyItem: 0 })));
+for (const caller of ['reader', 'manager'] as ShelfCaller[]) shelfPlans.push({ caller, items: ['private', 'public', 'private'], stored: [0, 1], given: [1], stale: false, change: null, privacyPair: 'equal', privacyItem: 2 });
+for (const [warmCaller, caller] of [['private reader', 'reader'], ['reader', 'private manager'], ['private manager', 'manager'], ['owner', 'private manager']] as Array<[ShelfCaller, ShelfCaller]>) shelfPlans.push({ caller, items: ['private', 'public', 'private'], stored: [0, 1], given: [], stale: false, change: null, revalidate: { event: 'unchanged', warmCaller } });
+for (const caller of ['manager', 'private reader'] as ShelfCaller[]) shelfPlans.push({ caller, withoutRead: true, items: ['private', 'public', 'private'], stored: [0, 1], given: [], stale: false, change: null, revalidate: { event: 'unchanged', warmCaller: 'owner' } });
+
 export const shelfRacePlans: ShelfPlan[] = (['private', 'tainted draft'] as const).flatMap(to =>
   (['after shelf read', 'before write'] as const).flatMap(when => [[1], [], [1, 0]].map(given => ({
     caller: 'manager', items: ['draft', 'public', 'private'], stored: [0, 1], given, stale: false, change: { item: 0, to, when },
@@ -290,6 +339,15 @@ prioritize(shelfRacePlans, [
   p => p.change?.copyFrom !== undefined,
 ]);
 
+prioritize(shelfPlans, [
+  p => p.privacyPair === 'letters' && p.caller === 'manager' && p.items[0] === 'tainted public' && p.privacyItem === undefined,
+  p => p.privacyPair === 'equal' && p.caller === 'manager',
+  p => p.competing?.winner === 0 && p.caller === 'manager' && p.competing.caller === 'owner' && p.initialRevision === 7,
+  p => p.revalidate?.event === 'private' && p.caller === 'manager',
+  p => p.revalidate?.warmCaller === 'private reader' && p.caller === 'reader',
+  p => p.revalidate?.warmCaller === 'owner' && p.caller === 'manager' && !!p.withoutRead,
+]);
+
 export function shelfPlanName(plan: ShelfPlan): string {
-  return `${plan.caller}${plan.withoutRead ? ' without read' : ''}; ${plan.items.length > 10 ? `size ${plan.items.length}, first ${plan.items[0]}` : plan.items.join('/')}; stored ${plan.stored.length > 4 ? plan.stored.length : plan.stored.join(',')}; ${plan.given.length > 4 ? `given ${plan.given.length}` : `given ${plan.given.join(',') || 'empty'}`}; ${plan.stale ? `stale${plan.stale === 'future' ? ' future' : ''}` : 'current'}; ${plan.change ? `${plan.change.to} ${plan.change.when}` : 'settled'}${plan.change?.via ? '; publish route' : ''}${plan.change?.copyFrom !== undefined ? '; fresh private text' : ''}${plan.combinedAdapter ? '; combined adapter witness' : ''}${plan.initialRevision !== undefined ? `; initial revision ${plan.initialRevision}` : ''}${plan.missingRevisionRow ? '; missing revision row' : ''}${plan.missingSubscription ? '; absent subscription' : ''}${plan.pollAfterUnsubscribe ? '; pending poll' : ''}${plan.restore ? `; resolution return ${plan.restore.when}` : ''}`;
+  return `${plan.privacyPair ? `privacy pair ${plan.privacyPair}, item ${plan.privacyItem ?? 'all'}; ` : ''}${plan.competing ? `competing ${plan.competing.caller}, given ${plan.competing.given.join(',') || 'empty'}, winner ${plan.competing.winner}; ` : ''}${plan.revalidate ? `cache ${plan.revalidate.event}, warm ${plan.revalidate.warmCaller ?? plan.caller}; ` : ''}${plan.caller}${plan.withoutRead ? ' without read' : ''}; ${plan.items.length > 10 ? `size ${plan.items.length}, first ${plan.items[0]}` : plan.items.join('/')}; stored ${plan.stored.length > 4 ? plan.stored.length : plan.stored.join(',')}; ${plan.given.length > 4 ? `given ${plan.given.length}` : `given ${plan.given.join(',') || 'empty'}`}; ${plan.stale ? `stale${plan.stale === 'future' ? ' future' : ''}` : 'current'}; ${plan.change ? `${plan.change.to} ${plan.change.when}` : 'settled'}${plan.change?.via ? '; publish route' : ''}${plan.change?.copyFrom !== undefined ? '; fresh private text' : ''}${plan.combinedAdapter ? '; combined adapter witness' : ''}${plan.initialRevision !== undefined ? `; initial revision ${plan.initialRevision}` : ''}${plan.missingRevisionRow ? '; missing revision row' : ''}${plan.missingSubscription ? '; absent subscription' : ''}${plan.pollAfterUnsubscribe ? '; pending poll' : ''}${plan.restore ? `; resolution return ${plan.restore.when}` : ''}`;
 }

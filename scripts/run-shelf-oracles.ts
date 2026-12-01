@@ -25,6 +25,15 @@ const required = [
   "review-public-taint-mark-leak",
   "review-manage-only-draft-text",
   "shelf-accepts-orphan-imports",
+  'shelf-nonatomic-preflight',
+  'shelf-private-excerpt-prefix',
+  'shelf-private-excerpt-suffix',
+  'shelf-private-excerpt-middle',
+  'shelf-private-excerpt-encoded',
+  'shelf-stale-validator',
+  'shelf-validator-ignores-access',
+  'shelf-validator-conflates-private',
+  'shelf-private-text-equality',
 ];
 for (const id of required) if (!controls.some(control => control.id === id)) throw new Error(`Missing required shelf control: ${id}`);
 const output = realpathSync(mkdtempSync(join(tmpdir(), 'blygger-shelf-gaps-')));

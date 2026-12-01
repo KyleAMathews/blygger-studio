@@ -791,3 +791,191 @@ overlap seams. Several simultaneous lifecycle changes, other concurrent
 availability changes, deployed replicas and real delegated-token authentication
 are not established. This account does not change those product contracts.
 CI status and whole-PR readiness require the final pushed head separately.
+
+## Three further shelf oracle repairs — 2026-11-30
+
+The maintainer requested repairs for three further gaps: partial private-text
+leaks, competing conditional saves, and conditional shelf GETs. This extends
+the same two properties in the existing shelf files. It adds no test file or
+product law. Production code remains byte-for-byte unchanged from `00cb8af`.
+The authorities remain the API's confidentiality, conditional revision and
+representation-validator guarantees. The approved save/private-change order
+freedom is preserved.
+
+### What the earlier oracle accepted
+
+The old oracle ran on unchanged production with an excerpt-leak mutation and
+a mutation that moves the revision check outside the transaction. Both clean
+baselines pass all 935 checks, with zero nondeterminism. Both faults survive
+through registered laws, with no unowned results. These are demonstrated
+oracle blind spots, separate from actual product bugs. Earlier helper probes
+also showed that a complete private marker failed while a prefix passed.
+
+The strengthened oracle first passed 1,121 checks in both baselines and killed
+six focused controls, including both survivors. No production fix was needed.
+Independent source review then isolated an additional checker edge: a foreign
+validator must not produce 304 when its tag does not match the current tag.
+The helper falsely passed that trace before correction and rejects it after,
+while retaining legal equal-body foreign 200 responses with distinct tags.
+
+The complete native campaign passes **1,122 checks in both baselines**, with
+zero skips or nondeterminism. All **44 selected mutations are killed**: all 27
+authored controls and the 17 previous operator sites. There are zero gaps or
+unowned results, and the report is not provisional. This remains a focused
+campaign. Actual reach includes 50 private-text pairs, 72 competing saves (36 per
+winner), 55 conditional histories, 41 changed and 14 unchanged representations,
+10 foreign-access reads and two forbidden reads. The
+[portable extract](shelf-boundary-evidence.json) records outcomes, reach and hashes.
+
+### Model, histories and receiving cuts
+
+The design-grammar trigger was an existing model change. The chosen form
+composes the existing rank model and adds bounded observation relations.
+A general action interpreter would add state without a job here. A separate
+oracle file/property would split the same shelf contract without improving
+independence. Hand-pinned expected answers would fail to cover the families.
+All 916 old histories remain, with 1,832 complete old/new model answers equal across
+both orders. The enumeration has 1,014 settled and 79 temporal histories, all 1,093
+uniquely named. The new lanes contain 50 private-text pairs, 72 competing-save
+histories and 55 cache histories. Existing calibration inputs stay bound to their
+original families after prioritizing new witnesses.
+
+Paired settled worlds differ only in confidential working-copy bytes. Public
+snapshots, identities, statuses, revisions, requests and the named host inputs
+(Date, performance.now, Math.random, crypto UUID/random bytes) stay equal. Both full
+ordinary traces are judged, then complete restricted response-body bytes and
+statuses are compared across caller GET, PUT receipt and stale replay. Raw bytes
+retain unknown fields, encoded values and keys. Independent item variations
+and an unequal→equal private-copy pair detect a relational secret signal.
+Visible text and fixed harmless metadata remain allowed. Existing temporal
+marker checks retain the whole-order allowances and fresh-private-text event.
+The pair relation is bounded receiving sensitivity, not a universal proof over
+all secret values or arbitrary uncontrolled external entropy.
+
+Two real clients send the original revision `r`. The native scheduler observes
+both write arrivals and releases the chosen winner completely before the loser.
+The model composes the winner's full owner list with the losing caller's 409,
+then a fresh successful successor at `r + 1`. Owner state is read after the winner,
+after the loser, and after the successor. Caller pairs, empty/repeated/distinct
+nonempty lists, both winner orders, revision 7 and both physical revision-zero
+forms vary. Startup and all pending requests sit inside protected cleanup.
+This lane establishes two local native-write-gated clients without a simultaneous
+private change. A design that serializes before that controlled seam requires
+a different driver premise; a timeout is not product RED or a mutant kill.
+
+Cache histories retain one URL and native database identity. Only the source
+access is warmed before a foreign-tag request. After the event, the conditional
+request runs before fresh GET, then a repeated read checks bodyless 304. Real
+private publication, withdrawal, unsubscribe and no-op shelf PUT supply receiving
+witnesses; SQL events isolate taint and resolution availability. The pure model
+predicts current entries and revision. The check separately compares complete
+bytes, opaque ETags, matching supplied/current tags, and cache policy. It permits
+same foreign bytes to receive 200 with a distinct tag or 304 with a matching tag.
+Owner/private access may keep the same representation across a private change;
+a no-op PUT changes revision even when entries stay equal. Private delegated
+scopes and restricted scopes cannot share a stale stamp. Denied conditional
+reads remain 403/no-store without an ETag.
+
+### Review corrections and verification
+
+Independent reviews caught and repaired overly strict cross-access tags,
+pre-event content allowances on current reads, missing denied/private-token
+cache neighbors, unpaired public entropy, correlated secret templates, and two
+startup cleanup edges. Source-extracted fault probes show the pre-correction driver
+snapshots left a pending request or mocks active after setup errors. The
+corrected helpers drain started requests and restore installed mocks while
+preserving the original error. These are harness probes, not product RED.
+
+The root's narrow oracle typecheck missed errors found by the full repository
+configuration. The fix removes an unused pure
+arithmetic local and adds the recursive checker's return type. Emitted
+JavaScript outside that pure expected-value helper is identical. All **8,744**
+complete expected traces agree across all 1,093 histories, both orders and four
+seam arguments. The native campaign's source hash and the final source hash
+are recorded separately with this preservation proof. Full typecheck,
+changed-file ESLint, migration inventory and whitespace checks pass. No expectation, budget, history, scope guard
+or product freedom was weakened to obtain a pass.
+
+The routine shelf gate now requires all 27 authored controls. It retains the
+strict exactly-once/killed postcheck and CI artifact upload. Eight controlled
+child probes accept the actual 27-kill result subset and reject missing,
+duplicate, unexpected, unowned, crashed, malformed or argument-narrowed inputs.
+These gate probes are separate from native oracle evidence. The final pushed
+head's CI separately runs the complete 27-control gate.
+
+The earlier deployed D1 cost obligation remains open as DR06-R2 (W04 here).
+This oracle-only change adds no production reads, writes, polling or deployment.
+The local implementation boundary still does not establish deployed replicas,
+real delegated-token authentication or arbitrary simultaneous lifecycle races.
+
+### Complete finding account
+
+| ID | Disposition | Resolution |
+| --- | --- | --- |
+| W01 | `fixed-now` | Complete paired body/status relation catches excerpt and encoded leaks; visible/constant metadata neighbors pass. |
+| W02 | `fixed-now` | 72 gated pairs compose winner, loser conflict and fresh successor; non-atomic preflight now fails. |
+| W03 | `fixed-now` | 55 conditional-read histories check full bytes, current authority, matching validators and cache policy. |
+| W04 | `confirmed-open` | Prior DR06-R2 deployed D1 billed-row measurement remains open; no production work was added. |
+| TW01 | `fixed-now` | Continuation uses winner.after full owner state. |
+| TW02 | `fixed-now` | Both real dispatches retain initial r, including revision 7. |
+| TW03 | `fixed-now` | Owner state after loser is checked before fresh successor. |
+| TW04 | `fixed-now` | Gate covers membership and revision writes; unsupported pre-seam serialization is an explicit driver limit. |
+| TW05 | `fixed-now` | Arrival races early completion; finally releases/drains every started request. |
+| TW06 | `fixed-now` | Native old oracle survives preflight control; extended oracle kills it at competing behavior. |
+| OP01 | `fixed-now` | Paired settled worlds replace exact-marker-only sensitivity; earlier whole-order marker checks retained. |
+| OP02 | `fixed-now` | Controls derive from each actual world secret; harmless constant/visible metadata probes pass. |
+| CP01 | `fixed-now` | Independent model predicts entries/revision; opaque relations compare complete bytes. |
+| CP02 | `fixed-now` | Identical URL/DB identity, per-cut access, warm-only source and named tag checks. |
+| CP03 | `fixed-now` | Same existing property/file; explicit conditionalOperation ownership, generic cache laws retained. |
+| CACHE-F01 | `fixed-now` | Equal foreign bytes may use distinct tags with 200; matching 304 remains allowed. |
+| CACHE-F02 | `fixed-now` | Current-cut copy allowance comes from post-event model; raw-answer leak calibration isolates it. |
+| CACHE-F03 | `fixed-now` | Denied conditional/fresh reads remain 403/no-store without ETag. |
+| PAIR-F01 | `fixed-now` | Date, crypto UUID/bytes, Math.random and performance.now are paired public host inputs. |
+| PAIR-F02 | `fixed-now` | Evidence and prose state raw response-body bytes, retaining encoded keys/values. |
+| PAIR-F03 | `fixed-now` | Single-item variations and two unequal/equal-copy histories kill relational equality disclosure. |
+| TW07 | `fixed-now` | Distinct nonempty lists added to original empty/repeated pairs. |
+| TW08 | `fixed-now` | Owner state observed after winner before releasing loser. |
+| PAIR-F04 | `fixed-now` | Guarded mock setup restores completed spies/clock after setup failure; old/new fault probe confirms. |
+| TW07-startup | `fixed-now` | Request startup moved inside try; old/new probe confirms draining before fixture restoration. |
+| TW08-range | `duplicate` | Duplicate of TW07 with independent source detail retained. |
+| TW09-checkpoint | `duplicate` | Duplicate of TW08 with independent source detail retained. |
+| CACHE-F03-warm | `fixed-now` | Warmer read authority is explicit and does not inherit target withoutRead. |
+| CACHE-F04 | `fixed-now` | Private-token/restricted crossings and owner-session/token alias control close nearby stamp collision. |
+| CACHE-F01-R1 | `fixed-now` | Any 304 must match both supplied warm tag and fresh current tag; before/after probe and coherent calibration distinguish it. |
+| PROBE-SETUP | `stale` | Import-only package resolution error corrected; not product or checker evidence. |
+| OT-POS | `stale` | Positive observation source review retained separately from root runtime evidence. |
+| CT-POS | `stale` | Positive temporal source review retained separately from root runtime evidence. |
+| DT-POS | `stale` | Positive cache source review retained; residual R1 handled separately. |
+| TYPE-F01 | `fixed-now` | Full types pass after unused local removal and explicit recursive return type; 8,744 expected traces preserved. |
+
+The account has **35 items: 28 fixed-now, two duplicates, four stale and one
+confirmed-open**. No product-law question or newly confirmed product defect
+remains. W04 preserves the earlier external cost-evidence obligation.
+
+### Checklist v1
+
+| Requirement | Evidence |
+| --- | --- |
+| ORC-001 | Existing API privacy, conditional revision and validator authorities; bounded premises stated |
+| ORC-002 | Pure rank-model composition and opaque response relations; no production classifier/hash imported |
+| ORC-003 | Laws, fixtures, driver, model and checks remain separate; raw-body relation explained |
+| ORC-004 | All 916 old histories retained; new axes reconstruct each witness and legal neighbor |
+| ORC-005 | Real shelf GET/PUT, private publish, withdrawal and unsubscribe; complete bodies/tags and intermediate owner cuts |
+| ORC-006 | Native 44 kills plus bound raw-answer/coherent-tag calibrations; setup errors separate |
+| ORC-007 | Not triggered: bounded enumeration, not a generated arbitrary |
+| ORC-008 | Each added flag selects a distinguishing history; existing state/output preservation checked |
+| ORC-009 | Logical IDs retain qualified origin mapping; r and full owner membership drive continuation |
+| ORC-010 | Native promises drain; old/new mock/request setup failure probes preserve original errors |
+| ORC-011 | Independent paired-world relation challenges leaks that marker projection cannot see |
+| ORC-012 | Versioned extract includes source hashes, earlier survivors, final kills, static delta and full finding account |
+| ORC-013 | Both zero forms/later revision, empty/nonempty lists, current/stale successor, same/different bytes and denied reads |
+| ORC-014 | Actual native D1 and receiving routes; controlled-write/host assumptions remain explicit |
+| ORC-015 | Mandatory reach passes; exact new-state counts retained in portable extract |
+| ORC-016 | Same two registrations; all added histories/calibrations use the existing model/driver/check |
+
+All three focused reviewers supplied useful source challenges. Temporal review
+checked model composition, original revisions, write admission and cleanup.
+Observation review challenged exact-marker dependence, public host inputs and
+relations among secrets. Cache review found both an overly strict rule and a
+later permissive 304 edge, and identified missing authority intersections. Their
+final source approvals remain separate from the root's executed native evidence.
