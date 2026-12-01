@@ -1241,7 +1241,7 @@ this paragraph does not credit provisional runs as completed audits.
 | C2 broad fence | Redundant rebuild confirmed; dependency head captures missing-state status. The suggested live-row fence loses two delayed peer-reset histories. | Snapshot authority and presentation-only overlap coverage. |
 | C3 origin join | Literal universal subscription scan and estimate are unsupported by the measured plan. Expression index repairs actual large-signal work; finite slash spellings change valid matching. | Keep exact normalization, semantic neighbors and measured row costs. |
 | C4 upgrade cursors | One real old hopper continuation returns 400 after the domain-hash change; other five changes are source-checked. Dependency changelog documents the upgrade restart. | Preserve temporary-cursor contract and separate source identity from generation expiry. |
-| C5 unused controls | Confirmed missing execution lane; dependency head adds exhaustive discovery and strict law-kill checks. Final 59-control execution is still running. | Every authored fixture joins CI; compiler errors and permitted choices cannot count as law kills. |
+| C5 unused controls | Confirmed missing execution lane; dependency head adds exhaustive discovery and strict law-kill checks. Receipt `3b0960855b22` completes all 59 controls; `915b39b228d9` completes the ten added controls on a later cut. | Every authored fixture joins CI; compiler errors and permitted choices cannot count as law kills. |
 | C6 migration cutoff | Stale bound confirmed; current predecessor text was identical. Dependency head selects the named migration boundary. | Durable calibration selection without a false claim of current product failure. |
 | C7 permission footnote | User explicitly says the reviewer's personal test-file rule does not govern this PR. No removal. | Preserve applicable-instruction scope. |
 | C8 domain narrowing praise | Retained as bounded source evidence, with existing affected-source receiving checks. | Positive source review is not proof of upgrade compatibility or every history. |
@@ -1251,7 +1251,8 @@ Sibling obligations remain separate: S1 initial aggregate upserts and S3 delayed
 peer publication are repaired in the dependency head. S2 accepted-ID cursor
 overflow and S4 oversized projection arguments have local repairs. S5 repeated
 parts was introduced and repaired locally; S6 unbounded own-body parameters was
-a pre-existing receiving defect. Their final complete audits remain open.
+a pre-existing receiving defect. Their completed audit receipts and source-cut
+limits appear below.
 
 The review usefully found the persistent-failure class and disclosed that it
 ran nothing. Hire with reservations: the proposed count-only chunks, live-row
@@ -1259,7 +1260,7 @@ fence and finite origin variants need stronger edge analysis, and the scan
 estimate was not measured. Final pushed-head CI and intended branch integration
 have not been verified here. Whole-PR readiness remains unproven.
 
-The final ordinary regression run passes 41 tests across nine Reading,
+At this earlier cut, the ordinary regression run passes 41 tests across nine Reading,
 Agentic, interaction, hopper and background files. All three TypeScript
 projects and oracle lint pass after the last oracle edit. The query-encoding
 preservation comparison temporarily restores guarded JSON selection in a
@@ -1272,8 +1273,8 @@ next slice against the same complete-array model. This forces the six-range
 query independently of production's choice of outgoing token encoding. A
 reach-state crash in the first final audit exposed that coupling; it was not
 a product failure or a law kill. The focused replacement passes 405 checks
-twice and classifies M207 as compiler-invalid, with zero gaps. The complete
-cursor audit is rerunning.
+twice and classifies M207 as compiler-invalid, with zero gaps. The later complete
+cursor receipt `0590cc1eb923` is recorded below.
 
 During validation, dependency commit `f5df661` added the existing Raw owner
 oracle to the full reader gate and made the missing-note control type-valid
