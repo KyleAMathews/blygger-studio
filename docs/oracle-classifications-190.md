@@ -468,3 +468,25 @@ fixtures verify both exit0 and exit9 and all eight copied report files.
 The complete native local entry uses the same accepted temporary placement;
 final-head CI supplies the real workflow receiving witness. These command
 fixtures establish plumbing, not product behavior or mutation kills.
+
+The repaired MCP control retains native request counting and ignores only the
+refusal decision. The unchanged receiving property rejects the third discovery
+at `MCP discovery admission` under `bounded admission`. The broader removal of
+the entire call timed out locally, and is not credited as a kill. The strict
+control now targets the defense decision directly, with the same history,
+model, checkpoint and limits. Native evidence is
+`/private/tmp/blygger-pr215-mcp-neighbor-control.log`.
+
+The exact strict MCP command also completes successfully in
+`/private/tmp/blygger-pr215-mcp-refusal-final.log`. Every repaired auth control
+now has a native receiving verdict: the original seven CI failures and the
+additional type-invalid controls found by preflight. The two multi-file
+controls retain their intact manual RED experiments beside authored witnesses.
+No timeout is included in those verdicts.
+
+The final local reader entry's membership phase passes all128 checks twice
+and all44 selected operation candidates (16 law kills,27 compiler-invalid,
+one permitted message choice), with zero gaps or nondeterminism. Its native
+report is `blygger-pr215-reader-final/membership`, summaryf026838b9f3a.
+The first complete nine-file reader baseline passes622 checks; the remaining
+reader-control phase and final-head CI are separate required results.
