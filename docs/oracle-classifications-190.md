@@ -490,3 +490,35 @@ one permitted message choice), with zero gaps or nondeterminism. Its native
 report is `blygger-pr215-reader-final/membership`, summaryf026838b9f3a.
 The first complete nine-file reader baseline passes622 checks; the remaining
 reader-control phase and final-head CI are separate required results.
+
+
+## CI follow-up: cursor fixture positions
+
+Run46543555000 on0edfefd completed all44 membership candidates with zero
+gaps, but its stability gate found one varying calibration trace. Both clean
+baselines passed. This was not a green gate. The old-trigger renamed-member
+calibration recorded either an exact or shifted stale page while rejecting
+both for missing expiry.
+
+`nowIso` has second precision, and fixture IDs are random. A native receiving
+probe placed the newly dangling member on either side of the first-page cut:
+`z-hidden` gave expired=false/exact=true; `a-hidden` gave
+expired=false/exact=false. The input order was not part of the history.
+
+Restricted cursor histories now cross every existing event with explicit
+hidden-member placement before and after the cut. Visible memberships retain
+timestamp ties and random IDs. Membership times are set before acquisition,
+so wall time cannot select the placement. The original ten events and both
+owner-lens histories remain:12 histories become22. All four old-trigger
+calibrations run at both positions, so five calibrations become nine. The
+model, expiry promise, exact-page comparison and runtime limits are unchanged.
+
+Focused native GREENb90f7e8909fb passes32 checks twice with zero
+nondeterminism, two authored law kills and no compiler rejections, permitted
+variations or gaps. Type checks, oracle lint and registry accounting pass.
+The complete reader entry and final CI still supply the wider receiving gate.
+The following SHA-256 supersedes only the earlier private-scope fixture bytes:
+
+```text
+97b395818e2c4509bed872e51b62aa3232d926d84ce80fc477470ab4fc98b39d  test/private-scope.oracle.test.ts
+```
