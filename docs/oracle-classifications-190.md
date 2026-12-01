@@ -522,3 +522,35 @@ The following SHA-256 supersedes only the earlier private-scope fixture bytes:
 ```text
 97b395818e2c4509bed872e51b62aa3232d926d84ce80fc477470ab4fc98b39d  test/private-scope.oracle.test.ts
 ```
+
+## Complete reader gate: receiving owner and note control
+
+Run46552614490 on9f0da49 passed the other42 checks. Its membership
+phase6145212bbfe4 passed142 checks twice and all44 candidates:16 law
+kills,27 compiler-invalid programs and one permitted message choice. No gap
+or nondeterminism remained in that operation campaign.
+
+The authored phase15e317499e2e passed644 checks twice in nine files, but
+its51 controls produced49 law kills, one compiler rejection and one survivor.
+This was a failed gate. `reader-orphans-in-raw` missed its existing receiving
+owner, `reading-owner-work.oracle.test.ts`, in the gate's file list. That
+oracle places orphan imports before held imports and compares the completed
+Raw HTTP page with independently predicted held identities. The complete file
+now joins the nine existing files; none of their histories or checks changes.
+
+`reader-current-fallback-note-missing` omitted a required `FeedVersion.note`
+and failed TypeScript before a law could judge its runtime result. Its fixture
+now casts that same omitted-field object through `unknown` to `FeedVersion`.
+The cast erases at runtime: the field remains absent. The unchanged note
+model predicts explicit nulls and rejects the returned undefined note.
+Production, the API contract, all51 controls and their strict law-kill
+requirement remain unchanged.
+
+Focused native run31d9b196a8ab passes32 checks twice in both complete
+owning files. Both controls receive registered law kills, with zero compiler
+rejections, allowed variations, gaps or nondeterminism. Evidence is
+`/private/tmp/blygger-pr215-gate-owners-controls-native.log`; the earlier
+outside-temp-tree attempt failed capture setup and supplies no oracle result.
+Type checks, lint and registry accounting pass. A fresh independent reviewer
+confirmed both receiving paths and the cast's runtime fault. The full
+ten-file reader gate and final-head CI remain separate required results.

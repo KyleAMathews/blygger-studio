@@ -115,7 +115,7 @@
     "id": "reader-current-fallback-note-missing",
     "source": "src/feeds/reader-order.ts",
     "find": "...(row.version > 1 ? [{ version: row.version, at: at(row.updated), note: null, pinned: false, quotes }] : []),",
-    "replace": "...(row.version > 1 ? [{ version: row.version, at: at(row.updated), pinned: false, quotes }] : []),",
+    "replace": "...(row.version > 1 ? [{ version: row.version, at: at(row.updated), pinned: false, quotes } as unknown as FeedVersion] : []),",
     "intent": "Reproduce historical M70 by omitting the required null note from a fallback current version.",
     "author": "Codex control reproducing the exact historical importedVersions field-drop gap"
   },

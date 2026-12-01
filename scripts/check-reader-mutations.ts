@@ -28,6 +28,7 @@ const directory = join(output, 'controls'); mkdirSync(directory);
 writeFileSync(join(directory, 'controls.json'), JSON.stringify(controls));
 const files = [
   'test/reader-work.oracle.test.ts', 'test/reader-history-shape.oracle.test.ts',
+  'test/reading-owner-work.oracle.test.ts',
   'test/reader-activity-work.oracle.test.ts', 'test/reader-delta-boundaries.oracle.test.ts',
   'test/reader-cache-validity.oracle.test.ts', 'test/reader-private-generation.oracle.test.ts',
   'test/affected-operation-cursors.oracle.test.ts', 'test/hopper-dependencies.oracle.test.ts',
