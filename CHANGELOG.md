@@ -25,6 +25,7 @@ not have its own repo until session 26.
 Reading updates only the saved positions that changed instead of replacing the
 whole order (#190). A rebuild that keeps the same order writes only its receipt.
 Dense positions remain, so an arrival at the front can still move the whole order.
+Large removals and thread-part lookups split oversized identity bindings.
 
 Held-import and private-history dependencies keep the saved order current. Lists
 of interactions, thumbs, imported Reading, hoppers and hopper memberships, plus

@@ -236,8 +236,15 @@ oracleProperty({
  * quote-heavy IDs distinguish JSON size from the underlying string size. Each
  * history warms the real cache, unsubscribes through owner HTTP, then reads
  * twice. The second read must remain usable without another cache publication.
+ * Thread histories cross enabled and disabled burst projection. Three wide
+ * thread IDs fit individually, as do their stored part references, while the
+ * aggregate lookup JSON does not. Warm responses must keep the part identities
+ * that ReadingEntry.parts promises while the rule is on. Foreground values
+ * on all 34 wide threads expose an omitted placement group at the 33/34 cut.
+ * Non-ASCII identities distinguish encoded bytes from JavaScript code units.
  */
-type RemovalPlan = { count: number; width: number; retained: boolean; interleaved?: boolean; escaped?: boolean };
+type RemovalPlan = { count: number; width: number; retained: boolean; interleaved?: boolean; escaped?: boolean; thread?: boolean; burst?: boolean; parts?: boolean; placed?: boolean; utf8?: boolean };
+type WarmEntry = Identity & { kind: 'fragment' | 'thread'; parts: { sub: string; id: string }[]; placement: 'foreground' | 'background' | null };
 const removalHistories: RemovalPlan[] = [
   { count: 0, width: 32, retained: false },
   { count: 499, width: 32, retained: true },
@@ -247,35 +254,47 @@ const removalHistories: RemovalPlan[] = [
   { count: 20001, width: 96, retained: true },
   { count: 501, width: 4096, retained: true, interleaved: true },
   { count: 1, width: 1000000, retained: false, escaped: true },
+  { count: 3, width: 32, retained: false, thread: true, burst: true, parts: true },
+  { count: 3, width: 400000, retained: false, escaped: true, thread: true, burst: false, parts: true },
+  { count: 3, width: 400000, retained: false, escaped: true, thread: true, burst: true, parts: true },
+  { count: 1, width: 1000000, retained: false, escaped: true, thread: true, burst: true },
+  { count: 34, width: 32000, retained: false, escaped: true, thread: true, burst: true, parts: true, placed: true },
+  { count: 34, width: 32000, retained: false, thread: true, burst: true, parts: true, placed: true, utf8: true },
 ];
 const removalAt = (index: number) => new Date(Date.UTC(2020, 0, 1) + index * 3600000).toISOString();
 const removalLaw = 'complete reader identity deltas';
 const removalSub = 'binding-removal', retainedSub = 'binding-retained';
-const removalId = (index: number, width: number, escaped = false) => `bound-${String(index).padStart(6, '0')}-`.padEnd(width, escaped ? '"' : 'x');
-function removalModel(plan: RemovalPlan): Identity[] {
-  if (!plan.retained) return [];
-  return [{ source: 'own', sub: '', id: removalId(0, plan.width) }, ...(plan.interleaved
+const removalId = (index: number, width: number, escaped = false, utf8 = false) => `bound-${String(index).padStart(6, '0')}-`.padEnd(width, utf8 ? 'é' : escaped ? '"' : 'x');
+function removalModel(plan: RemovalPlan) {
+  const remaining: Identity[] = !plan.retained ? [] : [{ source: 'own', sub: '', id: removalId(0, plan.width) }, ...(plan.interleaved
     ? Array.from({ length: plan.count }, (_, index): Identity => ({ source: 'imported', sub: retainedSub, id: `short-${plan.count - index - 1}` }))
     : [{ source: 'imported' as const, sub: retainedSub, id: removalId(0, plan.width) }])];
+  const warm: WarmEntry[] | null = !plan.thread ? null : Array.from({ length: plan.count }, (_, index): WarmEntry => ({
+    source: 'imported', sub: removalSub, id: removalId(index, plan.width, plan.escaped, plan.utf8), kind: 'thread',
+    parts: plan.parts && plan.burst ? [{ sub: removalSub, id: `part-${index}` }] : [],
+    placement: plan.placed ? 'foreground' : null,
+  })).concat(plan.parts && !plan.burst ? Array.from({ length: plan.count }, (_, index): WarmEntry => ({ source: 'imported', sub: removalSub, id: `part-${index}`, kind: 'fragment', parts: [], placement: null })) : []);
+  return { remaining, warm, warmCount: plan.count * (plan.parts ? 2 : 1) + remaining.length };
 }
 oracleProperty({
   id: 'reader-removal-bindings',
   owns: ['src/feeds/reader-order-cache.ts#ensureReaderOrder', 'src/reading-data.ts#readingData'],
-  law: { statement: 'For every removal history, completed Reading pages and stored positions preserve the full surviving identities, using valid D1 bindings; a completed publication remains reusable on the next read.',
-    authority: 'Kyle Mathews (GitHub KyleAMathews), #170 derived-work decision, 2026-11-22; docs/api.md Reading identity contract; Cloudflare D1 limits and prepared statement methods: maximum string binding is 2,000,000 bytes.',
-    limits: 'Eight enumerated local D1 histories, first-version IDs of 32, 96 or 4,096 bytes, one single quote-heavy 1,000,000-byte identity, and at most 20,001 removed entries. Binding size is measured at the real D1 interface; local D1 does not enforce the cloud limit, so a deployed 500 response is not claimed.' },
-  histories: { enumerated: removalHistories, states: ['empty-removal', 'chunk-tail', 'large-removal', 'retained-identities', 'wide-removal', 'escaped-identity'] },
+  law: { statement: 'For every removal history, completed Reading pages and stored positions preserve the full surviving identities, enabled thread-part identities and explicit placements, using valid D1 bindings; a completed publication remains reusable on the next read.',
+    authority: 'Kyle Mathews (GitHub KyleAMathews), #170 derived-work decision, 2026-11-22; docs/api.md Reading identity contract and src/contract/routes.ts ReadingEntry parts/background contract; Cloudflare D1 limits: maximum string binding 2,000,000 bytes, maximum 100 parameters per query.',
+    limits: 'Fourteen enumerated local D1 histories, first-version IDs from 32 to 1,000,000 encoded bytes, including one UTF-8 history of 34 threads with 32,000 code units per ID, at most 20,001 removed entries, stored burst parts and foreground placements. Warm thread entries and parts are compared as identity sets; other properties own general ranking and burst classification. Real D1 bindings are observed; local D1 does not enforce the cloud string limit, so a deployed 500 response is not claimed.' },
+  histories: { enumerated: removalHistories, states: ['empty-removal', 'chunk-tail', 'large-removal', 'retained-identities', 'wide-removal', 'escaped-identity', 'thread-parts', 'burst-disabled', 'placement-tail', 'utf8-identities'] },
   model: removalModel,
-  reached: plan => [...(!plan.count ? ['empty-removal'] : []), ...(plan.count === 501 ? ['chunk-tail'] : []), ...(plan.count >= 20000 ? ['large-removal'] : []), ...(plan.retained ? ['retained-identities'] : []), ...(plan.interleaved ? ['wide-removal'] : []), ...(plan.escaped ? ['escaped-identity'] : [])],
+  reached: plan => [...(!plan.count ? ['empty-removal'] : []), ...(plan.count === 501 ? ['chunk-tail'] : []), ...(plan.count >= 20000 ? ['large-removal'] : []), ...(plan.retained ? ['retained-identities'] : []), ...(plan.interleaved ? ['wide-removal'] : []), ...(plan.escaped ? ['escaped-identity'] : []), ...(plan.parts && plan.burst ? ['thread-parts'] : []), ...(plan.thread && !plan.burst ? ['burst-disabled'] : []), ...(plan.placed ? ['placement-tail'] : []), ...(plan.utf8 ? ['utf8-identities'] : [])],
   driver: async (plan, observe) => {
     await withOracleStorage(async () => {
       const cookie = await login(), app = makeApp('/blyg');
       const add = (sub: string) => env.DB.prepare("INSERT INTO subscriptions(id,kind,origin,feed_url,created) VALUES(?,'blyg',?,?,'2026-01-01')").bind(sub, `https://${sub}.example/`, `https://${sub}.example/feed.xml`).run();
       await add(removalSub);
+      if (plan.thread) await env.DB.prepare("INSERT INTO settings(key,value) VALUES('bg_rules',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify({ burst: plan.burst })).run();
       for (let start = 0; start < plan.count; start += 100) {
-        if (plan.escaped) {
-          await env.DB.prepare("INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,created,updated,observed_at,content_html) VALUES(?,?,'fragment','current',1,?,?,?,'<p>Bound entry</p>')")
-            .bind(removalSub, removalId(0, plan.width, true), removalAt(0), removalAt(0), removalAt(plan.count * 2 + 20)).run();
+        if (plan.escaped || plan.thread) {
+          for (let index = start; index < Math.min(start + 100, plan.count); index++) await env.DB.prepare("INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,created,updated,observed_at,content_html) VALUES(?,?,?,'current',1,?,?,?,'<p>Bound entry</p>')")
+            .bind(removalSub, removalId(index, plan.width, plan.escaped, plan.utf8), plan.thread ? 'thread' : 'fragment', removalAt(index * 2), removalAt(index * 2), removalAt(plan.count * 2 + 20)).run();
           continue;
         }
         const rows = Array.from({ length: Math.min(100, plan.count - start) }, (_, offset) => [removalId(start + offset, plan.width), removalAt((start + offset) * (plan.interleaved ? 2 : 1))]);
@@ -283,6 +302,11 @@ oracleProperty({
           SELECT ?,json_extract(value,'$[0]'),'fragment','current',1,json_extract(value,'$[1]'),json_extract(value,'$[1]'),?,'<p>Bound entry</p>' FROM json_each(?)`)
           .bind(removalSub, removalAt(plan.count * 2 + 20), JSON.stringify(rows)).run();
       }
+      if (plan.parts) for (let index = 0; index < plan.count; index++) await env.DB.prepare(`INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,created,updated,observed_at,content_html,bg_reasons,bg_detail)
+        VALUES(?,?,'fragment','current',1,?,?,?,?,'["burst"]',?)`)
+        .bind(removalSub, `part-${index}`, removalAt(index * 2), removalAt(index * 2), removalAt(plan.count * 2 + 20), `<p>Part ${index}</p>`, JSON.stringify({ thread: removalId(index, plan.width, plan.escaped, plan.utf8) })).run();
+      if (plan.placed) for (let index = 0; index < plan.count; index++) await env.DB.prepare("INSERT INTO reading_placement(source,sub,id,placement,at) VALUES('imported',?,?,'foreground','2026-01-01')")
+        .bind(removalSub, removalId(index, plan.width, plan.escaped, plan.utf8)).run();
       if (plan.retained) {
         await add(retainedSub);
         const id = removalId(0, plan.width);
@@ -295,11 +319,12 @@ oracleProperty({
           env.DB.prepare("INSERT INTO versions(item_id,version,kind,content_md,content_hash,published_at) VALUES(?,1,'fragment','Own retained','hash',?)").bind(id, removalAt(plan.count * 2 + 10)),
         ]);
       }
-      let maximumBytes = 0, publications = 0;
+      let maximumBytes = 0, maximumParameters = 0, publications = 0;
       const native = new WeakMap<D1PreparedStatement, D1PreparedStatement>(), sqls = new WeakMap<D1PreparedStatement, string>();
       function wrap(statement: D1PreparedStatement, sql: string): D1PreparedStatement {
         const proxy = new Proxy(statement, { get(target, key) {
           if (key === 'bind') return (...values: unknown[]) => {
+            maximumParameters = Math.max(maximumParameters, values.length);
             for (const value of values) if (typeof value === 'string') maximumBytes = Math.max(maximumBytes, new TextEncoder().encode(value).length);
             return wrap(target.bind(...values), sql);
           };
@@ -318,34 +343,45 @@ oracleProperty({
       const request = async (path: string, method = 'GET') => {
         const context = createExecutionContext();
         const response = await app.fetch(new Request(BASE + path, { method, headers: { cookie } }), { ...env, DB: db }, context);
-        const json = await response.json() as { items?: { source: 'own' | 'imported'; imported?: { subscriptionId: string; remoteId: string }; own?: { id: string } }[] };
+        const json = await response.json() as { items?: { source: 'own' | 'imported'; kind: 'fragment' | 'thread'; imported?: { subscriptionId: string; remoteId: string }; own?: { id: string }; parts?: { sub: string; id: string }[]; background?: { placement: 'foreground' | 'background' | null } }[] };
         await waitOnExecutionContext(context);
-        return { status: response.status, rows: json.items?.map(row => ({ source: row.source, sub: row.imported?.subscriptionId ?? '', id: row.imported?.remoteId ?? row.own!.id })) ?? [] };
+        const entries: WarmEntry[] = json.items?.map(row => ({ source: row.source, sub: row.imported?.subscriptionId ?? '', id: row.imported?.remoteId ?? row.own!.id, kind: row.kind, parts: row.parts?.map(({ sub, id }) => ({ sub, id })) ?? [], placement: row.background?.placement ?? null })) ?? [];
+        return { status: response.status, rows: entries.map(identity), entries };
       };
       const path = '/blyg/api/reading?order=pace-layered&limit=2';
-      observe('warm', { status: (await request(path)).status, count: await env.DB.prepare('SELECT COUNT(*) AS n FROM reading_order').first<number>('n'), maximumBytes });
+      observe('warm', { ...await request(plan.thread ? path.replace('limit=2', 'limit=50') : path), count: await env.DB.prepare('SELECT COUNT(*) AS n FROM reading_order').first<number>('n'), maximumBytes, maximumParameters });
       observe('unsubscribe', (await request(`/blyg/api/subscriptions/${removalSub}`, 'DELETE')).status);
       for (const attempt of [0, 1]) {
-        maximumBytes = publications = 0;
+        maximumBytes = maximumParameters = publications = 0;
         const result = await request(path);
         const positions = (await env.DB.prepare('SELECT source,sub,id FROM reading_order ORDER BY position').all<Identity>()).results;
-        observe('removal page', { attempt, ...result, positions, maximumBytes, publications });
+        observe('removal page', { attempt, ...result, positions, maximumBytes, maximumParameters, publications });
       }
     });
   },
   check: (plan, trace, expected) => {
-    const warm = trace.find(event => event.checkpoint === 'warm')?.value as { status: number; count: number; maximumBytes: number } | undefined;
-    const badWarm = differs('warm removal cache', removalLaw, warm && { status: warm.status, count: warm.count }, { status: 200, count: plan.count + expected.length }); if (badWarm) return badWarm;
+    const warm = trace.find(event => event.checkpoint === 'warm')?.value as { status: number; count: number; maximumBytes: number; maximumParameters: number; entries: WarmEntry[] } | undefined;
+    if (warm && warm.maximumParameters > 100) return violation('D1 binding admission', 'A query exceeds the documented D1 parameter count', removalLaw, { actual: warm.maximumParameters, expected: 100 });
+    const badWarm = differs('warm removal cache', removalLaw, warm && { status: warm.status, count: warm.count }, { status: 200, count: expected.warmCount }); if (badWarm) return badWarm;
+    if (expected.warm) {
+      const ordered = (rows: WarmEntry[]) => [...rows].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+      const bad = differs('warm thread identities and parts', removalLaw, ordered(warm!.entries), ordered(expected.warm)); if (bad) return bad;
+    }
     if (warm!.maximumBytes > 2000000) return violation('D1 binding admission', 'A warm-cache binding exceeds the documented D1 string limit', removalLaw, { actual: warm!.maximumBytes, expected: 2000000 });
     const badUnsubscribe = differs('unsubscribe', removalLaw, trace.find(event => event.checkpoint === 'unsubscribe')?.value, 200); if (badUnsubscribe) return badUnsubscribe;
     const pages = trace.filter(event => event.checkpoint === 'removal page');
     for (const event of pages) {
-      const actual = event.value as { attempt: number; status: number; rows: Identity[]; positions: Identity[]; maximumBytes: number; publications: number };
-      const bad = differs('removal identities', removalLaw, { status: actual.status, rows: actual.rows, positions: actual.positions }, { status: 200, rows: expected.slice(0, 2), positions: expected }); if (bad) return bad;
+      const actual = event.value as { attempt: number; status: number; rows: Identity[]; positions: Identity[]; maximumBytes: number; maximumParameters: number; publications: number };
+      if (actual.maximumParameters > 100) return violation('D1 binding admission', 'A query exceeds the documented D1 parameter count', removalLaw, { actual: actual.maximumParameters, expected: 100 });
+      const bad = differs('removal identities', removalLaw, { status: actual.status, rows: actual.rows, positions: actual.positions }, { status: 200, rows: expected.remaining.slice(0, 2), positions: expected.remaining }); if (bad) return bad;
       if (actual.maximumBytes > 2000000) return violation('D1 binding admission', 'A string binding exceeds the documented 2,000,000-byte D1 limit', removalLaw, { actual: actual.maximumBytes, expected: 2000000 });
       if (actual.publications !== (actual.attempt === 0 && plan.count > 0 ? 1 : 0)) return violation('removal publication', 'Removal must publish once and remain reusable', removalLaw, { actual: actual.publications, expected: actual.attempt === 0 && plan.count > 0 ? 1 : 0 });
     }
     return differs('completed removal reads', removalLaw, pages.length, 2) ?? pass;
   },
-  calibrations: [{ name: 'oversized D1 binding despite correct local bytes', law: removalLaw, history: { enumerated: 1 }, corrupt: trace => trace.map(event => event.checkpoint === 'removal page' ? { ...event, value: { ...(event.value as object), maximumBytes: 2000001 } } : event) }],
+  calibrations: [
+    { name: 'oversized D1 binding despite correct local bytes', law: removalLaw, history: { enumerated: 1 }, corrupt: trace => trace.map(event => event.checkpoint === 'removal page' ? { ...event, value: { ...(event.value as object), maximumBytes: 2000001 } } : event) },
+    { name: 'thread parts omitted despite valid bindings', law: removalLaw, history: { enumerated: 8 }, corrupt: trace => trace.map(event => event.checkpoint === 'warm' ? { ...event, value: { ...(event.value as object), entries: (event.value as { entries: WarmEntry[] }).entries.map(entry => ({ ...entry, parts: [] })) } } : event) },
+    { name: 'too many D1 parameters despite correct entries', law: removalLaw, history: { enumerated: 12 }, corrupt: trace => trace.map(event => event.checkpoint === 'warm' ? { ...event, value: { ...(event.value as object), maximumParameters: 101 } } : event) },
+  ],
 });

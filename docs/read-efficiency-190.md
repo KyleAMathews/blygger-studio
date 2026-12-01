@@ -1067,3 +1067,56 @@ dcbace8d5d7cbea2e49efcdcb4b9495a69e4e3cacc4133a7c4b5a789aefa5b19  test/fixtures/
 c6d0a4b69bdecaa59b3bcfd0d1535d14f3c45ce4500d00b1389c04792152aafb  scripts/check-reader-mutations.ts
 7360b5bd7df1cdc6e4416c396fed181d77eecf0a4b8c83209e652db8b5dc5774  .github/workflows/check.yml
 ```
+
+
+## Independent review: burst bindings and tuple boundaries
+
+A fresh oracle reviewer found the remaining imported burst-parts JSON lookup
+in readingEntries. The fragment histories did not enter it. Its real Worker
+probe recorded a 2,000,012-byte argument for one held quote-heavy thread ID.
+This is an invalid cloud binding, not a reproduced deployed 500. The owner-HTTP
+oracle was extended before production changed: RED 3068a2909618 rejects two of
+16 checks at D1 binding admission, for three 400k quote-heavy threads with valid
+stored parts and for a single 1M quote-heavy thread. Fourteen neighbors pass,
+including small parts and the disabled burst rule. ReadingEntry.parts in
+src/contract/routes.ts is the existing parts authority.
+
+Body, placement, own-parts and imported-parts predicates now use the same
+byte-bounded lookup. Closed SQL prefixes retain each filter; suffixes retain
+each query's ordering. Oversized JSON switches to direct cells with at most
+100 parameters. Normal paths keep their query counts. Warm entries retain
+parts and foreground values; model expectations use fixture identities only.
+Burst classification and general ranking remain separate properties. No API
+size guarantee, ranking rule or error wording was added.
+
+The original eight histories remain. The final 14 include thread/part, burst
+on/off, escaped/non-ASCII IDs and a 34-thread placement boundary. The latter
+forces triples across 33/34 while pairs stay at 68 parameters. All 34 placements
+are foreground, so any omitted group changes a returned value without a
+ranking assumption. Runtime parameter counts exclude fixture setup.
+
+Focused GREEN 2ef5be5f0ca9 passes 16 checks twice and kills six binding/parts
+controls, including the original burst defect and omitting parts instead.
+GREEN 67eca9259838 passes 18 checks twice and kills wrong tuple width and
+omitted-tail controls. GREEN a877b7440b6b passes 19 checks twice and kills a
+JSON-code-unit counter that only the non-ASCII history exposes. Each run has
+zero gaps, compiler rejections, permitted variations and nondeterminism. These
+are nine distinct authored law kills across focused runs, not a full audit of
+every operator in reading-data.ts. The complete entry discovers all 51 shared
+authored controls and retains the full 44-candidate membership phase.
+
+Nineteen ordinary Reading/background tests pass in four files after the shared
+lookup change, including own and imported burst neighbors. A second independent
+source review found no further supported defect in the predicates, ordering,
+byte accounting, snapshot fence or fixture boundaries. Its experiment and
+source review are distinct from the complete CI gate. The earlier whole-entry
+local run was interrupted before completion as its oracle source became stale;
+it is not a completed-gate receipt.
+
+These hashes supersede only the corresponding earlier source cuts:
+
+```text
+d749d1db8417a319cbf27a5d3401ce5b11831ba4d61f4fc6548b82b32c6f501a  src/reading-data.ts
+67aaadc7f559ea5d2cf350c9b8a56bb11e5edd9def11af95ecb15a8fbd358fe8  test/reader-delta-boundaries.oracle.test.ts
+2d8373369a5f92e4f1c65ae05a5f7115438ad0dfa0bb6bf4c1cd40c523bb0633  test/fixtures/reader-activity-mutants/cache.json
+```

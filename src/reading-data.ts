@@ -162,14 +162,16 @@ export async function readingEntries(db: D1Database, selectedRows: Identity[], r
   // JSON keeps normal pages and larger internal calls within D1's parameter
   // count. Escaping can exceed its value limit even when each stored cell fits;
   // in that case use direct tuples, at most 100 parameters per statement.
-  async function selectIdentities<T>(sql: string, columns: string[], rows: string[][]): Promise<{ results: T[] }> {
+  // The prefix ends where the identity predicate begins; the suffix keeps
+  // each lookup's existing ordering after either parameter representation.
+  async function selectIdentities<T>(prefix: string, columns: string[], rows: string[][], suffix = ''): Promise<{ results: T[] }> {
     const json = JSON.stringify(rows), tuple = `(${columns.join(',')})`;
-    if (new TextEncoder().encode(json).length <= 2_000_000) return db.prepare(`${sql} WHERE ${tuple} IN
-      (SELECT ${columns.map((_, index) => `json_extract(value, '$[${index}]')`).join(',')} FROM json_each(?))`).bind(json).all<T>();
+    if (new TextEncoder().encode(json).length <= 2_000_000) return db.prepare(`${prefix} ${tuple} IN
+      (SELECT ${columns.map((_, index) => `json_extract(value, '$[${index}]')`).join(',')} FROM json_each(?))${suffix}`).bind(json).all<T>();
     const results: T[] = [], width = Math.floor(100 / columns.length);
     for (let start = 0; start < rows.length; start += width) {
       const part = rows.slice(start, start + width);
-      results.push(...(await db.prepare(`${sql} WHERE ${tuple} IN (${part.map(row => `(${row.map(() => '?').join(',')})`).join(',')})`)
+      results.push(...(await db.prepare(`${prefix} ${tuple} IN (${part.map(row => `(${row.map(() => '?').join(',')})`).join(',')})${suffix}`)
         .bind(...part.flat()).all<T>()).results);
     }
     return { results };
@@ -184,8 +186,8 @@ export async function readingEntries(db: D1Database, selectedRows: Identity[], r
     // read_state is the owner's own (migration 0026); null means unread.
     importedIds.length ? selectIdentities<ImportedItemRow & { read_version: number | null; subscription_title: string; origin: string; sub_background: number; bg_reasons: string | null; bg_detail: string | null }>(
       `SELECT i.*, rs.read_version, s.title AS subscription_title, s.origin, s.background AS sub_background FROM imported_items i JOIN subscriptions s ON s.id = i.subscription_id
-      LEFT JOIN read_state rs ON rs.subscription_id = i.subscription_id AND rs.remote_id = i.remote_id`, ['i.subscription_id', 'i.remote_id'], importedIds.map(r => [r.sub, r.id])) : { results: [] },
-    selectIdentities<{ source: string; sub: string; id: string; placement: string }>('SELECT source, sub, id, placement FROM reading_placement',
+      LEFT JOIN read_state rs ON rs.subscription_id = i.subscription_id AND rs.remote_id = i.remote_id WHERE`, ['i.subscription_id', 'i.remote_id'], importedIds.map(r => [r.sub, r.id])) : { results: [] },
+    selectIdentities<{ source: string; sub: string; id: string; placement: string }>('SELECT source, sub, id, placement FROM reading_placement WHERE',
       ['source', 'sub', 'id'], selectedRows.map(r => [r.source, r.sub, r.id])),
   ]);
   const placements = new Map(placementRows.results.map((r) => [JSON.stringify([r.source, r.sub, r.id]), r.placement]));
@@ -216,14 +218,11 @@ export async function readingEntries(db: D1Database, selectedRows: Identity[], r
   if (!ownThreads.length && !importedThreads.length) return shown;
   const isBurst = (column: string) => `EXISTS (SELECT 1 FROM json_each(COALESCE(${column}, '[]')) WHERE value = 'burst')`;
   const [ownParts, importedParts] = await Promise.all([
-    ownThreads.length ? db.prepare(`SELECT i.id, i.kind, json_extract(i.bg_detail, '$.thread') AS thread, v.content_html FROM items i
+    ownThreads.length ? selectIdentities<{ id: string; kind: string; thread: string; content_html: string | null }>(`SELECT i.id, i.kind, json_extract(i.bg_detail, '$.thread') AS thread, v.content_html FROM items i
       LEFT JOIN versions v ON v.item_id = i.id AND v.version = i.version
-      WHERE i.status = 'public' AND ${isBurst("i.bg_reasons")} AND json_extract(i.bg_detail, '$.thread') IN (SELECT value FROM json_each(?))
-      ORDER BY i.created`).bind(JSON.stringify(ownThreads)).all<{ id: string; kind: string; thread: string; content_html: string | null }>() : { results: [] },
-    importedThreads.length ? db.prepare(`SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items
-      WHERE state = 'current' AND ${isBurst("bg_reasons")}
-        AND (subscription_id, json_extract(bg_detail, '$.thread')) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))
-      ORDER BY created`).bind(JSON.stringify(importedThreads)).all<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>() : { results: [] },
+      WHERE i.status = 'public' AND ${isBurst("i.bg_reasons")} AND`, ["json_extract(i.bg_detail, '$.thread')"], ownThreads.map(id => [id]), ' ORDER BY i.created') : { results: [] },
+    importedThreads.length ? selectIdentities<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>(`SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items
+      WHERE state = 'current' AND ${isBurst("bg_reasons")} AND`, ['subscription_id', "json_extract(bg_detail, '$.thread')"], importedThreads, ' ORDER BY created') : { results: [] },
   ]);
   return shown.map((e) => {
     const parts = e.source === "own" && e.own
