@@ -155,6 +155,7 @@ export const workerOracleProperties = [
 export const studioOracleProperties = [
   "mutant-project-type-validity",
   "allowed-observation-classification",
+  "allowed-observation-input-shapes",
   "change-state-counters",
   "batch-contexts-and-failures",
   "batch-reader-cancellation",

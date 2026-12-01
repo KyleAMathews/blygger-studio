@@ -1,4 +1,4 @@
-export interface AllowedField { path: string[]; accepts: 'nonempty-string' }
+export interface AllowedField { path: string[]; accepts: 'nonempty-string' | 'string' }
 export interface AllowedChoice extends AllowedField { value: string }
 export interface AllowedChoiceRecord {
   checkpoint: string;

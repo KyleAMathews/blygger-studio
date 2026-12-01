@@ -42,9 +42,33 @@
   {
     "id": "classification-unbinds-choice-path",
     "source": "scripts/oracle-gaps/allowed-evidence.mjs",
-    "find": " || !samePath(choice.path, field.path)",
-    "replace": " ",
+    "find": "const actual = record.choices.map(choice => ({ path: choice.path, accepts: choice.accepts }));",
+    "replace": "const actual = record.choices.map((choice, index) => ({ path: record.fields[index]?.path, accepts: choice.accepts }));",
     "intent": "Accept a value certified for a different path from its declared freedom.",
     "author": "Classification review negative control"
+  },
+  {
+    "id": "proof-baseline-digest-truthiness",
+    "source": "scripts/oracle-gaps/allowed-observations.mjs",
+    "find": "!digest(before.observedExact)",
+    "replace": "!before.observedExact",
+    "intent": "Accept a malformed nonempty baseline digest as complete proof.",
+    "author": "Codex independent review I3"
+  },
+  {
+    "id": "normalizer-json-clone",
+    "source": "scripts/oracle-gaps/allowed-observations.mjs",
+    "find": "const normalised = copyJson(value), fields = [];",
+    "replace": "const normalised = (void copyJson, JSON.parse(JSON.stringify(value))), fields = [];",
+    "intent": "Erase signed zero and null prototypes while preserving ordinary JSON values.",
+    "author": "Codex independent review I4"
+  },
+  {
+    "id": "proof-truncates-undeclared-data",
+    "source": "scripts/oracle-gaps/allowed-evidence.mjs",
+    "find": "try { return encode(value); } catch",
+    "replace": "try { return encode(value)?.slice(0,4096); } catch",
+    "intent": "Lose a late undeclared difference in a long supported input.",
+    "author": "Codex lossless proof calibration"
   }
 ]

@@ -612,3 +612,65 @@ history, freedom, assertion or original execution budget was removed.
 4b57ba74cd20f2e34fc2ab21669e363470cf949f94375b369aa41a84c64001fd  test-ui/editor-oracles/workflow-model-oracle.ts
 076a6f01422f66c440cf4e6eac4450d0735423bc7b7fe65628ac129c0355d5da  test-ui/editor-workflows.oracle.test.ts
 ```
+
+## Complete proof-data validation and allowed strings
+
+The source-title contract permits every string when no stored name exists,
+including empty. The proof declaration therefore supports `string` beside
+`nonempty-string`. It still requires an own JSON field, a bound path/domain
+certificate, fixed remaining observations and exact matcher evidence. An
+empty value is not a waiver for a missing field or a nonstring value.
+
+Independent review reproduced a separate classifier defect: a truthy malformed
+baseline raw digest could obtain accepted-variation evidence. The candidate
+digest was validated, but the baseline needed only to be nonempty. The extended
+shared oracle rejects the unchanged helper in three checks; 370 neighbors
+pass. The digest-only fix passes all 373. Both sides now have constructed
+missing/malformed raw-digest cases.
+
+The expanded grammar also carries null prototypes and signed zero through
+normalization. JSON.stringify alone cannot establish that preservation. Raw
+input snapshots do not invoke accessors, and classifier hashes use the actual
+lossless codec. Own-field and prefix-overlap controls include inherited paths,
+boxed names, numeric/empty keys and both ancestor orders. Throwing record
+reads are unsupported fault inputs; general proxy behavior remains outside
+this finite experiment.
+
+Certificate structure now has one closed Zod schema, using the repository's
+existing dependency. Schema creation stays inside the validator's fail-closed
+try/catch. The copy runs only after the lossless codec rejects holes, accessors,
+cycles and custom prototypes. Replacing an accepted field with null rejects
+subsequent overlapping paths through the same own-field/string checks. Original
+choices and declarations remain in the certificate. No exact placeholder or
+codec spelling becomes an API promise.
+
+The unchanged strengthened oracle passes on the prior helpers with only the
+digest fix and on the schema/copy repair. A fresh independent reviewer found
+matching admission for 76 certificate variants and verified the important
+prototype, signed-zero, unsupported-data and empty-string neighbors. The
+review found no new concrete defect in the final frozen helper.
+
+Final repository receipt 5c88147135fa passes 397 checks twice and on final
+recheck, with zero nondeterminism. All313 generated candidates and seven
+authored controls finish:319 registered law kills, one recognized encoding
+alternative, zero compiler rejections, gaps or unowned candidates. The
+alternative swaps the ordinary/null-prototype tags; it keeps their distinction
+while changing only recorded strings whose exact encoding is free. It is not
+a law kill. The cycle-guard controls receive the framework's work-bound law
+under a loose 10x site-evaluation ratio. This makes no wall-clock, memory,
+production billing or general CPU claim.
+
+All prior proof controls remain. The path-unbinding control now attacks the
+schema comparison instead of a removed samePath call. New controls restore
+truthy digest admission, a JSON round-trip clone, and truncation of an undeclared
+long value. All111 shared Node/reader fixtures have one exact source match.
+The two proof sources join the existing Studio mutation roster, so their
+operators and controls run in CI's second Studio shard. No new test file,
+package, lowered run count, weaker assertion or removed seed is introduced.
+
+```text
+4686522cc6a541db7f8a1a30746ba0c11a4d93e08a2ef558cdf061635012477e  scripts/oracle-gaps/allowed-evidence.mjs
+c9e409781d1686c5db93d2ded1e6136a1e1a4f90e31e11618908db0edad0b081  scripts/oracle-gaps/allowed-observations.mjs
+cc6ac73f297ceb4710a7acad8669ba8eeea9672b8df9db1c55214a2514928467  test-oracles/allowed-evidence.oracle.test.ts
+6c595b2a900e4ef83cac7367d593948f73e1c7ff520c757e5e2f588a0dd921c8  test-oracles/allowed-observations.oracle.test.ts
+```
