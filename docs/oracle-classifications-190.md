@@ -554,3 +554,61 @@ outside-temp-tree attempt failed capture setup and supplies no oracle result.
 Type checks, lint and registry accounting pass. A fresh independent reviewer
 confirmed both receiving paths and the cast's runtime fault. The full
 ten-file reader gate and final-head CI remain separate required results.
+
+## Complete CI: workflow reach and reader execution time
+
+Run46559492223 onf5df661 passed39 checks. Its reader job reached the
+one-hour outer limit after both649-check ten-file baselines passed, with
+zero nondeterminism. The complete membership phase passed; the51-control
+phase had not finished. Cancellation is not a completed gate or a law kill.
+The reader job now allows90 minutes. Candidate selection, ten owning files,
+two contexts, seeds, assertions and individual execution limits are unchanged.
+
+The formatting failure came from reach metadata. `workflowStates` counted a
+tracker-fragment boundary in an `invalidTyped` action's unused raw URL. That
+action submits invalid text instead. A first-failure diagnostic with seed
+`-1055638432` exposed the undeclared state in22.1 seconds. Normal shrinking
+had obscured it behind a120-second timeout. A temporary300-second diagnostic
+also timed out and was reverted. Neither timeout is an oracle law kill.
+
+Reach now follows clipboard insertion, denied fallback or intercepted paste.
+It uses the typed URL when a modeled sheet supplies the target. Ignored
+targets and native caret paste do not claim cleanup. The expected-value model,
+input grammar, public comparisons, default timeout and shrinking are unchanged.
+The declared state catalogue is identical before and after this correction.
+
+Eight fixed receiving histories cover five ignored target kinds, synthetic
+and native caret paste, and a typed clipboard fallback. They remain separate
+from the examples that declare states. Old-predicate runc0b5cfdba8d2 fails
+five reach validations and passes three neighboring histories. This is an
+oracle metadata failure, not a product-law RED. The failing seed joins the
+original fixed seed; all25 runs and the fresh lane remain.
+
+The corrected complete native file passes its first258-check baseline.
+Its generated campaigns complete in41.5,37.5 and34.7 seconds, including
+the formerly timed-out seed, with the original timeout. The repeat and
+authored typed-target control are separate pending results. Evidence is
+`/private/tmp/blygger-pr215-workflow-reach-green.log`. Types, lint and registry
+accounting pass. A fresh independent reviewer confirmed the receiving paths
+and the reach correction. Linux two-CPU CI remains the host-specific gate.
+
+The design-grammar review preserves the same source, caret, feedback, sheet
+and paste observations. Reusing modeled interception and sheet facts avoids
+duplicating target-selection rules. A kind-only whitelist misses caret paste
+and fallback targets; a new target-model abstraction adds an unnecessary
+refactor. No product decision or law changes. The branch-heavy existing
+action model warranted this review even though its rules remain unchanged.
+
+ORC-001–007,009,012,013,015 and016 retain the existing law, grammar,
+independent model, native receiver, comparisons and calibration checks, with
+the added seed and fixed histories. ORC-008 has no model-state change.
+ORC-010 retains driver cleanup and distinguishes timeout and metadata errors
+from law rejection; general framework cancellation behavior is not repaired
+here. ORC-011 has no new shared semantic fault to distinguish. ORC-014 keeps
+local Chromium and the required Linux host evidence separate. No filter,
+history, freedom, assertion or original execution budget was removed.
+
+```text
+4b57ba74cd20f2e34fc2ab21669e363470cf949f94375b369aa41a84c64001fd  test-ui/editor-oracles/workflow-model-oracle.ts
+076a6f01422f66c440cf4e6eac4450d0735423bc7b7fe65628ac129c0355d5da  test-ui/editor-workflows.oracle.test.ts
+```

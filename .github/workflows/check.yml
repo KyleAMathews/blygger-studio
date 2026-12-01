@@ -220,7 +220,9 @@ jobs:
           npm run test:oracles:worker -- --contexts 4
   reader-oracles:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # All ten owning files run for every authored control. The complete
+    # membership and 51-control campaign exceeds the former one-hour ceiling.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
