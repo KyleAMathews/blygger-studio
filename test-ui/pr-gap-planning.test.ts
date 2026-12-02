@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { aggregate, changedLines, shardSites, supportsSource, verifyReport, type Plan } from '../scripts/pr-oracle-gaps.ts';
+import { advisoryTarget } from '../scripts/pr-oracle-run.ts';
 
 it('keeps only new-side changed lines, including deletion-only hunks and new files', () => {
   const diff = '+++ b/src/a.ts\n@@ -3,4 +3,2 @@\n+x\n+y\n@@ -10 +8,0 @@\n+++ b/src/new.ts\n@@ -0,0 +1 @@\n+x\n--- a/src/deleted.ts\n+++ /dev/null\n@@ -1 +0,0 @@';
@@ -63,4 +64,35 @@ for (const flaw of ['missing', 'duplicate', 'extra', 'stale', 'incomplete report
   if (flaw === 'stale') receipts[0]!.plan = 'old';
   if (flaw === 'incomplete report') receipts[0]!.report.results = [];
   expect(() => aggregate(planned, receipts)).toThrow();
+});
+
+const checkRun = () => ({ name: 'Check', event: 'pull_request', conclusion: 'success', head_sha: 'a'.repeat(40), head_branch: 'repair', head_repository: { full_name: 'contributor/studio' } });
+const openPull = () => ({ number: 216, state: 'open', head: { sha: 'a'.repeat(40), ref: 'repair', repo: { full_name: 'contributor/studio' } }, base: { sha: 'b'.repeat(40), ref: 'main', repo: { full_name: 'blygger/blygger-studio' } } });
+it('resolves a fork PR with an exact checked head when the run payload names no PRs', () => {
+  const run = { ...checkRun(), pull_requests: [] };
+  expect(advisoryTarget(run, 'blygger/blygger-studio', [openPull()])).toEqual({ head: 'a'.repeat(40), base: 'b'.repeat(40), pr: 216 });
+});
+for (const reason of ['failed Check', 'cancelled Check', 'other workflow', 'main push', 'closed PR', 'superseded head', 'other branch', 'other fork', 'other base', 'other repository'] as const) it('does not start an optional campaign for ' + reason, () => {
+  const run = checkRun(), pull = openPull();
+  if (reason === 'failed Check') run.conclusion = 'failure';
+  if (reason === 'cancelled Check') run.conclusion = 'cancelled';
+  if (reason === 'other workflow') run.name = 'Release';
+  if (reason === 'main push') run.event = 'push';
+  if (reason === 'closed PR') pull.state = 'closed';
+  if (reason === 'superseded head') pull.head.sha = 'c'.repeat(40);
+  if (reason === 'other branch') pull.head.ref = 'other';
+  if (reason === 'other fork') pull.head.repo.full_name = 'other/studio';
+  if (reason === 'other base') pull.base.ref = 'release';
+  if (reason === 'other repository') pull.base.repo.full_name = 'other/studio';
+  expect(advisoryTarget(run, 'blygger/blygger-studio', [pull])).toBeUndefined();
+});
+it('refuses an ambiguous completed run rather than selecting an unrelated PR', () => {
+  expect(() => advisoryTarget(checkRun(), 'blygger/blygger-studio', [openPull(), { ...openPull(), number: 217 }])).toThrow('more than one');
+});
+for (const field of ['head', 'base', 'number'] as const) it('rejects invalid advisory ' + field + ' metadata', () => {
+  const run = checkRun(), pull = openPull();
+  if (field === 'head') run.head_sha = 'not-a-commit';
+  if (field === 'base') pull.base.sha = 'not-a-commit';
+  if (field === 'number') pull.number = 0;
+  expect(() => advisoryTarget(run, 'blygger/blygger-studio', [pull])).toThrow('valid');
 });

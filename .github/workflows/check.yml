@@ -86,7 +86,7 @@ jobs:
       - if: ${{ !cancelled() && steps.first-worker-shard.outcome != 'skipped' }}
         run: bash scripts/check-ram-tmp.sh npm --ignore-scripts test -- --config=vitest.ci-worker.config.ts --maxWorkers=2 --shard=2/3
   check:
-    needs: [source-check, release-package, pr-gaps, publish-oracles, scope]
+    needs: [source-check, release-package, publish-oracles, scope]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -95,7 +95,6 @@ jobs:
         env:
           SOURCE_RESULT: ${{ needs.source-check.result }}
           UPGRADE_RESULT: ${{ needs.release-package.outputs.upgrade }}
-          PR_GAPS_RESULT: ${{ needs.pr-gaps.result }}
           PUBLISH_RESULT: ${{ needs.publish-oracles.result }}
           SCOPE_RESULT: ${{ needs.scope.result }}
           BROWSER_EXPECTED: ${{ needs.scope.outputs.e2e }}
@@ -103,7 +102,6 @@ jobs:
           test "$SOURCE_RESULT" = success
           test "$UPGRADE_RESULT" = success
           test "$SCOPE_RESULT" = success
-          test "$PR_GAPS_RESULT" = success || test "$PR_GAPS_RESULT" = skipped
           test "$PUBLISH_RESULT" = success || { test "$BROWSER_EXPECTED" = false && test "$PUBLISH_RESULT" = skipped; }
   worker-tests:
     # Start this shard after the browser job so formatting can use an early runner.
@@ -418,14 +416,11 @@ jobs:
       MUTATION_SUITE: ${{ matrix.suite }}
     steps: *mutation-steps
 
-  # #188 starts with warning-level gaps. Integrity and baseline failures block;
-  # no existing required lane or complete formatting aggregate is replaced.
-  pr-gap-plan:
-    if: github.event_name == 'pull_request'
+  publish-oracles:
+    # Reserve an early runner before the formatting matrix claims the queue.
+    # Reuse the scope function locally without waiting for the separate job.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -434,89 +429,17 @@ jobs:
         with:
           node-version: 22.18.0
           cache: npm
-      - run: npm ci --legacy-peer-deps
-      - id: plan
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: node --import tsx scripts/pr-oracle-gaps.ts plan "$PR_BASE" build/pr-gap-plan.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pr-gap-${{ github.run_attempt }}-plan
-          path: build/pr-gap-plan.json
-          if-no-files-found: error
-
-  pr-gap-shards:
-    needs: pr-gap-plan
-    if: needs.pr-gap-plan.result == 'success' && needs.pr-gap-plan.outputs.matrix != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.pr-gap-plan.outputs.matrix) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.runtime == 'studio' && '24.19.0' || '22.18.0' }}
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      - if: matrix.runtime == 'formatting'
+      - id: scope
+        run: node scripts/ci-scope.ts "${{ github.event_name }}" "${{ github.base_ref }}"
+      - if: steps.scope.outputs.e2e == 'true'
+        run: npm ci --legacy-peer-deps
+      - if: steps.scope.outputs.e2e == 'true'
         uses: ./.github/actions/install-chromium
-      - uses: actions/download-artifact@v4
-        with:
-          name: pr-gap-${{ github.run_attempt }}-plan
-          path: build/
-      - env:
-          PR_GAP_SHARD: ${{ matrix.id }}
-        run: bash scripts/check-ram-tmp.sh node --import tsx scripts/pr-oracle-gaps.ts run build/pr-gap-plan.json "$PR_GAP_SHARD" "build/pr-gap-$PR_GAP_SHARD"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pr-gap-${{ github.run_attempt }}-${{ matrix.id }}
-          path: build/pr-gap-${{ matrix.id }}/
-          if-no-files-found: error
-
-  pr-gaps:
-    needs: [pr-gap-plan, pr-gap-shards]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.18.0
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      - name: Require successful planning and all selected shards
-        env:
-          PLAN_RESULT: ${{ needs.pr-gap-plan.result }}
-          SHARD_RESULT: ${{ needs.pr-gap-shards.result }}
-          MATRIX: ${{ needs.pr-gap-plan.outputs.matrix }}
-        run: test "$PLAN_RESULT" = success && { test "$SHARD_RESULT" = success || { test "$MATRIX" = '[]' && test "$SHARD_RESULT" = skipped; }; }
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: pr-gap-${{ github.run_attempt }}-*
-          path: build/pr-gap-evidence/
-      - run: node --import tsx scripts/pr-oracle-gaps.ts aggregate build/pr-gap-evidence/pr-gap-${{ github.run_attempt }}-plan/pr-gap-plan.json build/pr-gap-evidence
-
-  publish-oracles:
-    needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.e2e == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.18.0
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      - uses: ./.github/actions/install-chromium
       - name: Allocate capture output under the OS temporary directory
+        if: steps.scope.outputs.e2e == 'true'
         run: echo "PUBLISH_ORACLE_OUT=$(mktemp -d)" >> "$GITHUB_ENV"
       - name: Run both complete publish browser baseline passes
+        if: steps.scope.outputs.e2e == 'true'
         run: npm run test:oracles:browser:publish -- --baseline-only --out "$PUBLISH_ORACLE_OUT"
       - uses: actions/upload-artifact@v4
         if: ${{ always() && env.PUBLISH_ORACLE_OUT != '' }}

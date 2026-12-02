@@ -5,7 +5,28 @@ The fork's origin/main was `9296b14`; it did not contain the reported oracles.
 The user approved the upstream base. Existing Check lanes and the complete formatting aggregate stay
 in place. OAuth and dependency workflow policy remains with the dependency lane.
 
-## PR mutation selection (#188)
+## Optional PR mutation reports (#188)
+
+PR mutation checks run in the separate `PR mutation report` workflow after a
+successful PR Check completes. They do not delay or determine Check or Release.
+Kyle Mathews approved this change on 2026-12-01 to target required CI below
+15 minutes. The publish browser baseline remains required. No timing claim
+replaces measurement of the updated Check run.
+
+The completion trigger becomes active when its workflow reaches the default
+branch. It resolves the current open PR from the checked run's fork and branch,
+including fork runs whose event payload has no PR list. Closed PRs and heads
+superseded since Check are not run. Each report names its PR and exact head.
+The separate run uses read-only repository permissions and read-only shared
+caches, with no secrets or persisted checkout credentials. At most two mutation
+shards run together, limiting interference with other Check runs.
+
+The first published Check passed in 23m49s, including runner queues. Its publish
+baseline occupied 13m51s and started nine minutes after the run was created.
+The publish job now reserves an initial runner and computes the existing scope
+locally, so it can overlap other checks before the formatting matrix fills the
+queue. Both full passes and their comparisons remain unchanged. The subsequent
+hosted run must establish whether this reaches the 15-minute target.
 
 `pr-oracle-gaps.ts` computes the merge base and added-side diff ranges. It uses
 `analyze()` and TypeScript-resolved ownership from the installed oracle pin,
@@ -26,7 +47,7 @@ sources supplied by its browser bridge. They are not ownership warnings.
 The existing authored browser campaigns remain separate.
 
 The plan names every selected ID and owner. Receipts bind to the plan digest,
-checkout commit and run attempt. The aggregate rejects missing, duplicate, extra or stale
+checkout commit and run attempt. The optional aggregate rejects missing, duplicate, extra or stale
 shards, missing or extra mutant IDs, failed or skipped owner baselines,
 nondeterminism, provisional results, timeouts and setup failures. A nonzero
 runner exit remains a failure, including cleanup errors. Capture output is
@@ -45,11 +66,13 @@ Selection and enforcement have different consequences:
   same probe selects 158 runtime executions in eight shards. Arrow and nested
   initializers are included even when they start after column zero. Deletion-only
   hunks remain explicit review warnings; removed code has no current sites.
-- The user chose warning-level gap and ownership enforcement. Execution integrity blocks.
+- The user chose warning-level gap and ownership enforcement. Execution integrity
+  failures make the optional workflow fail, but do not block Check or Release.
   Blocking survivors would prevent new unprotected behavior but also block on
   existing gaps in touched units. Blocking every ownership warning would also
   block module/import lines and newly unowned code. Neither stricter policy is
-  silently adopted here.
+  silently adopted here. The original implementation made execution integrity
+  block Check; the later optional-workflow decision supersedes that policy.
 
 Probe against the 0.73.1 hopper change (`aa84919...956dee3`): 61 Worker
 sites across three shards and one Studio site, plus explicit ownership warnings.
