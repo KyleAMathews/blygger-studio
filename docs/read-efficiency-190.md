@@ -1373,3 +1373,9 @@ and `26df878ec661` pass 15 and 16 baseline checks twice, respectively, then
 reject their selected controls with zero gaps or nondeterminism. These are
 two-control transport checks, not a new full mutation audit. Typed lint and
 the Worker TypeScript project pass. Hosted CI must check the follow-up commit.
+
+The next hosted run passes the body counters and all six search controls. It
+then finds the same stale continuation anchor in the native Worker capture
+check. That final copy now targets the current source. The existing single
+control passes and rejects the captured pagination replay at the complete-walk
+law. Application code and assertions remain unchanged.
