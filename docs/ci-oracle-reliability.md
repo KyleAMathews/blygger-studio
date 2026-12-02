@@ -20,6 +20,9 @@ superseded since Check are not run. Each report names its PR and exact head.
 The separate run uses read-only repository permissions and read-only shared
 caches, with no secrets or persisted checkout credentials. At most two mutation
 shards run together, limiting interference with other Check runs.
+Every job checks the runner's effective cache mode before any PR code executes.
+The fork checkouts explicitly opt in to `actions/checkout`'s guarded operation
+under those reduced permissions. The metadata checkout keeps its default guard.
 
 The first published Check passed in 23m49s, including runner queues. Its publish
 baseline occupied 13m51s and started nine minutes after the run was created.
