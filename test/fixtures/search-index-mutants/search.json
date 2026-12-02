@@ -42,8 +42,8 @@
   {
     "id": "review-repeated-search-query",
     "source": "src/cursor-page.ts",
-    "find": "    const rows = (await db.prepare(sql)",
-    "replace": "    await db.prepare(sql).bind(...(source.binds ?? []), ...(ranges?.flatMap(range => range.binds) ?? []), limit + 1).all<Row>();\n    const rows = (await db.prepare(sql)",
+    "find": "    const rows = (await db.prepare(sql + (skip ? ' OFFSET ?' : ''))",
+    "replace": "    await db.prepare(sql + (skip ? ' OFFSET ?' : '')).bind(...(source.binds ?? []), ...(ranges?.flatMap(range => range.binds) ?? []), limit + 1, ...(skip ? [skip] : [])).all<Row>();\n    const rows = (await db.prepare(sql + (skip ? ' OFFSET ?' : ''))",
     "intent": "Repeat every full search source query while returning identical rows; all work must still count.",
     "author": "Independent oracle review"
   }

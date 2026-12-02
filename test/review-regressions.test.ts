@@ -11,6 +11,7 @@ import { makeApp } from "../src/index.ts";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { createSubscription, createHopper, addHopperItem, upsertL0Item } from "../src/importer/store.ts";
 import type { Env } from "../src/types.ts";
+import { measureD1 } from "../test-oracles/d1-work.ts";
 
 const request = (cookie: string, path: string) => SELF.fetch(BASE + path, { headers: { cookie } });
 
@@ -132,25 +133,14 @@ describe("external review regressions", () => {
       await upsertL0Item(env.DB, sub.id, String(i), { version: 1, contentMd: "Preview", contentHash: "hash", observedAt: "2026-09-30T00:00:00Z", contentHtml: "<p>Preview</p>", created: "2026-09-30T00:00:00Z", updated: "2026-09-30T00:00:00Z" });
       await addHopperItem(env.DB, hopper.id, sub.id, String(i));
     }
-    let fetched = 0;
-    const db = new Proxy(env.DB, { get(target, key) {
-      if (key === "prepare") return (sql: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement => new Proxy(stmt, { get(statement, method) {
-          if (method === "bind") return (...args: Parameters<D1PreparedStatement["bind"]>) => wrap(statement.bind(...args));
-          if (method === "all") return async () => { const result = await statement.all(); if (/SELECT \* FROM imported_items/i.test(sql)) fetched += result.results.length; return result; };
-          const value = Reflect.get(statement, method); return typeof value === "function" ? value.bind(statement) : value;
-        } });
-        return wrap(target.prepare(sql));
-      };
-      const value = Reflect.get(target, key); return typeof value === "function" ? value.bind(target) : value;
-    } });
+    const meter = measureD1(env.DB);
     const ctx = createExecutionContext();
-    const response = await makeApp("/blyg").fetch(new Request(BASE + `/blyg/api/hoppers/${hopper.id}/memberships?limit=3`, { headers: { cookie } }), { ...env, DB: db } as Env, ctx);
+    const response = await makeApp("/blyg").fetch(new Request(BASE + `/blyg/api/hoppers/${hopper.id}/memberships?limit=3`, { headers: { cookie } }), { ...env, DB: meter.db } as Env, ctx);
     await waitOnExecutionContext(ctx);
     expect(response.status).toBe(200);
     const page = await response.json<any>(); expect(page.items).toHaveLength(3); expect(page.items.every((row: any) => row.item !== null)).toBe(true);
     expect((await apiJson(cookie, 'GET', `/blyg/api/hoppers/${hopper.id}`)).json.total).toBe(8);
-    expect(fetched).toBe(3);
+    expect(meter.statements.filter(row => /SELECT \* FROM imported_items/i.test(row.sql)).reduce((total, row) => total + row.returned, 0)).toBe(3);
   });
 
   it("R12 returns only the requested signal slice from D1", async () => {

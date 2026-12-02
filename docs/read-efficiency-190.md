@@ -1358,3 +1358,18 @@ receives a law kill and both title alternatives remain recognized choices,
 with zero gaps or nondeterminism. The final ordinary API runs pass 39 tests
 in nine existing files. All three TypeScript projects, oracle lint, registry
 accounting and diff whitespace checks pass.
+
+### Hosted CI test-hook follow-up
+
+The first Check on `af9c277` found two ordinary body-read counters that observed
+`all()` but missed the new native batches. They now use the existing D1 meter.
+The exact three-body hopper bound and six-body two-page bound remain unchanged;
+all 16 tests in the two affected files pass. Application source is unchanged.
+
+Two existing mutation controls also needed current source anchors: ignored
+continuation ranges and a duplicated full search query. Their faults remain
+unchanged, including offset bindings. Focused supported receipts `505c9182bc5f`
+and `26df878ec661` pass 15 and 16 baseline checks twice, respectively, then
+reject their selected controls with zero gaps or nondeterminism. These are
+two-control transport checks, not a new full mutation audit. Typed lint and
+the Worker TypeScript project pass. Hosted CI must check the follow-up commit.
