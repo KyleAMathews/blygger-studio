@@ -67,10 +67,10 @@ for (const flaw of ['missing', 'duplicate', 'extra', 'stale', 'incomplete report
 });
 
 const checkRun = () => ({ name: 'Check', event: 'pull_request', conclusion: 'success', head_sha: 'a'.repeat(40), head_branch: 'repair', head_repository: { full_name: 'contributor/studio' } });
-const openPull = () => ({ number: 216, state: 'open', head: { sha: 'a'.repeat(40), ref: 'repair', repo: { full_name: 'contributor/studio' } }, base: { sha: 'b'.repeat(40), ref: 'main', repo: { full_name: 'blygger/blygger-studio' } } });
+const openPull = () => ({ number: 216, state: 'open', merge_commit_sha: 'c'.repeat(40), head: { sha: 'a'.repeat(40), ref: 'repair', repo: { full_name: 'contributor/studio' } }, base: { sha: 'b'.repeat(40), ref: 'main', repo: { full_name: 'blygger/blygger-studio' } } });
 it('resolves a fork PR with an exact checked head when the run payload names no PRs', () => {
   const run = { ...checkRun(), pull_requests: [] };
-  expect(advisoryTarget(run, 'blygger/blygger-studio', [openPull()])).toEqual({ head: 'a'.repeat(40), base: 'b'.repeat(40), pr: 216 });
+  expect(advisoryTarget(run, 'blygger/blygger-studio', [openPull()])).toEqual({ head: 'a'.repeat(40), base: 'b'.repeat(40), merge: 'c'.repeat(40), pr: 216 });
 });
 for (const reason of ['failed Check', 'cancelled Check', 'other workflow', 'main push', 'closed PR', 'superseded head', 'other branch', 'other fork', 'other base', 'other repository'] as const) it('does not start an optional campaign for ' + reason, () => {
   const run = checkRun(), pull = openPull();
@@ -89,10 +89,14 @@ for (const reason of ['failed Check', 'cancelled Check', 'other workflow', 'main
 it('refuses an ambiguous completed run rather than selecting an unrelated PR', () => {
   expect(() => advisoryTarget(checkRun(), 'blygger/blygger-studio', [openPull(), { ...openPull(), number: 217 }])).toThrow('more than one');
 });
-for (const field of ['head', 'base', 'number'] as const) it('rejects invalid advisory ' + field + ' metadata', () => {
+for (const field of ['head', 'base', 'number', 'merge'] as const) it('rejects invalid advisory ' + field + ' metadata', () => {
   const run = checkRun(), pull = openPull();
   if (field === 'head') run.head_sha = 'not-a-commit';
   if (field === 'base') pull.base.sha = 'not-a-commit';
   if (field === 'number') pull.number = 0;
+  if (field === 'merge') pull.merge_commit_sha = '';
   expect(() => advisoryTarget(run, 'blygger/blygger-studio', [pull])).toThrow('valid');
+});
+it('refuses an unavailable merge rather than silently testing the raw head', () => {
+  expect(() => advisoryTarget(checkRun(), 'blygger/blygger-studio', [{ ...openPull(), merge_commit_sha: null }])).toThrow('merge commit');
 });

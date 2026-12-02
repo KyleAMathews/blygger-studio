@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 type Run = { name: string; event: string; conclusion: string; head_sha: string; head_branch: string; head_repository: { full_name: string } };
-type Pull = { number: number; state: string; head: { sha: string; ref: string; repo: { full_name: string } | null }; base: { sha: string; ref: string; repo: { full_name: string } } };
+type Pull = { number: number; state: string; merge_commit_sha: string | null; head: { sha: string; ref: string; repo: { full_name: string } | null }; base: { sha: string; ref: string; repo: { full_name: string } } };
 const sha = (value: string) => /^[a-f0-9]{40}$/.test(value);
 
 export function advisoryTarget(run: Run, repository: string, pulls: Pull[]) {
@@ -18,7 +18,8 @@ export function advisoryTarget(run: Run, repository: string, pulls: Pull[]) {
   if (!current.length) return;
   const pull = current[0]!;
   if (!Number.isSafeInteger(pull.number) || pull.number <= 0 || !sha(pull.base.sha)) throw new Error('PR has an invalid number or base commit');
-  return { head: run.head_sha, base: pull.base.sha, pr: pull.number };
+  if (!pull.merge_commit_sha || !sha(pull.merge_commit_sha)) throw new Error('PR has no valid merge commit');
+  return { head: run.head_sha, base: pull.base.sha, merge: pull.merge_commit_sha, pr: pull.number };
 }
 
 if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? '')).href) {

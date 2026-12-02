@@ -16,11 +16,15 @@ replaces measurement of the updated Check run.
 The completion trigger becomes active when its workflow reaches the default
 branch. It resolves the current open PR from the checked run's fork and branch,
 including fork runs whose event payload has no PR list. Closed PRs and heads
-superseded since Check are not run. Each report names its PR and exact head.
+superseded since Check are not run. Each report names its PR head and the tested
+merge commit. The merge includes the current base's planner even when the PR
+branch predates it. Before running any PR code, the workflow verifies both merge
+parents against the resolved base and the exact head that passed Check. A base
+that advanced since Check gets fresh mutation baselines, not reused Check proof.
 The separate run uses read-only repository permissions and read-only shared
 caches, with no secrets or persisted checkout credentials. At most two mutation
 shards run together, limiting interference with other Check runs.
-Every job checks the runner's effective cache mode before any PR code executes.
+GitHub enforces read-only cache tokens through the workflow's `cache-mode`.
 The fork checkouts explicitly opt in to `actions/checkout`'s guarded operation
 under those reduced permissions. The metadata checkout keeps its default guard.
 
