@@ -22,6 +22,7 @@ not have its own repo until session 26.
 
 ## 0.75.1 — Update only changed Reading positions
 
+- Saved (the shelf) keeps private items in their places when a restricted token saves it, and the save's reply matches what was stored, even if an item turns private during the save. References to unsubscribed or unavailable items are dropped before positions are assigned (#214). The API documentation now states the 1,000-entry shelf ceiling.
 - Complete Reading walks for long imported IDs with bounded continuations. Scalar lookups respect D1's parameter limit and keep repeated Agentic references from duplicating burst parts.
 
 Reading updates only the saved positions that changed instead of replacing the
