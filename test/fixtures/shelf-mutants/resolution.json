@@ -1,0 +1,18 @@
+[
+  {
+    "id": "shelf-admits-withdrawn-reference",
+    "source": "src/shelf.ts",
+    "find": "AND i.status != 'withdrawn'",
+    "replace": "AND 1 = 1",
+    "intent": "Keep withdrawn own references instead of quietly dropping them before rank allocation and storage.",
+    "author": "external-review neighboring resolution control"
+  },
+  {
+    "id": "shelf-drops-retained-tombstone",
+    "source": "src/shelf.ts",
+    "find": "(m.state = 'current' OR m.pinned_version_retained IS NOT NULL)",
+    "replace": "(m.state = 'current')",
+    "intent": "Drop a held imported tombstone with a retained pin, violating the positive resolution neighbor.",
+    "author": "external-review neighboring resolution control"
+  }
+]

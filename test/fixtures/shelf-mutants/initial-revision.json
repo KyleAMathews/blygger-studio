@@ -1,0 +1,8 @@
+{
+  "id": "shelf-refuses-first-save",
+  "source": "src/shelf.ts",
+  "find": "export async function replaceShelf(db: D1Database, entries: readonly ShelfEntry[], expectedRevision: number): Promise<Shelf | undefined> {",
+  "replace": "export async function replaceShelf(db: D1Database, entries: readonly ShelfEntry[], expectedRevision: number): Promise<Shelf | undefined> {\n  if (expectedRevision === 0) return undefined;",
+  "intent": "Refuse a legal first save at revision zero while leaving existing stale-zero conflicts unchanged.",
+  "author": "prep-pr independent code review"
+}

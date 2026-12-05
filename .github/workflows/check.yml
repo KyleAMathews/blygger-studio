@@ -198,6 +198,20 @@ jobs:
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:contracts
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:search
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:runtime
+      - name: Verify shelf laws and every authored shelf control
+        id: shelf-oracles
+        run: npm run test:oracles:shelf
+      - name: Preserve shelf oracle evidence
+        if: ${{ always() && steps.shelf-oracles.outputs.report_path != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shelf-oracle-evidence
+          path: |
+            ${{ steps.shelf-oracles.outputs.report_path }}/results.json
+            ${{ steps.shelf-oracles.outputs.report_path }}/summary.md
+            ${{ steps.shelf-oracles.outputs.report_path }}/stream.log
+            ${{ steps.shelf-oracles.outputs.report_path }}/test-output.log
+          if-no-files-found: error
   worker-oracle-baseline:
     runs-on: ubuntu-latest
     timeout-minutes: 35

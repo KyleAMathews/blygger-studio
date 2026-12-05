@@ -68,6 +68,7 @@ export const workerOracleProperties = [
   "private-scope-taint",
   "private-scope-publish-block",
   "private-scope-shelf",
+  "shelf-visibility-atomicity",
   "agentic-digest",
   "agentic-mentions",
   "agentic-new-blygs",

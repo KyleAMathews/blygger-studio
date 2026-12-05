@@ -41,16 +41,14 @@ export interface ShelfEntry { sub: string; remoteId: string }
 export interface Shelf { entries: ShelfEntry[]; revision: number }
 
 const REVISION = 'COALESCE((SELECT revision FROM shelf_revision WHERE id = 1), 0)';
-// Whether (subscription_id, remote_id) — bound as ?1, ?2 — names an item that resolves.
-const RESOLVES = `((?1 = '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM items WHERE id = ?2 AND status != 'withdrawn'))
-  OR (?1 != '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM imported_items WHERE subscription_id = ?1 AND remote_id = ?2
-    AND (state = 'current' OR pinned_version_retained IS NOT NULL))))`;
+// One resolution rule for reading, premerge slot allocation and atomic writes.
+const resolvesSql = (sub: string, id: string) => `(((${sub}) = '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM items i WHERE i.id = (${id}) AND i.status != 'withdrawn'))
+  OR ((${sub}) != '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM imported_items m JOIN subscriptions u ON u.id = m.subscription_id WHERE m.subscription_id = (${sub}) AND m.remote_id = (${id})
+    AND (m.state = 'current' OR m.pinned_version_retained IS NOT NULL))))`;
 
 const readStatements = (db: D1Database) => [
   db.prepare(`SELECT s.subscription_id, s.remote_id FROM shelf s
-    LEFT JOIN items i ON s.subscription_id = '${OWN_SUBSCRIPTION}' AND i.id = s.remote_id
-    LEFT JOIN imported_items m ON s.subscription_id != '${OWN_SUBSCRIPTION}' AND m.subscription_id = s.subscription_id AND m.remote_id = s.remote_id
-    WHERE (i.id IS NOT NULL AND i.status != 'withdrawn') OR (m.remote_id IS NOT NULL AND (m.state = 'current' OR m.pinned_version_retained IS NOT NULL))
+    WHERE ${resolvesSql('s.subscription_id', 's.remote_id')}
     ORDER BY s.position, s.subscription_id, s.remote_id`),
   db.prepare(`SELECT ${REVISION} AS revision`),
 ];
@@ -69,13 +67,23 @@ export function unique(entries: readonly ShelfEntry[]): ShelfEntry[] {
   return [...new Map(entries.map(entry => [JSON.stringify([entry.sub, entry.remoteId]), entry])).values()];
 }
 
+/** Resolving references in caller order, before they receive visible slots. */
+export async function resolveShelfEntries(db: D1Database, entries: readonly ShelfEntry[]): Promise<ShelfEntry[]> {
+  if (!entries.length) return [];
+  const { results } = await db.prepare(`SELECT json_extract(e.value, '$.sub') AS subscription_id, json_extract(e.value, '$.remoteId') AS remote_id
+    FROM json_each(?) e
+    WHERE ${resolvesSql("json_extract(e.value, '$.sub')", "json_extract(e.value, '$.remoteId')")}
+    ORDER BY CAST(e.key AS INTEGER)`).bind(JSON.stringify(entries)).all<{ subscription_id: string; remote_id: string }>();
+  return results.map(row => ({ sub: row.subscription_id, remoteId: row.remote_id }));
+}
+
 /** Replace the list in one transaction. Undefined when expectedRevision is stale. */
 export async function replaceShelf(db: D1Database, entries: readonly ShelfEntry[], expectedRevision: number): Promise<Shelf | undefined> {
   const guard = ` AND ${REVISION} = ?3`;
   const statements = [
     db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision),
     ...unique(entries).slice(0, SHELF_MAX).map(({ sub, remoteId }, position) => db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)
-      SELECT ?1, ?2, ?4 WHERE ${RESOLVES}${guard}`).bind(sub, remoteId, expectedRevision, position)),
+      SELECT ?1, ?2, ?4 WHERE ${resolvesSql('?1', '?2')}${guard}`).bind(sub, remoteId, expectedRevision, position)),
     db.prepare(`INSERT INTO shelf_revision(id, revision) SELECT 1, ${REVISION} + 1 WHERE 1 AND ${REVISION} = ?
       ON CONFLICT(id) DO UPDATE SET revision = excluded.revision`).bind(expectedRevision),
   ];
