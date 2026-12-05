@@ -24,7 +24,7 @@ try {
     name: 'Worker/D1 pagination captured replay',
     test: 'test/pagination.oracle.test.ts', pattern: 'random seed: generated$',
     checkpoint: 'page', law: 'complete walk',
-    changes: [{ file: 'src/cursor-page.ts', from: 'const ranges = cursor ? afterRanges(source.order, cursor.after) : null;', to: 'const ranges = null;' }],
+    changes: [{ file: 'src/cursor-page.ts', from: 'const ranges = cursor?.after ? afterRanges(source.order, cursor.after) : null;', to: 'const ranges = ((): ReturnType<typeof afterRanges> | null => null)();' }],
     replay: { property: 'pagination', seed: 20261001 },
   }, 'worker-runtime');
 } finally { rmSync(temporary, { recursive: true, force: true }); }

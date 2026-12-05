@@ -1,3 +1,4 @@
+import { tupleRead } from './d1-tuples.ts';
 // The owner's interaction log (migration 0019, 0.25.0): a private, append-only
 // record of what the owner did with other people's items — thumbs, hopper
 // membership, and the publishes that reference them (stubs, forks, quotes).
@@ -133,16 +134,12 @@ export interface InteractionView extends InteractionRow {
 
 /** Labels from the local import of each target, when we still hold one. */
 export async function withLabels<T extends { origin: string; remote_id: string }>(db: D1Database, rows: T[]): Promise<(T & { subscription_id: string | null; label: string | null })[]> {
-  if (!rows.length) return [];
-  const pairs = JSON.stringify([...new Map(rows.map((r) => [JSON.stringify([r.origin, r.remote_id]), { origin: r.origin, id: r.remote_id }])).values()]);
-  const held = await db
-    .prepare(
-      `SELECT s.origin, ii.remote_id, ii.subscription_id, ii.content_html FROM json_each(?) p
-       JOIN subscriptions s ON rtrim(s.origin, '/') = rtrim(json_extract(p.value, '$.origin'), '/') AND s.hopper_feed IS NULL
-       JOIN imported_items ii ON ii.subscription_id = s.id AND ii.remote_id = json_extract(p.value, '$.id')`,
-    )
-    .bind(pairs)
-    .all<{ origin: string; remote_id: string; subscription_id: string; content_html: string }>();
+  const pairs = rows.map((r): [string, string] => [r.origin, r.remote_id]);
+  const held = await tupleRead<{ origin: string; remote_id: string; subscription_id: string; content_html: string }>(db, pairs, values =>
+    `WITH pairs(origin, id) AS ${values}
+     SELECT s.origin, ii.remote_id, ii.subscription_id, ii.content_html FROM pairs p
+     JOIN subscriptions s ON rtrim(s.origin, '/') = rtrim(p.origin, '/') AND s.hopper_feed IS NULL
+     JOIN imported_items ii ON ii.subscription_id = s.id AND ii.remote_id = p.id`);
   const byKey = new Map(held.results.map((h) => [JSON.stringify([h.origin.replace(/\/+$/, ""), h.remote_id]), h]));
   return rows.map((r) => {
     const h = byKey.get(JSON.stringify([r.origin.replace(/\/+$/, ""), r.remote_id]));

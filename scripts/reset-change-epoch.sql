@@ -3,4 +3,5 @@
 INSERT INTO change_state(id) VALUES(1)
 ON CONFLICT(id) DO UPDATE SET epoch=excluded.epoch,
   items=0, reading=0, subscriptions=0, hoppers=0, signals=0, settings=0, feed=0,
-  mentions=0, responses=0;
+  mentions=0, responses=0, interactions=0, browse=0, shelf=0, marks=0,
+  imports=0, hopper_catalog=0, imported_memberships=0, imported_signals=0, thumb_labels=0;

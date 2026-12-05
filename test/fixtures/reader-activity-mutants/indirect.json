@@ -1,0 +1,122 @@
+[
+  {
+    "id": "interactions-restores-reading",
+    "source": "src/read-api.ts",
+    "find": "name: 'interactions', filters: [query.kind ?? null, query.id ?? null, query.at ?? null], domains: ['interactions', 'imports', 'subscriptions']",
+    "replace": "name: 'interactions', filters: [query.kind ?? null, query.id ?? null, query.at ?? null], domains: ['interactions', 'reading', 'subscriptions']",
+    "intent": "Restore the original unrelated private-history cursor expiry.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "interactions-loses-imports",
+    "source": "src/read-api.ts",
+    "find": "name: 'interactions', filters: [query.kind ?? null, query.id ?? null, query.at ?? null], domains: ['interactions', 'imports', 'subscriptions']",
+    "replace": "name: 'interactions', filters: [query.kind ?? null, query.id ?? null, query.at ?? null], domains: ['interactions', 'subscriptions']",
+    "intent": "Keep a continuation across a changed imported label.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "thumbs-restores-reading",
+    "source": "src/read-api.ts",
+    "find": "name: 'thumbs', filters: [query.thumb ?? null, query.at ?? null, query.subscriptionId ?? null, query.remoteId ?? null], binds, domains: ['signals', 'thumb_labels', 'subscriptions']",
+    "replace": "name: 'thumbs', filters: [query.thumb ?? null, query.at ?? null, query.subscriptionId ?? null, query.remoteId ?? null], binds, domains: ['signals', 'reading', 'subscriptions']",
+    "intent": "Restore the original unrelated private-history cursor expiry.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "thumbs-loses-imports",
+    "source": "src/read-api.ts",
+    "find": "name: 'thumbs', filters: [query.thumb ?? null, query.at ?? null, query.subscriptionId ?? null, query.remoteId ?? null], binds, domains: ['signals', 'thumb_labels', 'subscriptions']",
+    "replace": "name: 'thumbs', filters: [query.thumb ?? null, query.at ?? null, query.subscriptionId ?? null, query.remoteId ?? null], binds, domains: ['signals', 'subscriptions']",
+    "intent": "Keep a continuation across a changed imported label.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "thumbs-restores-unreferenced-imports",
+    "source": "src/read-api.ts",
+    "find": "domains: ['signals', 'thumb_labels', 'subscriptions']",
+    "replace": "domains: ['signals', 'imports', 'subscriptions']",
+    "intent": "Expire a thumb continuation after editing an import with no thumb.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "search-restores-reading",
+    "source": "src/read-api.ts",
+    "find": "name: 'search', filters: [words, source, sub ?? null, order, drafts, withPrivate], domains: ownSource ? importedSource ? ['items', 'imports', 'subscriptions'] : ['items'] : importedSource ? ['imports', 'subscriptions'] : [],",
+    "replace": "name: 'search', filters: [words, source, sub ?? null, order, drafts, withPrivate], domains: ['items', 'reading', 'subscriptions'],",
+    "intent": "Restore original private-history and own-item expiry in imported search.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "search-loses-imports",
+    "source": "src/read-api.ts",
+    "find": "name: 'search', filters: [words, source, sub ?? null, order, drafts, withPrivate], domains: ownSource ? importedSource ? ['items', 'imports', 'subscriptions'] : ['items'] : importedSource ? ['imports', 'subscriptions'] : [],",
+    "replace": "name: 'search', filters: [words, source, sub ?? null, order, drafts, withPrivate], domains: ownSource ? importedSource ? ['items', 'subscriptions'] : ['items'] : importedSource ? ['subscriptions'] : [],",
+    "intent": "Keep a search continuation across a changed imported excerpt.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "search-sub-retains-items",
+    "source": "src/read-api.ts",
+    "find": "name: 'search', filters: [words, source, sub ?? null, order, drafts, withPrivate], domains: ownSource ? importedSource ? ['items', 'imports', 'subscriptions'] : ['items'] : importedSource ? ['imports', 'subscriptions'] : [],",
+    "replace": "name: 'search', filters: [words, source, sub ?? null, order, drafts, withPrivate], domains: (ownSource || Boolean(sub)) ? importedSource ? ['items', 'imports', 'subscriptions'] : ['items'] : importedSource ? ['imports', 'subscriptions'] : [],",
+    "intent": "Expire a subscription-only search after an unrelated own item mutation.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "imported-reading-restores-broad-domains",
+    "source": "src/imported-reading.ts",
+    "find": "name: 'reading-imported', domains: ['imports', 'subscriptions', 'imported_signals', 'imported_memberships']",
+    "replace": "name: 'reading-imported', domains: ['reading', 'subscriptions', 'signals', 'hoppers']",
+    "intent": "Restore private-version and catalog-name false expiry.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "imported-reading-loses-imports",
+    "source": "src/imported-reading.ts",
+    "find": "name: 'reading-imported', domains: ['imports', 'subscriptions', 'imported_signals', 'imported_memberships']",
+    "replace": "name: 'reading-imported', domains: ['subscriptions', 'imported_signals', 'imported_memberships']",
+    "intent": "Keep continuation across a changed returned imported body.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "imported-reading-loses-memberships",
+    "source": "src/imported-reading.ts",
+    "find": "name: 'reading-imported', domains: ['imports', 'subscriptions', 'imported_signals', 'imported_memberships']",
+    "replace": "name: 'reading-imported', domains: ['imports', 'subscriptions', 'imported_signals']",
+    "intent": "Keep continuation across a changed returned imported hopper association.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "imported-reading-restores-global-signals",
+    "source": "src/imported-reading.ts",
+    "find": "name: 'reading-imported', domains: ['imports', 'subscriptions', 'imported_signals', 'imported_memberships']",
+    "replace": "name: 'reading-imported', domains: ['imports', 'subscriptions', 'signals', 'imported_memberships']",
+    "intent": "Expire imported continuations for unheld signal edits.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "imported-reading-loses-signals",
+    "source": "src/imported-reading.ts",
+    "find": "name: 'reading-imported', domains: ['imports', 'subscriptions', 'imported_signals', 'imported_memberships']",
+    "replace": "name: 'reading-imported', domains: ['imports', 'subscriptions', 'imported_memberships']",
+    "intent": "Keep continuation across changed returned thumbs.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "catalog-restores-memberships",
+    "source": "src/read-api.ts",
+    "find": "name: 'hoppers', domains: ['hopper_catalog']",
+    "replace": "name: 'hoppers', domains: ['hoppers']",
+    "intent": "Restore unrelated own/imported membership cursor expiry in the catalog.",
+    "author": "Codex affected-operation review 2026-11-30"
+  },
+  {
+    "id": "catalog-loses-catalog",
+    "source": "src/read-api.ts",
+    "find": "name: 'hoppers', domains: ['hopper_catalog']",
+    "replace": "name: 'hoppers', domains: []",
+    "intent": "Keep continuation across a changed returned catalog row.",
+    "author": "Codex affected-operation review 2026-11-30"
+  }
+]

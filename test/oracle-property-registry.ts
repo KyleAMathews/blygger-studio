@@ -2,13 +2,26 @@
  * literal property registration, so an unknown replay cannot silently skip all
  * real properties. Keep this data module free of test registrations. */
 export const workerOracleProperties = [
+  "affected-cursor-interactions",
+  "affected-cursor-thumbs",
+  "affected-cursor-search",
+  "affected-cursor-imported-reading",
+  "affected-cursor-hopper-catalog",
   "reader-history-note-shape",
   "reader-derived-work",
+  "reader-activity-work",
+  "reader-delta-boundaries",
+  "reader-removal-bindings",
+  "reader-removal-scale",
+  "large-key-cursor-receiving",
+  "reader-private-generation",
+  "reader-private-state-atomic",
   "reading-owner-derived-work",
   "reader-cache-validity",
   "reader-cache-publication",
   "reader-pin-cursor",
   "hopper-import-dependencies",
+  "hopper-membership-cursor-dependencies",
   "search-index-source-history",
   "search-index-bounded-work",
   "search-index-backup-restore",
@@ -143,6 +156,9 @@ export const workerOracleProperties = [
 ] as const;
 
 export const studioOracleProperties = [
+  "mutant-project-type-validity",
+  "allowed-observation-classification",
+  "allowed-observation-input-shapes",
   "change-state-counters",
   "batch-contexts-and-failures",
   "batch-reader-cancellation",
@@ -197,5 +213,6 @@ export const studioOracleProperties = [
   "studio-polling-work",
   "studio-read-recovery",
   "studio-read-recovery-cancellation",
-  "studio-read-recovery-representations"
+  "studio-read-recovery-representations",
+  "allowed-evidence-validity"
 ] as const;

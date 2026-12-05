@@ -1,0 +1,130 @@
+[
+  {
+    "id": "reader-rewrites-equal-positions",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "const changed = rows.filter(row => positions.get(key(row)) !== row[3]);",
+    "replace": "const changed = rows.filter(row => { positions.get(key(row)); return true; });",
+    "intent": "Rewrite every position after a relevant input changes even when the computed order is unchanged.",
+    "author": "Codex #190 control"
+  },
+  {
+    "id": "reader-repeats-current-publication",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "AND r.generation IS NOT ?",
+    "replace": "AND (? IS NOT NULL)",
+    "intent": "Let a delayed builder rewrite the current generation receipt after a peer publishes the same inputs.",
+    "author": "Codex read-efficiency control"
+  },
+  {
+    "id": "reader-drops-removals",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "...chunks(removed).map(remove),",
+    "replace": "...chunks((void removed, [])).map(remove),",
+    "intent": "Leave entries from a removed subscription or item in the derived order.",
+    "author": "Codex #190 control"
+  },
+  {
+    "id": "reader-drops-deletion-only-delta",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "...chunks(removed).map(remove),",
+    "replace": "...chunks(changed.length ? removed : []).map(remove),",
+    "intent": "Drop removals when no retained identity changes its dense position.",
+    "author": "Codex review R4 control"
+  },
+  {
+    "id": "reader-collapses-full-identities",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "const key = (row: unknown[]) => JSON.stringify(row.slice(0, 3));\n  const positions = new Map(previous.map(row => [JSON.stringify([row.source, row.sub, row.id]), row.position]));\n  const next = new Set(rows.map(key));\n  const removed = previous.filter(row => !next.has(JSON.stringify([row.source, row.sub, row.id])))",
+    "replace": "const key = (row: unknown[]) => JSON.stringify(row[2]);\n  const positions = new Map(previous.map(row => [JSON.stringify(row.id), row.position]));\n  const next = new Set(rows.map(key));\n  const removed = previous.filter(row => !next.has(JSON.stringify(row.id)))",
+    "intent": "Consistently compare remote IDs alone, collapsing sources and subscriptions.",
+    "author": "Codex review R3 control"
+  },
+  {
+    "id": "reader-loses-missing-state-fence",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "OR c.reading = ?",
+    "replace": "OR (? IS NOT NULL)",
+    "intent": "Allow stale zero-input builders to publish when the ranking state row was absent during a source edit.",
+    "author": "Codex review R1 control"
+  },
+  {
+    "id": "reader-unchunked-removals",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "...chunks(removed).map(remove),",
+    "replace": "remove({ json: JSON.stringify(removed) }),",
+    "intent": "Restore an oversized single D1 binding for a large unsubscribe.",
+    "author": "Codex PR215 review control"
+  },
+  {
+    "id": "reader-fence-uses-live-state",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "(? IS NOT NULL OR c.reading = ?)",
+    "replace": "(? IS NOT NULL OR r.id IS NOT NULL OR c.reading = ?)",
+    "intent": "Forget that preparation started without ranking state after a peer recreates the row and retires its receipt.",
+    "author": "Codex PR215 review neighboring control"
+  },
+  {
+    "id": "reader-chunks-by-count-only",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "if (pending.length && bytes + 1 + size > valueLimit) flush();",
+    "replace": "if (pending.length && (void bytes, void size, pending.length === 500)) flush();",
+    "intent": "Ignore encoded widths and group deletions only by row count.",
+    "author": "Codex PR215 byte-shape control"
+  },
+  {
+    "id": "reader-keeps-escaped-json-row",
+    "source": "src/feeds/reader-order-cache.ts",
+    "find": "encoder.encode(json).length > valueLimit ? { row: pending[0] } : { json }",
+    "replace": "(false && encoder.encode(json).length > valueLimit) ? { row: pending[0] } : { json }",
+    "intent": "Keep a JSON binding when escaping makes one otherwise valid identity exceed the D1 value limit.",
+    "author": "Codex PR215 byte-shape control"
+  },
+  {
+    "id": "reader-oversized-body-json",
+    "source": "src/reading-data.ts",
+    "find": "  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) =>\n    tupleRead<T>(db, rows, values => `${sql} WHERE (${columns.join(',')}) IN ${values}`);\n",
+    "replace": "  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) => {\n    const json = JSON.stringify(rows);\n    return db.prepare(`${sql} WHERE (${columns.join(',')}) IN (SELECT ${columns.map((_, index) => `json_extract(value, '$[${index}]')`).join(',')} FROM json_each(?))`).bind(json).all<T>();\n  };\n",
+    "intent": "Aggregate accepted wide identities into an oversized JSON parameter in the receiving body or placement lookup.",
+    "author": "Codex PR215 receiving control"
+  },
+  {
+    "id": "reader-omits-burst-parts",
+    "source": "src/reading-data.ts",
+    "find": "if (!rules.includes(\"burst\")) return shown;",
+    "replace": "if (true || !rules.includes(\"burst\")) return shown;",
+    "intent": "Omit the enabled burst part identities instead of querying them with valid bindings.",
+    "author": "Codex independent PR215 review control"
+  },
+  {
+    "id": "reader-oversized-burst-json",
+    "source": "src/reading-data.ts",
+    "find": "tupleRead<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>(db, importedThreads, values => `SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items\n      WHERE state = 'current' AND ${isBurst(\"bg_reasons\")}\n        AND (subscription_id, json_extract(bg_detail, '$.thread')) IN ${values}\n      ORDER BY created`)",
+    "replace": "db.prepare(`SELECT subscription_id, remote_id, kind, json_extract(bg_detail, '$.thread') AS thread, content_html FROM imported_items\n      WHERE state = 'current' AND ${isBurst(\"bg_reasons\")}\n        AND (subscription_id, json_extract(bg_detail, '$.thread')) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))\n      ORDER BY created`).bind(JSON.stringify(importedThreads)).all<{ subscription_id: string; remote_id: string; kind: string; thread: string; content_html: string }>()",
+    "intent": "Restore the unbounded imported burst-parts JSON while retaining bounded body and placement lookups.",
+    "author": "Codex independent PR215 review control"
+  },
+  {
+    "id": "reader-ignores-tuple-arity",
+    "source": "src/d1-tuples.ts",
+    "find": "Math.floor(100 / rows[0].length)",
+    "replace": "100",
+    "intent": "Bind up to100 tuples instead of100 cells, exceeding the provider limit for34 placement triples.",
+    "author": "Codex PR215 tuple boundary control"
+  },
+  {
+    "id": "reader-drops-tuple-tail",
+    "source": "src/d1-tuples.ts",
+    "find": "length: Math.ceil(rows.length / size)",
+    "replace": "length: Math.min(1, Math.ceil(rows.length / size))",
+    "intent": "Omit later bounded tuple groups, losing foreground placement values after the33-row boundary.",
+    "author": "Codex PR215 tuple boundary control"
+  },
+  {
+    "id": "reader-json-counts-code-units",
+    "source": "src/reading-data.ts",
+    "find": "  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) =>\n    tupleRead<T>(db, rows, values => `${sql} WHERE (${columns.join(',')}) IN ${values}`);\n",
+    "replace": "  const selectIdentities = <T>(sql: string, columns: string[], rows: readonly IdentityTuple[]) => {\n    const json = JSON.stringify(rows);\n    if (json.length <= 2_000_000) return db.prepare(`${sql} WHERE (${columns.join(',')}) IN (SELECT ${columns.map((_, index) => `json_extract(value, '$[${index}]')`).join(',')} FROM json_each(?))`).bind(json).all<T>();\n    return tupleRead<T>(db, rows, values => `${sql} WHERE (${columns.join(',')}) IN ${values}`);\n  };\n",
+    "intent": "Measure JSON code units instead of UTF-8 bytes, admitting an oversized aggregate of non-ASCII identities.",
+    "author": "Codex PR215 byte-unit control"
+  }
+]

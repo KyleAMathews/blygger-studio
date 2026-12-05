@@ -1,3 +1,4 @@
+import { applyOracleClassifications } from './apply-oracle-classifications.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
@@ -14,6 +15,10 @@ import { browserEngine, browserEngines, browserIsolation, browserLaunchOptions }
 // The package generates histories and judges observations in Node. Production
 // formatting runs in the selected browser, including real React receiving paths.
 const args = process.argv.slice(2);
+const baselineRequested = args.some(arg => arg.replace(/^--/, '').split('=')[0] === 'baseline-only');
+// A planned baseline binds the installed bytes before this entry runs. Its
+// derived runner needs no mutation classifiers, so preserve that exact snapshot.
+if (!baselineRequested) applyOracleClassifications();
 const browserOption = args.indexOf('--browser');
 const engine = browserEngine(browserOption === -1 ? undefined : args[browserOption + 1]);
 if (browserOption !== -1) {
@@ -41,7 +46,6 @@ const receiver = !selected || selected === 'workflows' || selected === 'navigati
 // Default operator scope stays at the three editor helper modules. The authored
 // directory still supplies raw receiver challenges; explicit receiver selections
 // additionally request operator exploration throughout authoring.tsx.
-const baselineRequested = args.some(arg => arg.replace(/^--/, '').split('=')[0] === 'baseline-only');
 const sources = baselineRequested ? (await import('./formatting-baseline-plan.ts')).baselineSources.join(',') : selected === 'links' ? 'src/ui/links.ts' : selected === 'workflows' ? 'src/ui/links.ts,src/ui/authoring.tsx' : selected === 'draft' ? 'src/ui/draft.ts' : selected === 'navigation' ? 'src/ui/draft.ts,src/ui/format-shortcuts.ts,src/ui/authoring.tsx' : selected === 'receivers' || selected === 'session' || selected === 'newline-history' || selected === 'held-newline' ? 'src/ui/format-shortcuts.ts,src/ui/authoring.tsx' : selected ? 'src/ui/format-shortcuts.ts' : 'src/ui/format-shortcuts.ts,src/ui/links.ts,src/ui/draft.ts';
 // Parse the exact final invocation with the installed pin. Its parser accepts
 // inline and bare flag spellings too; a substring scan cannot enforce cold mode.

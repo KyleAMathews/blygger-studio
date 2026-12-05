@@ -2,10 +2,12 @@
  * controls, one per defect class the oracle was written to catch. Node operator
  * switches do not reach Chromium, so each control is rebuilt into the served
  * SPA; this command reports that finite set, not a full source audit. */
+import { applyOracleClassifications } from './apply-oracle-classifications.ts';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+applyOracleClassifications();
 const args = process.argv.slice(2);
 function take(name: string) {
   const index = args.indexOf(name);

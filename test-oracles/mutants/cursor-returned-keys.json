@@ -14,5 +14,21 @@
     "author": "Codex, from confirmed CG-R02 and the approved returned-key law",
     "id": "cursor-projection-erases-selection",
     "intent": "Let destructive projection array edits erase the selected rows before sort-key validation and cursor construction."
+  },
+  {
+    "id": "compact-frame-accepts-bad-header",
+    "source": "src/cursor-page.ts",
+    "find": "value.length !== 6 || value[0] !== 2",
+    "replace": "value.length !== 6 && value[0] !== 2",
+    "intent": "Accept a compact continuation with an unsupported header version or wrong tuple length.",
+    "author": "Codex PR215 receiver gap control"
+  },
+  {
+    "id": "cursor-forgets-unencodable-generation",
+    "source": "src/cursor-page.ts",
+    "find": "if (nextCursor === null) throw new Error('Collection key exceeds cursor bound');",
+    "replace": "if (false && nextCursor === null) throw new Error('Collection key exceeds cursor bound');",
+    "intent": "Return a terminal first page after both envelopes fail to fit, hiding the remaining rows.",
+    "author": "Codex PR215 receiving gap control"
   }
 ]

@@ -44,6 +44,7 @@ import { withOracleCleanup } from '../test/oracle-cleanup.ts';
 import { cursorSqlite } from './cursor-sqlite.ts';
 import type { Key } from './cursor-keyset-model.ts';
 import { readChanges, type ChangeSnapshot } from '../src/changes.ts';
+import { observeWithChoices } from './allowed-observation.ts';
 
 type Row = { id: number; value: Key };
 const source: CursorSource<Row> = { name: 'codec-fixture', domains: ['items'], sql: 'SELECT id,value FROM cursor_codec_fixture', order: [{ column: 'value', direction: 'asc' }, { column: 'id', direction: 'asc' }] };
@@ -101,28 +102,42 @@ oracleProperty({
   model: plan => { const value = continuationKey(plan); return [success(value, [1], 1, true), success(value, [2], 2, false), success(value, [2], 2, false)]; },
   driver: async (plan, observe) => {
     const value = continuationKey(plan), peer = fixture(value);
+    const record = (result: Captured) => {
+      const summary = summarize(result);
+      if (!result.ok || !result.value?.page) { observe('page', summary); return; }
+      const nextCursor = result.value.page.nextCursor, page = { ...summary, nextCursor };
+      if (typeof nextCursor === 'string') observeWithChoices(observe, 'page', page, {
+        law: 'usable typed continuations', authority: 'docs/api.md opaque nextCursor; this law requires bounded usable continuations, not one encoding', fields: [{ path: ['nextCursor'], accepts: 'nonempty-string' }],
+      });
+      else observe('page', page);
+    };
     await withOracleCleanup(async () => {
       const first = await invoke(peer.db, { limit: 1 });
-      observe('page', summarize(first));
+      record(first);
       if (!first.ok || !first.value?.page || typeof first.value.page.nextCursor !== 'string') return;
-      observe('page', summarize(await invoke(peer.db, { cursor: first.value.page.nextCursor, limit: 2 })));
-      observe('page', summarize(await invoke(peer.db, { cursor: token(legacyValue(value)), limit: 2 })));
+      record(await invoke(peer.db, { cursor: first.value.page.nextCursor, limit: 2 }));
+      record(await invoke(peer.db, { cursor: token(legacyValue(value)), limit: 2 }));
       if (typeof value === 'number') observe('reach', 'numeric-key');
       if (value === null) observe('reach', 'null-key');
       if (typeof value === 'string' && value.includes('😀')) observe('reach', 'unicode-key');
-      if (first.value.page.nextCursor.length === 8191) observe('reach', 'near-bound');
-      if (first.value.page.nextCursor.length === 8192) observe('reach', 'exact-bound');
+      if (token(legacyValue(value)).length === 8191) observe('reach', 'near-bound');
+      if (token(legacyValue(value)).length === 8192) observe('reach', 'exact-bound');
     }, [async () => { peer.close(); }]);
   },
   check: (_plan, trace, expected) => {
     const pages = trace.filter(entry => entry.checkpoint === 'page');
-    for (const [index, entry] of pages.entries()) { const mismatch = differs('page', 'usable typed continuations', entry.value, expected[index]); if (mismatch) return mismatch; }
+    for (const [index, entry] of pages.entries()) {
+      const { nextCursor, ...actual } = entry.value as Record<string, unknown>;
+      if ('nextCursor' in (entry.value as object) && (actual.more !== (nextCursor !== null) || nextCursor !== null && (typeof nextCursor !== 'string' || !nextCursor.length || nextCursor.length > 8192 || !/^[A-Za-z0-9_-]+$/.test(nextCursor)))) return differs('page', 'usable typed continuations', entry.value, expected[index]) ?? pass;
+      const mismatch = differs('page', 'usable typed continuations', actual, expected[index]); if (mismatch) return mismatch;
+    }
     return differs('completed pages', 'usable typed continuations', pages.length, expected.length) ?? pass;
   },
   calibrations: [{ name: 'continuation-repeats-first-row', law: 'usable typed continuations', history: { constructed: 'zero-key' }, corrupt: trace => trace.map((entry, index) => entry.checkpoint === 'page' && index === 1 ? { ...entry, value: success(0, [1], 2, false) } : entry) }],
 });
 
-const malformed = ['empty', 'padding', 'whitespace', 'base64', 'utf8', 'json', 'root-null', 'root-number', 'version', 'source', 'generation', 'epoch', 'revisions', 'revision-negative', 'revision-fraction', 'revision-unsafe', 'after', 'after-boolean', 'after-object', 'after-infinite', 'after-length', 'oversized'] as const;
+const malformed = ['empty', 'padding', 'whitespace', 'base64', 'utf8', 'json', 'root-null', 'root-number', 'version', 'source', 'generation', 'epoch', 'revisions', 'revision-negative', 'revision-fraction', 'revision-unsafe', 'after', 'after-boolean', 'after-object', 'after-infinite', 'after-length', 'oversized', 'compact-version', 'compact-extra', 'compact-short', 'compact-skip-negative', 'compact-skip-fraction', 'compact-skip-unsafe', 'compact-skip-string', 'compact-after-object', 'compact-after-length'] as const;
+const compactValue = (value: ReturnType<typeof legacyValue>): unknown[] => [2, value.source, value.generation.epoch, value.generation.revisions, value.after, 0];
 const inputHistories = fc.record({ key, defect: fc.constantFrom(...malformed) });
 type InputHistory = typeof inputHistories extends fc.Arbitrary<infer H> ? H : never;
 function malformedToken(plan: InputHistory, issued: string): string {
@@ -156,20 +171,30 @@ function malformedToken(plan: InputHistory, issued: string): string {
     case 'after-infinite': return rawToken(JSON.stringify({ ...base, after: ['replace-nonfinite', 1] }).replace('"replace-nonfinite"', '1e999'));
     case 'after-length': return token({ ...base, after: [plan.key] });
     case 'oversized': return token({ ...base, after: ['x'.repeat(8192), 1] });
+    case 'compact-version': return token(['2', ...compactValue(base).slice(1)]);
+    case 'compact-extra': return token([...compactValue(base), 0]);
+    case 'compact-short': return token(compactValue(base).slice(0, 5));
+    case 'compact-skip-negative': return token([...compactValue(base).slice(0, 5), -1]);
+    case 'compact-skip-fraction': return token([...compactValue(base).slice(0, 5), 0.5]);
+    case 'compact-skip-unsafe': return token([...compactValue(base).slice(0, 5), 2 ** 53]);
+    case 'compact-skip-string': return token([...compactValue(base).slice(0, 5), '0']);
+    case 'compact-after-object': return token([...compactValue(base).slice(0, 4), {}, 0]);
+    case 'compact-after-length': return token([...compactValue(base).slice(0, 4), [plan.key], 0]);
   }
 }
 oracleProperty({
   id: 'cursor-codec-inputs', owns: ['src/cursor-page.ts#cursorPage'],
-  law: { statement: 'For every malformed raw envelope or invalid required v1 field, reject the continuation as invalid input while preserving the valid issued neighbor.',
+  law: { statement: 'For every malformed raw envelope or invalid required continuation field, reject the continuation as invalid input while preserving the valid issued neighbor.',
     authority: 'docs/api.md Read and poll invalid cursors return invalid-input; src/contract/routes.ts cursor bounds; test/cursor-page.test.ts malformed fixtures and test/cursor-range.test.ts established v1 fixture.',
-    limits: 'One malformed premise per input, native SQLite, documented raw/typed v1 fixture boundaries; compatibility of unspecified BOM prefixes and unknown extension fields is not claimed.' },
+    limits: 'One malformed premise per input, native SQLite, documented raw/typed v1 fixtures and compact scalar/array/count boundaries; compatibility of unspecified BOM prefixes and unknown v1 object extension fields is not claimed.' },
   histories: { arbitrary: inputHistories, runs: 25, fixedSeeds: [20261118], states: [...malformed], constructed: malformed.map(defect => ({ name: defect, enters: [defect], build: (h: InputHistory): InputHistory => ({ ...h, defect }) })) },
-  model: plan => [success(plan.key, [1], 1, true), invalid],
+  model: plan => [success(plan.key, [1], 1, true), ...(plan.defect.startsWith('compact-') ? [success(plan.key, [2], 2, false)] : []), invalid],
   driver: async (plan, observe) => {
     const peer = fixture(plan.key);
     await withOracleCleanup(async () => {
       const first = await invoke(peer.db, { limit: 1 }); observe('input', summarize(first));
       if (!first.ok || !first.value?.page || typeof first.value.page.nextCursor !== 'string') return;
+      if (plan.defect.startsWith('compact-')) observe('input', summarize(await invoke(peer.db, { cursor: token(compactValue(legacyValue(plan.key))), limit: 2 })));
       const cursor = malformedToken(plan, first.value.page.nextCursor);
       observe('input', summarize(await invoke(peer.db, { cursor, limit: 1 })));
       observe('reach', plan.defect);

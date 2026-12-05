@@ -2,6 +2,7 @@
  * controls keep a clean baseline; compound controls are explicit manual RED
  * experiments because the preview's authored format can patch only one file.
  */
+import { applyOracleClassifications } from './apply-oracle-classifications.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -89,6 +90,7 @@ export function oracleControlTestPattern(control: Pick<OracleMutationControl, 'p
   return control.replay ? '^(?=[\\s\\S]*(?:' + control.pattern + '))' + literal(control.replay.property) + '(?: | > )' : control.pattern;
 }
 export function verifyOracleMutation(root: string, sandbox: string, control: OracleMutationControl, artifact: string) {
+  applyOracleClassifications(root);
   const runtime = control.test.startsWith('test-ui/') ? 'studio' : 'worker';
   const prefix = runtime === 'studio' ? 'STUDIO_ORACLE' : 'WORKER_ORACLE';
   const base = runtime === 'studio' ? 'vitest.oracles.config.ts' : 'vitest.worker-oracles.config.ts';

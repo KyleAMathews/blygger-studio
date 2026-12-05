@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { BASE, login } from './helpers.ts';
 import { createDraft } from '../src/model.ts';
 import { readingData } from '../src/reading-data.ts';
+import { measureD1 } from '../test-oracles/d1-work.ts';
 
 it('serves exact tied item pages, rejects offsets, and expires a continuation after a write', async () => {
   const cookie = await login();
@@ -42,20 +43,11 @@ it('keeps item filters before the window and binds their continuations', async (
 it('selects a bounded Reading identity page before loading bodies', async () => {
   await env.DB.prepare("INSERT INTO subscriptions(id,kind,origin,feed_url,title,created) VALUES ('cursor-sub','blyg','https://cursor.example/','https://cursor.example/feed.xml','Cursor','2026-10-31')").run();
   await env.DB.batch(Array.from({ length: 80 }, (_, i) => env.DB.prepare("INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,updated,observed_at,content_md,content_html) VALUES ('cursor-sub',?,'fragment','current',1,?,'2026-10-31T00:00:00Z','markdown',?)").bind(String(i).padStart(3, '0'), i % 2 ? '2027-10-31T00:00:00Z' : '2026-10-30T00:00:00Z', `<p>body ${i}</p>`)));
-  let projectedBodies = 0;
-  const wrap = (statement: D1PreparedStatement, sql: string): D1PreparedStatement => new Proxy(statement, { get(target, key) {
-    if (key === 'bind') return (...values: unknown[]) => wrap(target.bind(...values), sql);
-    if (key === 'all') return async () => { const result = await target.all(); if (sql.includes('rs.read_version')) projectedBodies += result.results.length; return result; };
-    const value = Reflect.get(target, key); return typeof value === 'function' ? value.bind(target) : value;
-  } });
-  const db = new Proxy(env.DB, { get(target, key) {
-    if (key === 'prepare') return (sql: string) => wrap(target.prepare(sql), sql);
-    const value = Reflect.get(target, key); return typeof value === 'function' ? value.bind(target) : value;
-  } });
-  const first = await readingData(db, { limit: 3 }, 'cursor-sub');
-  const second = await readingData(db, { limit: 3, cursor: first.page.nextCursor! }, 'cursor-sub');
+  const meter = measureD1(env.DB);
+  const first = await readingData(meter.db, { limit: 3 }, 'cursor-sub');
+  const second = await readingData(meter.db, { limit: 3, cursor: first.page.nextCursor! }, 'cursor-sub');
   expect([...first.items, ...second.items].map(row => row.imported?.remoteId)).toEqual(['001', '003', '005', '007', '009', '011']);
-  expect(projectedBodies).toBe(6);
+  expect(meter.statements.filter(row => row.sql.includes('rs.read_version')).reduce((total, row) => total + row.returned, 0)).toBe(6);
   expect(first.items[0].displayAt).toBe('2026-10-31T00:00:00Z');
 });
 

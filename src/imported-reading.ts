@@ -67,7 +67,7 @@ async function entry(row: Row) {
 /** Projection stays inside the cursor's generation guard, including remote metadata joins. */
 export async function importedReading(db: D1Database, cursor: string | undefined, limit: number) {
   return cursorPage<Row, Awaited<ReturnType<typeof entry>>>(db, { cursor, limit }, {
-    name: 'reading-imported', domains: ['reading', 'subscriptions', 'signals', 'hoppers'], sql: SELECT,
+    name: 'reading-imported', domains: ['imports', 'subscriptions', 'imported_signals', 'imported_memberships'], sql: SELECT,
     order: [{ column: 'observed_at', direction: 'desc' }, { column: 'subscription_id', direction: 'desc' }, { column: 'remote_id', direction: 'desc' }],
     project: rows => Promise.all(rows.map(entry)),
   });

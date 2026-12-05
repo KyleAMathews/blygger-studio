@@ -59,7 +59,7 @@ export function cloudflareOracleTest(options: Parameters<typeof cloudflareTest>[
   return plugin;
 }
 
-const captureDigest = '90edec7319bada85bdbcb7933a859bb7034623bb61f6daf375f0bc54af0d473a';
+const captureDigest = '6b8f220c4e88da596255bb26b25826dba6f502f95a16a2a71cbe4542e09f3cf6';
 export function cloudflareOracleCapture(): Plugin {
   return {
     name: 'blygger-cloudflare-oracle-capture', enforce: 'pre',

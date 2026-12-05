@@ -50,8 +50,8 @@
   {
     "id": "reader-eager-preparation",
     "source": "src/reading-data.ts",
-    "find": "  const identities = identitySql(kind, background, rules, hopper, mentioning, shelf, order, raw);",
-    "replace": "  if (order === 'pace-layered' && !hopper && !shelf) await ensureReaderOrder(db);\n  const identities = identitySql(kind, background, rules, hopper, mentioning, shelf, order, raw);",
+    "find": "  const identities = withoutPrivate(identitySql(kind, background, rules, hopper, mentioning, shelf, order, raw), hidePrivate);",
+    "replace": "  if (order === 'pace-layered' && !hopper && !shelf) await ensureReaderOrder(db);\n  const identities = withoutPrivate(identitySql(kind, background, rules, hopper, mentioning, shelf, order, raw), hidePrivate);",
     "intent": "Rebuild before rejecting an expired or malformed continuation.",
     "author": "Codex self-generated #170 control"
   },
@@ -106,8 +106,8 @@
   {
     "id": "reader-stale-publication",
     "source": "src/feeds/reader-order-cache.ts",
-    "find": "  // Every mutation shares this guard inside the atomic batch. An older\n  // builder must not overwrite newer positions after another reader prepares.\n  const current = `EXISTS (SELECT 1 FROM change_state c\n    LEFT JOIN reading_order_state r ON r.id = c.id\n    WHERE c.id = 1 AND c.epoch = ? AND COALESCE(r.inputs, 0) = ?)`;\n  const publish = (sql: string, ...values: unknown[]) =>\n    db.prepare(sql).bind(...values, state.epoch, state.inputs);\n  const insert = (chunk: unknown[][]) =>\n    publish(`INSERT INTO reading_order (source, sub, id, position)\n      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]') FROM json_each(?)\n      WHERE ${current}`, JSON.stringify(chunk));\n  const chunks = Array.from({ length: Math.ceil(rows.length / 500) }, (_, index) => rows.slice(index * 500, (index + 1) * 500));\n  await db.batch([\n    publish(`DELETE FROM reading_order WHERE ${current}`),\n    ...chunks.map(insert),\n    publish(`INSERT INTO reading_order_state (id, generation) SELECT 1, ? WHERE ${current}\n      ON CONFLICT (id) DO UPDATE SET generation = excluded.generation`, generation),\n  ]);",
-    "replace": "  const insert = (chunk: unknown[][]) =>\n    db.prepare(`INSERT INTO reading_order (source, sub, id, position)\n      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]') FROM json_each(?)`).bind(JSON.stringify(chunk));\n  const chunks = Array.from({ length: Math.ceil(rows.length / 500) }, (_, index) => rows.slice(index * 500, (index + 1) * 500));\n  await db.batch([\n    db.prepare(\"DELETE FROM reading_order\"),\n    ...chunks.map(insert),\n    db.prepare(\"INSERT INTO reading_order_state (id, generation) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET generation = excluded.generation\").bind(generation),\n  ]);",
+    "find": "  // Every mutation shares this guard inside the atomic batch. An older\n  // builder must not overwrite newer positions after another reader prepares.\n  // Reading also fences source changes when preparation began without a\n  // ranking-state row, leaving fallback inputs at zero. Use that snapshot's\n  // generation nullness: a peer can create the row before this batch runs.\n  const current = `EXISTS (SELECT 1 FROM change_state c\n    LEFT JOIN reading_order_state r ON r.id = c.id\n    WHERE c.id = 1 AND c.epoch = ? AND COALESCE(r.inputs, 0) = ? AND (? IS NOT NULL OR c.reading = ?) AND r.generation IS NOT ?)`;\n  const publish = (sql: string, ...values: unknown[]) =>\n    db.prepare(sql).bind(...values, state.epoch, state.inputs, state.generation, state.reading, generation);\n  // D1's string limit applies to encoded bytes, including JSON escapes. A\n  // single row can fit as individual cells while its JSON exceeds that limit.\n  const valueLimit = 2_000_000, encoder = new TextEncoder();\n  type Chunk = { json: string } | { row: unknown[] };\n  const chunks = (values: unknown[][]): Chunk[] => {\n    const result: Chunk[] = [];\n    let pending: unknown[][] = [], bytes = 2;\n    const flush = () => {\n      const json = JSON.stringify(pending);\n      result.push(encoder.encode(json).length > valueLimit ? { row: pending[0] } : { json });\n      pending = []; bytes = 2;\n    };\n    for (const row of values) {\n      const size = encoder.encode(JSON.stringify(row)).length;\n      if (pending.length && bytes + 1 + size > valueLimit) flush();\n      bytes += size + (pending.length ? 1 : 0);\n      pending.push(row);\n    }\n    if (pending.length) flush();\n    return result;\n  };\n  const insert = (chunk: Chunk) => 'row' in chunk\n    ? publish(`INSERT INTO reading_order (source, sub, id, position) SELECT ?, ?, ?, ? WHERE ${current}\n      ON CONFLICT (source, sub, id) DO UPDATE SET position = excluded.position`, ...chunk.row)\n    : publish(`INSERT INTO reading_order (source, sub, id, position)\n      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]') FROM json_each(?)\n      WHERE ${current}\n      ON CONFLICT (source, sub, id) DO UPDATE SET position = excluded.position`, chunk.json);\n  const remove = (chunk: Chunk) => 'row' in chunk\n    ? publish(`DELETE FROM reading_order WHERE source = ? AND sub = ? AND id = ? AND ${current}`, ...chunk.row)\n    : publish(`DELETE FROM reading_order WHERE (source, sub, id) IN\n      (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?))\n      AND ${current}`, chunk.json);\n  await db.batch([\n    ...chunks(removed).map(remove),\n    ...chunks(changed).map(insert),\n    publish(`INSERT INTO reading_order_state (id, generation) SELECT 1, ? WHERE ${current}\n      ON CONFLICT (id) DO UPDATE SET generation = excluded.generation`, generation),\n  ]);",
+    "replace": "  void changed; void removed;\n  const insert = (chunk: unknown[][]) =>\n    db.prepare(`INSERT INTO reading_order (source, sub, id, position)\n      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]') FROM json_each(?)`).bind(JSON.stringify(chunk));\n  const chunks = Array.from({ length: Math.ceil(rows.length / 500) }, (_, index) => rows.slice(index * 500, (index + 1) * 500));\n  await db.batch([\n    db.prepare(\"DELETE FROM reading_order\"),\n    ...chunks.map(insert),\n    db.prepare(\"INSERT INTO reading_order_state (id, generation) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET generation = excluded.generation\").bind(generation),\n  ]);",
     "intent": "Let a delayed older builder overwrite current positions after a current reader prepares.",
     "author": "Codex control from independent prep-pr review CR-H1/COM1/V1"
   },
@@ -115,7 +115,7 @@
     "id": "reader-current-fallback-note-missing",
     "source": "src/feeds/reader-order.ts",
     "find": "...(row.version > 1 ? [{ version: row.version, at: at(row.updated), note: null, pinned: false, quotes }] : []),",
-    "replace": "...(row.version > 1 ? [{ version: row.version, at: at(row.updated), pinned: false, quotes }] : []),",
+    "replace": "...(row.version > 1 ? [{ version: row.version, at: at(row.updated), pinned: false, quotes } as unknown as FeedVersion] : []),",
     "intent": "Reproduce historical M70 by omitting the required null note from a fallback current version.",
     "author": "Codex control reproducing the exact historical importedVersions field-drop gap"
   },
@@ -134,5 +134,149 @@
     "replace": "  return versions.map(version => ({ ...version, note: versions.at(-1)?.note ?? null }))\n    .map((v) => (maintenance.has(v.version) ? { ...v, maintenance: true } : v))",
     "intent": "Use the last logged note for every returned version, losing heterogeneous notes.",
     "author": "Codex control from fresh prep-pr review E3"
+  },
+  {
+    "id": "cursor-loses-large-continuation",
+    "source": "src/cursor-page.ts",
+    "find": "nextCursor ??= encode([2, identity, before.epoch, before.revisions, cursor?.after ?? null, skip + selected.length]);",
+    "replace": "nextCursor ??= null;",
+    "intent": "Reject accepted IDs whose continuation tuple exceeds the bound.",
+    "author": "Codex PR215 class repair control"
+  },
+  {
+    "id": "cursor-restarts-large-run",
+    "source": "src/cursor-page.ts",
+    "find": "skip + selected.length",
+    "replace": "selected.length",
+    "intent": "Forget earlier pages in a consecutive oversized-key run.",
+    "author": "Codex PR215 class repair control"
+  },
+  {
+    "id": "cursor-large-run-ignores-generation",
+    "source": "src/cursor-page.ts",
+    "find": "if (cursor && !same(cursor.generation, before)) throw expired();",
+    "replace": "if (cursor && cursor.skip === 0 && !same(cursor.generation, before)) throw expired();",
+    "intent": "Continue oversized-key acquisitions after related source changes.",
+    "author": "Codex PR215 class repair control"
+  },
+  {
+    "id": "cursor-large-run-ignores-source",
+    "source": "src/cursor-page.ts",
+    "find": "cursor.source !== identity",
+    "replace": "cursor.skip === 0 && cursor.source !== identity",
+    "intent": "Accept an oversized continuation at another collection.",
+    "author": "Codex PR215 class repair control"
+  },
+  {
+    "id": "tuple-read-drops-later-chunks",
+    "source": "src/d1-tuples.ts",
+    "find": "results.flatMap(result => result.results)",
+    "replace": "results.slice(0, 1).flatMap(result => result.results)",
+    "intent": "Drop later scalar lookup chunks on a wide page.",
+    "author": "Codex PR215 class repair control"
+  },
+  {
+    "id": "tuple-chunks-exceeds-parameters",
+    "source": "src/d1-tuples.ts",
+    "find": "Math.floor(100 / rows[0].length)",
+    "replace": "Math.floor(200 / rows[0].length)",
+    "intent": "Double tuple capacity and exceed D1's 100 parameter limit on wide pages.",
+    "author": "Codex PR215 class repair control"
+  },
+  {
+    "id": "tuple-forgets-global-dedup",
+    "source": "src/d1-tuples.ts",
+    "find": "rows = [...new Map(rows.map(row => [JSON.stringify(row), row])).values()];",
+    "replace": "rows = rows.slice();",
+    "intent": "Repeat parts when a referenced parent crosses scalar-query chunks.",
+    "author": "Codex Agentic receiving control"
+  },
+  {
+    "id": "reader-restores-unbounded-own-bodies",
+    "source": "src/reading-data.ts",
+    "find": "    selectIdentities<{ id: string; kind: string; status: string; updated: string; bg_reasons: string | null; bg_detail: string | null; content_html: string | null; previous_transclusions: string | null; previous_kind: 'fragment' | 'thread' | 'withdrawn' | null }>(`SELECT i.id, i.kind, i.status, i.updated, i.bg_reasons, i.bg_detail, COALESCE(v.content_html, kept.content_html) AS content_html, previous.transclusions AS previous_transclusions, previous.kind AS previous_kind\n      FROM items i LEFT JOIN versions v ON v.item_id = i.id AND v.version = i.version\n      LEFT JOIN private_versions kept ON i.status = 'private' AND kept.item_id = i.id AND kept.version = (SELECT MAX(version) FROM private_versions WHERE item_id = i.id)\n      LEFT JOIN versions previous ON previous.item_id = i.id AND previous.version = i.version - 1`, ['i.id'], ownIds.map(id => [id])),\n",
+    "replace": "    ownIds.length ? db.prepare(`SELECT i.id, i.kind, i.status, i.updated, i.bg_reasons, i.bg_detail, COALESCE(v.content_html, kept.content_html) AS content_html, previous.transclusions AS previous_transclusions, previous.kind AS previous_kind\n      FROM items i LEFT JOIN versions v ON v.item_id = i.id AND v.version = i.version\n      LEFT JOIN private_versions kept ON i.status = 'private' AND kept.item_id = i.id AND kept.version = (SELECT MAX(version) FROM private_versions WHERE item_id = i.id)\n      LEFT JOIN versions previous ON previous.item_id = i.id AND previous.version = i.version - 1\n      WHERE i.id IN (${ownIds.map(() => \"?\").join(\",\")})`).bind(...ownIds).all<{ id: string; kind: string; status: string; updated: string; bg_reasons: string | null; bg_detail: string | null; content_html: string | null; previous_transclusions: string | null; previous_kind: 'fragment' | 'thread' | 'withdrawn' | null }>() : { results: [] },\n",
+    "intent": "Bind all own references in one statement, including legal repeated Agentic references.",
+    "author": "Codex Agentic receiving control"
+  },
+  {
+    "id": "tuple-allows-101-distinct-own",
+    "source": "src/d1-tuples.ts",
+    "find": "Math.floor(100 / rows[0].length)",
+    "replace": "Math.floor(101 / rows[0].length)",
+    "intent": "Wrong adjacent one-column capacity passes paired/triple packing and repeated-reference deduplication but violates D1 admission for 101 distinct own edition identities.",
+    "author": "Codex review enforcement"
+  },
+  {
+    "id": "held-label-loses-subscription",
+    "source": "src/interactions.ts",
+    "find": "subscription_id: h?.subscription_id ?? null",
+    "replace": "subscription_id: null",
+    "intent": "Keep the right label while losing the held target subscription identity exposed by interactions.",
+    "author": "Codex review enforcement"
+  },
+  {
+    "id": "tuple-drops-after-2-groups",
+    "source": "src/d1-tuples.ts",
+    "find": "length: Math.ceil(rows.length / size)",
+    "replace": "length: Math.min(2, Math.ceil(rows.length / size))",
+    "intent": "Retain earlier groups but omit later held bodies or explicit placements at legal multi-group boundaries.",
+    "author": "Codex review enforcement"
+  },
+  {
+    "id": "tuple-drops-after-3-groups",
+    "source": "src/d1-tuples.ts",
+    "find": "length: Math.ceil(rows.length / size)",
+    "replace": "length: Math.min(3, Math.ceil(rows.length / size))",
+    "intent": "Retain earlier groups but omit later held bodies or explicit placements at legal multi-group boundaries.",
+    "author": "Codex review enforcement"
+  },
+  {
+    "id": "reader-legacy-empty-transclusion-kind",
+    "source": "src/reading-data.ts",
+    "find": "Boolean(item.previous_transclusions)",
+    "replace": "undefined",
+    "intent": "Use column nullness instead of the existing live-reader truthy marker rule when an old withdrawn predecessor has unknown kind and an empty marker.",
+    "author": "Codex review enforcement"
+  },
+  {
+    "id": "reader-known-source-title-lost",
+    "source": "src/reading-data.ts",
+    "find": "row.subscription_title || row.origin || row.subscription_id",
+    "replace": "row.subscription_id",
+    "intent": "Lose the supplied source title while returning a valid string.",
+    "author": "Codex independent review enforcement"
+  },
+  {
+    "id": "reader-published-copies-lost",
+    "source": "src/reading-data.ts",
+    "find": "...syndicationOf(row)",
+    "replace": "...(void syndicationOf(row), {})",
+    "intent": "Drop valid published copies while keeping malformed and absent copies absent.",
+    "author": "Codex independent review enforcement"
+  },
+  {
+    "id": "reader-marked-version-lost",
+    "source": "src/reading-data.ts",
+    "find": "readVersion: row.read_version ?? null",
+    "replace": "readVersion: null",
+    "intent": "Lose a positive held read mark while unread neighbors remain nullable.",
+    "author": "Codex independent review enforcement"
+  },
+  {
+    "id": "reader-emits-empty-parts",
+    "source": "src/reading-data.ts",
+    "find": "return parts.length ? { ...e, parts } : e;",
+    "replace": "return true ? { ...e, parts } : e;",
+    "intent": "Emit an empty optional parts member on entries without a burst.",
+    "author": "Codex independent review enforcement"
+  },
+  {
+    "id": "reader-required-nullable-field-lost",
+    "source": "src/reading-data.ts",
+    "find": "pinnedVersionRetained: row.pinned_version_retained, ",
+    "replace": "...({} as Pick<ImportedEntryInput, 'pinnedVersionRetained'>), ",
+    "intent": "Omit a required nullable field from actual resolved Reading entries.",
+    "author": "Codex independent review enforcement"
   }
 ]

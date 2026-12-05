@@ -20,6 +20,33 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+## 0.75.1 — Update only changed Reading positions
+
+- Complete Reading walks for long imported IDs with bounded continuations. Scalar lookups respect D1's parameter limit and keep repeated Agentic references from duplicating burst parts.
+
+Reading updates only the saved positions that changed instead of replacing the
+whole order (#190). A rebuild that keeps the same order writes only its receipt.
+Dense positions remain, so an arrival at the front can still move the whole order.
+Large removals and thread-part lookups split oversized identity bindings.
+
+Held-import and private-history dependencies keep the saved order current. Lists
+of interactions, thumbs, imported Reading, hoppers and hopper memberships, plus
+search, use the revisions of the sources they return. Unrelated edits no longer
+expire their continuations.
+
+Cursors from earlier releases for these collections and search return
+`400 invalid-input` after this upgrade because their source identity changed.
+Discard those continuations and restart from the first page. Cursors are not
+durable bookmarks across client upgrades.
+
+The pinned oracle runner distinguishes permitted message wording and source
+programs rejected by the configured TypeScript project from law kills. These
+classifications preserve the API contract's existing freedoms.
+
+**Migrations:** `0067_reader_held_inputs`, `0068_collection_revisions`. The latter
+adds five collection revisions to `change_state`. Apply both after upstream's
+`0066_met_origins`. Private contract 7.3.0 and SDK 0.29.0 are unchanged.
+
 ## 0.75.0 — The digest looks outside what you follow
 
 **The built-in digest looks outside what you follow** (blygger-spec `docs/agentic-digest-plan.md` §8,
