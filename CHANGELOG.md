@@ -20,6 +20,25 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+## 0.76.0 — Typed data blocks as cards
+
+**Typed data blocks show as cards on public pages** (#213, miguelito4). A fenced
+block whose label names a type and whose body is one JSON object, such as a
+`claim` with a probability and a resolution date, is drawn as a card: the type
+as its label, a headline, up to 12 rows of values, an optional https link, and
+the block itself folded underneath. A block may steer the card with an optional
+`display` object (`title`, `fields`, `link`). Nothing knows any particular type.
+Presentation only: `content_html`, item JSON and `feed.xml` are unchanged, every
+published version gets the card without a re-render, and with scripts off the
+block stays a code block. Values are set as text, never HTML, and sizes are
+capped.
+
+- Code fences stay code: JSON, web, shell and about 120 common programming,
+  config and markup languages are never drawn as cards, even when the body is
+  a bare JSON object.
+- Not yet in the studio's reader or the editor preview (ROADMAP row 174, with
+  opting types in from Settings).
+
 ## 0.75.1 — Update only changed Reading positions
 
 - Saved (the shelf) keeps private items in their places when a restricted token saves it, and the save's reply matches what was stored, even if an item turns private during the save. References to unsubscribed or unavailable items are dropped before positions are assigned (#214). The API documentation now states the 1,000-entry shelf ceiling.

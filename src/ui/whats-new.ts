@@ -30,6 +30,12 @@ export const SINCE: Record<string, string> = {
 /** Per release, newest first: what changed for the owner, in a line each. */
 export const HIGHLIGHTS: { version: string; items: string[] }[] = [
   {
+    version: '0.76.0',
+    items: [
+      'A fenced block labelled with a type (like `claim`) holding one JSON object now shows as a card on your public pages.',
+    ],
+  },
+  {
     version: '0.75.0',
     items: [
       "The built-in digest adds mentions from blygs you don't follow, and newly active blygs to discover, found once a day.",
