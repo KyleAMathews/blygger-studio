@@ -2,7 +2,7 @@
   "id": "shelf-unresolved-entry-takes-hidden-slot",
   "source": "src/api.ts",
   "find": "const given = (await resolveShelfEntries(context.env.DB, unique(entries))).filter((e) => !isOwn(hidden)(e));",
-  "replace": "const given = unique(entries).filter((e) => !isOwn(hidden)(e));",
+  "replace": "void resolveShelfEntries; const given = unique(entries).filter((e) => !isOwn(hidden)(e));",
   "intent": "Restore allocation of hidden-anchor slots before unresolved caller references are dropped by storage.",
   "author": "external review of PR214, original anchor defect"
 }
