@@ -58,6 +58,12 @@ describe('dataCardModel, the rule the page runs', () => {
   it.each([
     ['json', '{"a": 1}'],
     ['javascript', '{"a": 1}'],
+    // Languages whose code can be a bare JSON object stay code (session 93).
+    ['python', '{"a": 1}'],
+    ['sql', '{"a": 1}'],
+    ['go', '{"a": 1}'],
+    ['r', '{"a": 1}'],
+    ['jsonld', '{"a": 1}'],
     ['', '{"a": 1}'],
     ['claim', 'not json'],
     ['claim', '[1, 2]'],

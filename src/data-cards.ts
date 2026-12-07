@@ -36,7 +36,8 @@
  * code the page runs.
  */
 export const DATA_CARD_MODEL_JS = `
-var DATA_CARD_SKIP = ["", "json", "jsonc", "json5", "jsonl", "ndjson", "geojson", "js", "javascript", "mjs", "cjs", "ts", "typescript", "jsx", "tsx", "text", "txt", "plain", "plaintext", "console", "shell", "sh", "bash", "zsh", "diff", "html", "xml", "css", "yaml", "yml", "toml"];
+var DATA_CARD_SKIP = ["", "json", "jsonc", "json5", "jsonl", "ndjson", "geojson", "js", "javascript", "mjs", "cjs", "ts", "typescript", "jsx", "tsx", "text", "txt", "plain", "plaintext", "console", "shell", "sh", "bash", "zsh", "diff", "html", "xml", "css", "yaml", "yml", "toml",
+  "python", "py", "ruby", "rb", "go", "golang", "rust", "rs", "java", "kotlin", "kt", "swift", "scala", "c", "h", "cpp", "cc", "cxx", "hpp", "csharp", "cs", "fsharp", "php", "perl", "pl", "lua", "r", "julia", "jl", "dart", "elixir", "ex", "erlang", "haskell", "hs", "ocaml", "ml", "clojure", "clj", "lisp", "scheme", "racket", "zig", "nim", "sql", "graphql", "gql", "powershell", "ps1", "bat", "cmd", "makefile", "make", "dockerfile", "docker", "nix", "hcl", "terraform", "tf", "ini", "conf", "properties", "env", "proto", "protobuf", "thrift", "csv", "tsv", "latex", "tex", "markdown", "md", "mermaid", "dot", "regex", "http", "vue", "svelte", "astro", "scss", "sass", "less", "solidity", "sol", "wasm", "wat", "asm", "nasm", "vb", "vbnet", "objc", "objectivec", "matlab", "octave", "fortran", "cobol", "pascal", "ada", "d", "v", "groovy", "gradle", "coffee", "coffeescript", "elm", "purescript", "reason", "rescript", "crystal", "cr", "prolog", "smalltalk", "tcl", "awk", "sed", "fish", "nu", "log", "output", "stdout", "stderr", "json-ld", "jsonld"];
 var DATA_CARD_MAX_TEXT = 20000;
 var DATA_CARD_MAX_ROWS = 12;
 var DATA_CARD_MAX_VALUE = 280;
