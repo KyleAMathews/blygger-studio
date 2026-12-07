@@ -1,6 +1,6 @@
-import { readdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 type Partition = { id: string; files: string[] };
 // Shard counts affect assignment. Each registration keeps its name and seed.
@@ -42,6 +42,17 @@ const matrixJob = (first: readonly string[], companion: readonly string[] = []) 
 });
 
 export function groupBaselinePartitions(parts: readonly Partition[], compact = false) {
+  if (compact) {
+    // Generate the compact matrix with formatting-baseline-optimize.py.
+    const schedule = resolve(dirname(fileURLToPath(import.meta.url)), 'formatting-baseline-compact.json');
+    const groups = JSON.parse(readFileSync(schedule, 'utf8')) as ReturnType<typeof matrixJob>[];
+    const assigned = groups.flatMap(group => Object.values(group)).filter(Boolean);
+    const expected = new Set(parts.map(part => part.id));
+    // Use the measured layout only for its complete roster. A new or removed
+    // partition falls through to the same packing used for other inventories.
+    if (assigned.length === parts.length && new Set(assigned).size === parts.length &&
+        assigned.every(id => expected.has(id))) return groups;
+  }
   // Pack by duration and queue the longest groups first. A daily Check uses
   // fewer two-lane runners than a release fallback.
   const runners = Math.max(1, compact ? Math.ceil(parts.length / 3) : Math.round(parts.length * 3 / 8));

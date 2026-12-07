@@ -1,0 +1,86 @@
+[
+  {
+    "id": "mixed-8",
+    "companion": "held-newline-3",
+    "followup": "receivers-4",
+    "companionFollowup": "receivers-1"
+  },
+  {
+    "id": "keyboard",
+    "companion": "code-block",
+    "followup": "mixed-13",
+    "companionFollowup": "mixed-4"
+  },
+  {
+    "id": "mixed-1",
+    "companion": "escape-layers",
+    "followup": "session-2",
+    "companionFollowup": "receivers-2"
+  },
+  {
+    "id": "interactions-2",
+    "companion": "links",
+    "followup": "session-3",
+    "companionFollowup": "workflows-3"
+  },
+  {
+    "id": "interactions-3",
+    "companion": "mixed-11",
+    "followup": "session-1",
+    "companionFollowup": "navigation-2"
+  },
+  {
+    "id": "inline",
+    "companion": "held-newline-2",
+    "followup": "workflows-2",
+    "companionFollowup": "navigation-1"
+  },
+  {
+    "id": "held-newline-1",
+    "companion": "mixed-15",
+    "followup": "list",
+    "companionFollowup": "navigation-3"
+  },
+  {
+    "id": "bracket-receiver",
+    "companion": "draft",
+    "followup": "interactions-1",
+    "companionFollowup": "workflows-1"
+  },
+  {
+    "id": "line-break",
+    "companion": "mixed-12",
+    "followup": "mixed-2",
+    "companionFollowup": "valid-input"
+  },
+  {
+    "id": "mixed-9",
+    "companion": "mixed-10",
+    "followup": "",
+    "companionFollowup": ""
+  },
+  {
+    "id": "mixed-5",
+    "companion": "mixed-6",
+    "followup": "",
+    "companionFollowup": ""
+  },
+  {
+    "id": "mixed-14",
+    "companion": "newline-history-1",
+    "followup": "",
+    "companionFollowup": ""
+  },
+  {
+    "id": "newline-history-2",
+    "companion": "mixed-7",
+    "followup": "",
+    "companionFollowup": ""
+  },
+  {
+    "id": "mixed-3",
+    "companion": "receivers-3",
+    "followup": "",
+    "companionFollowup": ""
+  }
+]
