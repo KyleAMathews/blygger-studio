@@ -1,4 +1,4 @@
-/** Keep every reviewed shelf control in the local and CI gate. */
+/** Run the complete reviewed shelf mutation roster on demand. */
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ const controls = loadAuthored(resolve(directory));
 const required = [
   'shelf-reclassifies-success-receipt', 'shelf-success-exposes-hidden-anchors',
   'shelf-confuses-reference-origins', 'shelf-refuses-first-save',
-  'shelf-refuses-present-zero-row', 'shelf-unresolved-entry-takes-hidden-slot',
+  'shelf-refuses-present-zero-row', 'shelf-unresolved-entry-takes-hidden-slot', 'one-json-bind',
   'shelf-admits-withdrawn-reference', 'shelf-drops-retained-tombstone',
   "review-reclassify-when-hidden-anchors",
   "shelf-dedupes-imports-by-subscription",

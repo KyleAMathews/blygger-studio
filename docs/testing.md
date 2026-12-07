@@ -37,6 +37,11 @@ runs typecheck, the UI suite, and the upgrade tests. A separate job builds and
 verifies the release packages.
 Studio, Worker, browser, and formatting oracles have separate jobs. Chromium
 E2E runs in three shards. Worker auth-security controls run in four.
+
+The Worker baseline includes the Reading and shelf oracle tests. Run the
+full mutation campaigns locally with `npm run test:oracles:reader` and
+`npm run test:oracles:shelf`.
+
 On a pull request, `scripts/ci-scope.ts` decides which of the
 slow jobs to run: e2e runs unless every changed file is documentation, and a
 mutation suite runs only when the PR changes a file it mutates, a test it
@@ -323,3 +328,35 @@ still affect response time. Archive and RSS generation have separate read paths.
 ## Remaining oracle prose pass
 
 Lifecycle, pagination, PATCH atomicity, collection walks, browser save, replay, cleanup and mutation witnesses now state their laws, driver boundaries and limits beside the executable checks. The Worker rerun passed22 tests across six files. All40 save-oracle browser cases passed across desktop/mobile Chromium. Separate browser cases now use separate stable fixture edge addresses, so they retain real throttling without exhausting one shared login budget. Production policy and executable assertions did not change. AST comparison against HEAD confirmed comment-only changes in the six tracked Worker oracle/harness files touched by this pass.
+
+## Oracle review evidence for #214 and #215
+
+Reviewed against `3117b0b`, the merge of both PRs and the shelf control repair.
+The receiving runs below use the published Oracles 0.0.1 release and seed
+`20261001`. Check runs the Worker baseline. Full gap checks are local commands.
+
+| Finding | Evidence on the old code | Evidence after the change |
+| --- | --- | --- |
+| Shelf slot assignment over wide references | Six reduced-budget histories failed with the single JSON binding. | The bounded replacement property passes ASCII, escaped, and multibyte references, including a replacement across tuple batches. The same property kills `one-json-bind` and the unresolved-slot control in `84c2bc101244` with the race determinism check enabled. |
+| Shelf privacy order at the combined seam | The calibration accepted a save-first trace after the fixture had already finished the private change. | The combined fixture rejects that trace. The overlapping histories still accept either complete order. |
+| Reading publication during upgrade | The predecessor's late batch could publish and a completed page returned stale order. The early-publication neighbor passed. | Migration 0069 blocks the late publisher. Fifteen checks pass, including calibrations omitting the fence with both present and absent counter rows in `25584cdd4973`. |
+| Reading subscription rename driver | Both rename-after-recreation histories hit the duplicate primary key. | Both histories now receive a page and compare it to a fresh ranking. The fixture keeps both source IDs through the swap. |
+| Thumbs label origin spelling | The existing source history used one spelling. Raw-equality SQL kept the old cursor after a label change in the cross-subscription probe. | Matching normalized origins expire old cursors. A different origin with the same remote ID preserves the cursor. Both the SQL calibration and the authored missing-revision control in `affe1b1571c3` are rejected. |
+| Compiler overlay for branches and optional access | The released instrumenter's forced-branch and optional-access cases failed the compiler oracle. | Both forced branch directions retain predicate evaluation. Property and element access use their parsed token. Nested accesses with indistinguishable source offsets defer to runtime judgment. The restored defects are killed in `079006d246ca`. |
+| Assertion getter input | The receiving check found equal exact digests for different truthy `.ok` inputs. | The real capture records the different inputs, while a wording-only change can still receive an allowed-variation certificate. |
+
+The shelf result samples two of the 28 local authored controls. The other
+mutation runs shown here are focused checks. The Reading reference shares the
+uncached loader and ranker, and the D1 probes use local Workerd. These runs
+establish the named counterexamples and their passing neighbors.
+
+PR preparation added three checks against the released runner and local D1:
+
+| Finding | Evidence on the old code | Evidence after the change |
+| --- | --- | --- |
+| Chainable assertion arguments | Changing `.include('alpha')` to `.include('beta')` left the assertion digest unchanged and certified the mutant as allowed. | The receiving test records a different digest and leaves the mutant unjudged. A wording-only change still receives a certificate. |
+| Shortened mutation schedules | Skipping warmup retained the legacy digests and call count but changed the assertion argument. The generated boolean flip was wrongly allowed. | The runner compares exact assertion and observation digests and the allowance invariant before skipping warmup. The flip runs the full schedule and remains unjudged. A control with identical evidence still skips warmup and permits a wording-only change. |
+| Reading fixture errors | A trigger that refused the fixture's subscription rename was caught by the driver. A protocol control showed that the catch could turn a fixture failure into a ranking-law kill. | The native D1 probe throws without emitting a ranking observation. Both legal rename histories still compare the cached page with a fresh ranking. |
+
+The injected D1 error was a temporary fixture probe. The two legal rename
+histories and the two installed-runner tests stay in the regular suites.

@@ -576,3 +576,83 @@ oracleProperty({
     { name: 'reordered thread parts', law: largeKeyLaw, history: { constructed: 'thread parts' }, corrupt: trace => trace.map(event => event.checkpoint === 'page' ? { ...event, value: { ...(event.value as { parts: unknown[][] }), parts: (event.value as { parts: unknown[][] }).parts.map(parts => [...parts].reverse()) } } : event) },
   ],
 });
+
+/** Thumb labels received through a hopper source use the ordinary import for
+ * that origin. Trailing slashes do not split the origin, while another origin
+ * can carry the same remote ID without affecting the continuation. */
+const thumbOriginLaw = 'thumb cursors follow labels across origin spellings';
+const thumbOriginHistories = [1, 3].flatMap(extraSlashes =>
+  [true, false].map(relevant => ({ extraSlashes, relevant })));
+type ThumbOriginPlan = typeof thumbOriginHistories[number];
+
+async function driveThumbOrigin(plan: ThumbOriginPlan, observe: Observe, rawEquality = false) {
+  await withOracleStorage(async () => {
+    const app = makeApp('/blyg'), cookie = await login();
+    const origin = 'https://thumb-origin.example';
+    const db = env.DB;
+    const subscription = (id: string, url: string, hopper: string | null) => db.prepare(
+      "INSERT INTO subscriptions(id,kind,origin,feed_url,created,hopper_feed) VALUES(?,'blyg',?,?,'2026-01-01',?)",
+    ).bind(id, url, `${url}feed.xml`, hopper);
+    await db.batch([
+      subscription('thumb-ordinary', origin + '/', null),
+      subscription('thumb-hopper', origin + '/'.repeat(plan.extraSlashes + 1), origin + '/hopper.xml'),
+      subscription('thumb-other', 'https://thumb-other.example/', null),
+    ]);
+    const imported = (sub: string, id: string, label: string, time: string) => db.prepare(
+      "INSERT INTO imported_items(subscription_id,remote_id,kind,state,version,updated,observed_at,content_html) VALUES(?,?,'fragment','current',1,?,?,?)",
+    ).bind(sub, id, time, time, `<p>${label}</p>`);
+    await db.batch([
+      imported('thumb-ordinary', 'head', 'Head label', at(2)),
+      imported('thumb-ordinary', 'tail', 'Tail before', at(1)),
+      imported('thumb-other', 'tail', 'Other label', at(1)),
+      db.prepare("INSERT INTO signals(subscription_id,remote_id,thumb,at) VALUES('thumb-hopper','head',1,?),('thumb-hopper','tail',1,?)").bind(at(2), at(1)),
+    ]);
+    if (rawEquality) {
+      const sql = await db.prepare("SELECT sql FROM sqlite_master WHERE name='change_imported_items_update'").first<string>('sql');
+      const alternative = sql?.replaceAll("rtrim(target.origin,'/')=rtrim(source.origin,'/')", 'target.origin=source.origin');
+      if (!alternative || alternative === sql) throw new Error('Thumb origin calibration did not alter the native trigger');
+      await db.batch([db.prepare('DROP TRIGGER change_imported_items_update'), db.prepare(alternative)]);
+    }
+    async function page(limit: number, cursor?: string) {
+      const query = new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) });
+      const context = createExecutionContext();
+      try {
+        const response = await app.fetch(new Request(BASE + '/blyg/api/thumbs?' + query, { headers: { cookie } }), env, context);
+        const body = await response.json<{ items?: { label: string }[]; page?: { nextCursor: string }; code?: string }>();
+        return { status: response.status, labels: body.items?.map(item => item.label) ?? [], cursor: body.page?.nextCursor, code: body.code ?? null };
+      } finally { await waitOnExecutionContext(context); }
+    }
+    const first = await page(1);
+    observe('first page', { status: first.status, labels: first.labels, hasCursor: Boolean(first.cursor) });
+    await db.prepare("UPDATE imported_items SET content_html='<p>Tail after</p>' WHERE subscription_id=? AND remote_id='tail'")
+      .bind(plan.relevant ? 'thumb-ordinary' : 'thumb-other').run();
+    const continued = await page(1, first.cursor);
+    observe('continuation', { status: continued.status, labels: continued.labels, code: continued.code });
+    const fresh = await page(2);
+    observe('fresh page', { status: fresh.status, labels: fresh.labels });
+  });
+}
+
+oracleProperty({
+  id: 'thumb-origin-label-generation',
+  owns: ['src/read-api.ts#listThumbsOperation', 'src/cursor-page.ts#cursorPage'],
+  law: {
+    statement: 'For every tested pair of ordinary and hopper subscriptions, a label change for the same normalized origin expires the saved Thumbs cursor; a same-ID edit at a different origin preserves it.',
+    authority: 'docs/api.md Thumbs labels and generation-bound cursors; migration 0068 records the existing trailing-slash equivalence.',
+    limits: 'Two page entries, two trailing-slash distances, another origin carrying a duplicate remote ID, and local owner HTTP on native D1.',
+  },
+  histories: thumbOriginHistories,
+  model: plan => ({
+    continuation: plan.relevant ? { status: 409, labels: [], code: 'cursor-expired' } : { status: 200, labels: ['Tail before'], code: null },
+    fresh: { status: 200, labels: ['Head label', plan.relevant ? 'Tail after' : 'Tail before'] },
+  }),
+  driver: driveThumbOrigin,
+  check: (_plan, trace, model) => differs('first page', thumbOriginLaw, trace.find(event => event.checkpoint === 'first page')?.value,
+    { status: 200, labels: ['Head label'], hasCursor: true })
+    ?? differs('continuation', thumbOriginLaw, trace.find(event => event.checkpoint === 'continuation')?.value, model.continuation)
+    ?? differs('fresh page', thumbOriginLaw, trace.find(event => event.checkpoint === 'fresh page')?.value, model.fresh) ?? pass,
+  calibrations: [{
+    name: 'raw origin equality misses the label change', law: thumbOriginLaw, history: { enumerated: 0 },
+    driver: (plan, observe) => driveThumbOrigin(plan, observe, true),
+  }],
+});

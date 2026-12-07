@@ -1,4 +1,4 @@
-/** Test-only adapter for @tanstack/oracles preview 97a4e7a.
+/** Test-only adapter for @tanstack/oracles 0.0.1.
  * Workerd has a virtual filesystem and immutable builtin module namespaces.
  * Keep the framework's instrumentation, assertions, verdicts and routes intact;
  * send its capture writes to the host through a local Miniflare service binding.
@@ -59,7 +59,7 @@ export function cloudflareOracleTest(options: Parameters<typeof cloudflareTest>[
   return plugin;
 }
 
-const captureDigest = '6b8f220c4e88da596255bb26b25826dba6f502f95a16a2a71cbe4542e09f3cf6';
+const captureDigest = '2e9c1f0bde008b622566d39a5c9812a4b1dab165afe009d59022c4a5b4c8b5b4';
 export function cloudflareOracleCapture(): Plugin {
   return {
     name: 'blygger-cloudflare-oracle-capture', enforce: 'pre',
@@ -69,7 +69,10 @@ export function cloudflareOracleCapture(): Plugin {
       return code
         // Workerd builtin namespaces cannot be updated as Node CommonJS modules.
         .replaceAll('syncBuiltinESMExports()', 'void 0')
-        .replaceAll('process.getActiveResourcesInfo()', '["CloudflareWorkerIO"]')
+        // Node's async resource lists cannot see Workerd RPC. A copy can
+        // still hit its backstop, but it cannot be judged idle from that list.
+        .replace(/const testsIo = \(\) =>[\s\S]*?\n  \)/, 'const testsIo = () => true')
+        .replace('\n  clocked = false', '\n  clocked = true')
         .replace("import fs, { appendFileSync, readFileSync } from 'node:fs'", `import captureFs, { readFileSync } from 'node:fs'
 const fs = { ...captureFs, promises: { ...captureFs.promises } }
 let captureWrites = Promise.resolve()

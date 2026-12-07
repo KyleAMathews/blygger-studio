@@ -53,6 +53,10 @@ const law = 'cached ranking preserves fresh identities';
 const histories = {
   arbitrary: fc.array(fc.constantFrom(...actions), { minLength: 0, maxLength: 20 }), runs: 25, fixedSeeds: [1702026],
   states: ['own-input', 'imported-input', 'subscription-input', 'upgrade-cache'],
+  fixed: [
+    { name: 'rename after a carried upgrade', history: ['source-id', 'upgrade', 'source-id'] as Action[] },
+    { name: 'rename after source recreation', history: ['source-id', 'source-add', 'source-id'] as Action[] },
+  ],
   constructed: [
     { name: 'own publishing', build: () => ['own-pin','own-time','own-quotes','own-kind','own-delete-version','own-add-version','own-draft','own-publish','own-unpublish','own-remove'] as Action[], enters: ['own-input'] },
     { name: 'imported publishing', build: () => ['import-time','import-pin','import-quotes','import-state','import-remove'] as Action[], enters: ['imported-input'] },
@@ -100,7 +104,17 @@ const driveValidity = async (history: Action[], observe: (checkpoint: string, va
           case 'import-state': await env.DB.prepare("UPDATE imported_items SET state=CASE state WHEN 'current' THEN 'tombstone' ELSE 'current' END WHERE remote_id='valid-import-0'").run(); break;
           case 'import-remove': await env.DB.prepare("DELETE FROM imported_items WHERE remote_id='valid-import-1'").run(); break;
           case 'source-origin': await env.DB.prepare("UPDATE subscriptions SET origin=? WHERE id IN ('valid-sub','valid-renamed')").bind(`https://changed-${index}.example/`).run(); break;
-          case 'source-id': await env.DB.prepare("UPDATE subscriptions SET id=CASE id WHEN 'valid-sub' THEN 'valid-renamed' ELSE 'valid-sub' END WHERE id IN ('valid-sub','valid-renamed')").run(); break;
+          case 'source-id': {
+            // SQLite checks uniqueness at each row update. Move the first
+            // identity through a vacant fixture ID to allow both IDs to exist.
+            const rename = (from: string, to: string) => env.DB.prepare('UPDATE subscriptions SET id=? WHERE id=?').bind(to, from);
+            await env.DB.batch([
+              rename('valid-sub', 'valid-swap'),
+              rename('valid-renamed', 'valid-sub'),
+              rename('valid-swap', 'valid-renamed'),
+            ]);
+            break;
+          }
           case 'source-remove': await env.DB.prepare("DELETE FROM subscriptions WHERE id IN ('valid-sub','valid-renamed')").run(); break;
           case 'source-add': await env.DB.prepare("INSERT OR IGNORE INTO subscriptions(id,kind,origin,feed_url,created) VALUES('valid-sub','blyg','https://valid.example/','https://valid.example/feed.xml','2026-01-01')").run(); break;
           case 'upgrade':
@@ -121,6 +135,7 @@ const driveValidity = async (history: Action[], observe: (checkpoint: string, va
       }
     }); observe('complete',true);
   };
+
 oracleProperty({
   id: 'reader-cache-validity', owns: ['src/feeds/reader-order-cache.ts#ensureReaderOrder','src/reading-data.ts#readingData'],
   law: { statement: 'For every source history, caching preserves the uncached ordered identities without derived writes for unchanged working-copy inputs.', authority: 'docs/pace-layered-feed.md; Kyle Mathews (GitHub KyleAMathews), #170 correctness with bounded work, 2026-11-22.', limits: 'Metamorphic cache law trusts the uncached history loader and ranker; generated source edits over ten entries, local D1.' },

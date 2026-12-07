@@ -1,33 +1,29 @@
 {
   "schema": "blygger-formatting-baseline-runner-v1",
-  "pin": "https://pkg.pr.new/TanStack/oracles/@tanstack/oracles@97a4e7a",
-  "integrity": "sha512-wlKVuUJDBwkGqbZPhQsgc9FUiL+ern0gNSd+1TkLOEi4RP69ZCRVpZAiz8nyCa7dcaysukHglAXqP5yEfex9Sg==",
-  "patchSha256": "23a05cff306378167499c0adda5abbdfc850e8bd8b205a72e976475b92847d38",
+  "pin": "0.0.1",
+  "resolved": "https://registry.npmjs.org/@tanstack/oracles/-/oracles-0.0.1.tgz",
+  "integrity": "sha512-oXfwt6sh9jbdlacoOJQ0lEyvwuIGXparZ9YBwwvIjsAIu9eNpBImGb4TI/kO7MwEJaFrqwHgHuKiPtqRCNFXCw==",
+  "patchSha256": "c4ffff701d90a873c9d756f729585a92b3a781196867f6cd506dcbd0da0c80e1",
   "files": [
     {
       "path": "oracle-gaps/args.mjs",
-      "beforeSha256": "0ff3bfded506eb0720bb963d3d33e34806a5b658481e9c12677f96be7a115e4f",
-      "afterSha256": "663724cc2fa668bcf6d8b8726968ff0af3cc99bea9f50a6e58d7274cc69c73e6"
+      "beforeSha256": "277268c661c556ec99bec3f9f6932b23a4c30746b487a3a3e5d8fc0be9bcc398",
+      "afterSha256": "e2e1d3ac4b4f2d06512163b6a8a338f15e62b207ad87dfce5e7046bd20bb5249"
     },
     {
       "path": "oracle-gaps/check.mjs",
-      "beforeSha256": "d2fce1610ab8bf4c61f6bd7bb1a567428cab062e48694cf44d63885256e2a247",
-      "afterSha256": "d9ed32a0e0e0dccd37a480022b8a297a45f47156b2030c3478b2ee0db7d91c34"
+      "beforeSha256": "4046154e7ada7e242b1f81bcf6b1fa58ce5bbb47c8a679385eeaa6072b340db9",
+      "afterSha256": "736529b6250d0f5e2a4144218d3688ededa98ff10a0d84ab4ab459e4b9747913"
     },
     {
       "path": "oracle-gaps/index.mjs",
-      "beforeSha256": "41bf58ddec5a49cf1f1240f0288e2b56c282cab59333c5ed881ef6d7c6f87ac1",
-      "afterSha256": "cffb9dc7e3901e0e1e5b5ec56f726fd77cea5ea835896915b79aa0a0392970d4"
+      "beforeSha256": "c8388c57e6c75566cb196b1ef7752ed1f43f7137182dc5989945da525be5fc0c",
+      "afterSha256": "d88679351d66c78ed70e67c4b21d5702ab1c21d64439a108de0fa55151eed526"
     },
     {
       "path": "oracle-gaps/report.mjs",
-      "beforeSha256": "b1ab3f1a596ed18ed0f4db10a5a653b4cdafdd412ba1764f9866f0d0f63a17df",
-      "afterSha256": "1c3bfa7fe8d6f83342ece64e07872fe46e114c064d1d528944d5bee3e71536fa"
-    },
-    {
-      "path": "skills/oracles-setup/SKILL.md",
-      "beforeSha256": "71a162d7f21ffc489c4234c0623d78e2f2604708b9a10e9d24da78322e60df50",
-      "afterSha256": "43f2368c3f3290a9e2e6dd2775751b3e5994409baa7b620edda2f1b6a9bf1c10"
+      "beforeSha256": "8810c71a5606f284811e2ac2ae309d36a955a25f722687bf3d27a438885a3381",
+      "afterSha256": "545a74729b17fec4d53f59223861cc1824c6da0cb446ba0f6ef1f13b1d7f9044"
     }
   ],
   "packageFiles": [
@@ -37,7 +33,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "adf41dcdbdd2f09cb6053e44a0f0356c6ef10b174833f55375a87721d1da4b3f"
+      "sha256": "bddb8f09ec4b4d04ee5536811379841cc44c54f3316dc0481c94d814800e352c"
     },
     {
       "path": "dist/cjs/oracle-route.cjs",
@@ -113,15 +109,15 @@
     },
     {
       "path": "dist/esm/oracle-property.d.ts",
-      "sha256": "07f316fbd88db0d54417d7fa15db03b4b8b1a057485bb62221e1e3a981b1b15e"
+      "sha256": "330bed0d29253187b4c07b4abeba7756108354f824533364dac5139293310268"
     },
     {
       "path": "dist/esm/oracle-property.js",
-      "sha256": "1441095141d2ea955e9e543b9dc7896bc2c4ed06024da3efcd4e77da35c005a8"
+      "sha256": "509258630a6d0d3b8161668a64a720f599dcdb0c3cf1ffd3831607e028865898"
     },
     {
       "path": "dist/esm/oracle-property.js.map",
-      "sha256": "265cf24561e5ccf7eed15a01667bca961ad1462f5f995cc8bdd81293bda816b9"
+      "sha256": "ce6e95e6cd5076bf6175214fb9c6956dd77c9dc4111026ff04fb025ec129b7e7"
     },
     {
       "path": "dist/esm/oracle-replay-witness.d.ts",
@@ -160,12 +156,24 @@
       "sha256": "bd654350286940e550d3939dc87d3bcafbb94cefb8cae664c8c21a140b89670c"
     },
     {
+      "path": "docs/concepts/understanding-oracles.md",
+      "sha256": "195158c802423d9775f900db1213e88cd7541acca733c232770d515cda07cd0b"
+    },
+    {
+      "path": "docs/config.json",
+      "sha256": "514cb80e0e9261a3f14840bfd21f905c8247a3363e57200a044bfff498e1b09a"
+    },
+    {
       "path": "docs/glossary.md",
-      "sha256": "dadec892f63c53457125c3e951c4c8c1b9df938d035aca02d286c7878b92243a"
+      "sha256": "813cab389652feec2be0d3437d9386306cf8f64192db85ec7edbc105854a490e"
     },
     {
       "path": "docs/guide.md",
       "sha256": "503b02a8f80ac0ae4856426a43cd697a31cc229f863f967ab5c45c7fed7dd7f1"
+    },
+    {
+      "path": "docs/guides/adopt-oracles.md",
+      "sha256": "ed14b6d24fb3229d46f223c90f99bef1ee091de76d9ecac5521884c7ad573ec4"
     },
     {
       "path": "docs/instruments/challenge-review.md",
@@ -205,39 +213,63 @@
     },
     {
       "path": "docs/oracle-checklist.md",
-      "sha256": "cf46fd8f1d9a7e69d5251297fa793345ea184fb73c27f116a6d5caf8c8ecbea4"
+      "sha256": "8d8ba09f9e61737db40f901548cb2f346d66466f9fb9cefb89502e7d1d37e3c4"
+    },
+    {
+      "path": "docs/overview.md",
+      "sha256": "6d35f1829883e262797c45970265c314644f4732a85122c2c39b71da2fda31ad"
+    },
+    {
+      "path": "docs/project/contribute.md",
+      "sha256": "53614f8337d9f774319130cf636f3cc9ec3c5ec0cc318150a0fe958bd5b903f6"
+    },
+    {
+      "path": "docs/project/roadmap.md",
+      "sha256": "82ddefb84af4cc4afc3775f263afe6ab2fe7cc3b3b969035dfcec8a6056ddae8"
+    },
+    {
+      "path": "docs/reference/gap-check-and-replay.md",
+      "sha256": "35356f2c9f143d84fc3ca8c655ba23a5c1a2368178a6d0d398eb58f9045dfd6e"
+    },
+    {
+      "path": "docs/reference/writing-an-oracle.md",
+      "sha256": "ab648462477345f0d0f09e352b64d9ecddb6272efe46e2d9d9a4220c13779de4"
+    },
+    {
+      "path": "docs/try-oracles.md",
+      "sha256": "09625ea00575e693017f7cf48c08c49079d1623c2f196f70eddcf6c0eb7c447e"
     },
     {
       "path": "oracle-gaps/analysis.mjs",
-      "sha256": "6f65bfa0c7a1e74260faf24925b1952b72a044c4d1c11b91b62cee35ba2c4bd9"
+      "sha256": "bcbc7471df12ac4e6899177e49af5ea9789d0512ee477aae00fe050e8162bf52"
     },
     {
       "path": "oracle-gaps/args.mjs",
-      "sha256": "0ff3bfded506eb0720bb963d3d33e34806a5b658481e9c12677f96be7a115e4f"
+      "sha256": "277268c661c556ec99bec3f9f6932b23a4c30746b487a3a3e5d8fc0be9bcc398"
     },
     {
       "path": "oracle-gaps/authored.mjs",
-      "sha256": "4a253afb21422843995cb6ee7161424889ae29a32dce7e0387a6e1346cce72f1"
+      "sha256": "78616d1f678891a4d007a6e2dea9d1a29f6731ad810839b7e58e01d4f95ea056"
     },
     {
       "path": "oracle-gaps/capture-setup.mjs",
-      "sha256": "90edec7319bada85bdbcb7933a859bb7034623bb61f6daf375f0bc54af0d473a"
+      "sha256": "cff4ee03837ac9aab3df77e511e2c9ffd39cc4fceaee9cb3dcd1767c104b2307"
     },
     {
       "path": "oracle-gaps/check.mjs",
-      "sha256": "d2fce1610ab8bf4c61f6bd7bb1a567428cab062e48694cf44d63885256e2a247"
+      "sha256": "4046154e7ada7e242b1f81bcf6b1fa58ce5bbb47c8a679385eeaa6072b340db9"
     },
     {
       "path": "oracle-gaps/classify.mjs",
-      "sha256": "02262a07a7afdde0280975312c58ecb8b9add971f569eba4f0c68d14b0fc2922"
+      "sha256": "08d6e49f88817b7f3754b10740e4646a805f1f31abccd1dfed3abb785b0dd101"
     },
     {
       "path": "oracle-gaps/constructed-order.json",
-      "sha256": "790ea3d21d535825a075e0b6bb3ac13a237ecd32aa81b4d007fca082904d9a33"
+      "sha256": "05a3f89392b564db2ea5268a795c5b7bf00cb1ee19f3bcb4cdc8074230b68319"
     },
     {
       "path": "oracle-gaps/daemon.mjs",
-      "sha256": "368cb6221489e5a27c6f097f6d982ce78403008de892944e4e748a86d25c37ab"
+      "sha256": "b59a1e86f3dbaa8147b723785f87ef26b3c17b2f925ff3dfc36b14a40fbd2ca4"
     },
     {
       "path": "oracle-gaps/ending.mjs",
@@ -245,15 +277,15 @@
     },
     {
       "path": "oracle-gaps/evidence.mjs",
-      "sha256": "ca26db77db05edc5d419ce8332a4125c5aa8b0687de24a6b6db34cca71b01883"
+      "sha256": "4bc62349fdb8284340993d401c47aa3c891502792609bca67102f0b6886e2d57"
     },
     {
       "path": "oracle-gaps/history-fingerprint.json",
-      "sha256": "337870696ba7902e684ac8dcbee6e94b62f30aad72311118c5eccea3bb66652b"
+      "sha256": "96e09d899cffcbd19564eecba137ab9df0c0a33b7afd147024f390826974c07e"
     },
     {
       "path": "oracle-gaps/index.mjs",
-      "sha256": "41bf58ddec5a49cf1f1240f0288e2b56c282cab59333c5ed881ef6d7c6f87ac1"
+      "sha256": "c8388c57e6c75566cb196b1ef7752ed1f43f7137182dc5989945da525be5fc0c"
     },
     {
       "path": "oracle-gaps/overlap-hold.mjs",
@@ -261,15 +293,15 @@
     },
     {
       "path": "oracle-gaps/owners.mjs",
-      "sha256": "820c31b950cec07e72445266c20eee2d073adc0e5c0399f43a7367f0015803d5"
+      "sha256": "261fd0bc3ccc0cff894c0112dcc0e85b74cb2d800976bc63f489c33730c04d2e"
     },
     {
       "path": "oracle-gaps/paths.mjs",
-      "sha256": "f13aa0cbd01fa24ab319b60a8c1b5a8dcecdf3796271922744031d937fe01f6d"
+      "sha256": "656db6fb974ec1071ee3d0d6fd19776e4a76cd9e67d98728985ebc70721f1301"
     },
     {
       "path": "oracle-gaps/report.mjs",
-      "sha256": "b1ab3f1a596ed18ed0f4db10a5a653b4cdafdd412ba1764f9866f0d0f63a17df"
+      "sha256": "8810c71a5606f284811e2ac2ae309d36a955a25f722687bf3d27a438885a3381"
     },
     {
       "path": "oracle-gaps/retention-hook.mjs",
@@ -277,19 +309,19 @@
     },
     {
       "path": "oracle-gaps/schemata.mjs",
-      "sha256": "cf1b659db5d8656de0f5d10490a8a104a9f8356d9ee8392cb5e8abfe3a0609b0"
+      "sha256": "724709f7df9734ff0b866ac3b7d61ce49c776e37565c5d761bdc99bf27443f10"
     },
     {
       "path": "oracle-gaps/stream.mjs",
-      "sha256": "c4680797ed0aee276d1849612bccfa2b8543bf9fda5ef6392d77334f9c27e60f"
+      "sha256": "64960b702a0fe49f402ff9da5ba95a22ac14c0bfbb0ead41bad7899f7fdb15d5"
     },
     {
       "path": "package.json",
-      "sha256": "249ec9afc63e7b98864ac8512be8aa631ed741e59445571c78640cd67f99af08"
+      "sha256": "2be189aa4ef8d7728e07164415504f0a5d3e1e4616ab168b3f9745c8f25b2cb3"
     },
     {
       "path": "skills/oracles-design/SKILL.md",
-      "sha256": "c8f87219f68ef1c3e82654b37b5b6b60a04e88d0964b4dfc51a0cd0905a90ecf"
+      "sha256": "fb0aa528fb8edc292b77b8bc5476dcb7eb13056905240620b7f9bb6c55a96e5f"
     },
     {
       "path": "skills/oracles-evaluate-review/SKILL.md",
@@ -297,19 +329,19 @@
     },
     {
       "path": "skills/oracles-explore/SKILL.md",
-      "sha256": "8c7bec6544ac6a623b1d0df95dac0845eeb3a1336cbb49cd8af0314df2487c9b"
+      "sha256": "ebc1a2863728320c33b3ba6fc8dcecdba69054bd6f0fc8422b2b40031f2eaeb0"
     },
     {
       "path": "skills/oracles-explore/references/problems.md",
-      "sha256": "c61f91f5a7afb89261a07f166f1cc6f430f30bb0606a89b0080bce57b6930851"
+      "sha256": "90c94f46bd48cc9fa00f4f9847ec386eed797e433df3a1a4e93fa0a8fbe608ae"
     },
     {
       "path": "skills/oracles-review/SKILL.md",
-      "sha256": "9d48b6eb15fb9cfc9309f7b3fcccc97ca16b1aa867df1b212b86acb383252cf7"
+      "sha256": "657be10f808206ae7d2f076953a62b654effa014e318e01f1cdf020812781e63"
     },
     {
       "path": "skills/oracles-setup/SKILL.md",
-      "sha256": "71a162d7f21ffc489c4234c0623d78e2f2604708b9a10e9d24da78322e60df50"
+      "sha256": "c8a8a641abd3789fab9f93a1ec3ca1e4f6d3db734baf7e64d6475c695f00d6e1"
     },
     {
       "path": "src/index.ts",
@@ -329,7 +361,7 @@
     },
     {
       "path": "src/oracle-property.ts",
-      "sha256": "d0152fe779f1114291fe657bc84a96dd9adb5c456ad61efe02ce40fa1cc05870"
+      "sha256": "446ea18d80d49cdd7b597f8e501c42c005e8f288aca1ce48a0e7473ed64ab80f"
     },
     {
       "path": "src/oracle-replay-witness.ts",

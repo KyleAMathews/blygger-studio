@@ -63,7 +63,7 @@ export async function prepareFormattingBaselineRunner(root = process.cwd()): Pro
   const patch = await readFile(resolve(root, 'scripts/formatting-baseline-runner.patch'));
   const manifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
   const lock = JSON.parse(await readFile(resolve(root, 'package-lock.json'), 'utf8')).packages?.['node_modules/@tanstack/oracles'];
-  if (spec.schema !== 'blygger-formatting-baseline-runner-v1' || manifest.devDependencies?.['@tanstack/oracles'] !== spec.pin || lock?.resolved !== spec.pin || lock?.integrity !== spec.integrity || hash(patch) !== spec.patchSha256) throw new Error('Derived formatting runner pin, integrity, or patch fingerprint differs');
+  if (spec.schema !== 'blygger-formatting-baseline-runner-v1' || manifest.devDependencies?.['@tanstack/oracles'] !== spec.pin || lock?.version !== spec.pin || lock?.resolved !== spec.resolved || lock?.integrity !== spec.integrity || hash(patch) !== spec.patchSha256) throw new Error('Derived formatting runner pin, integrity, or patch fingerprint differs');
   const installedBefore = await content(installed);
   const before = spec.packageFiles as Array<{path:string;sha256:string}>;
   for (const file of spec.files) if (before.find(item => item.path === file.path)?.sha256 !== file.beforeSha256) throw new Error('Pristine oracle runner manifest differs from its patch source: ' + file.path);

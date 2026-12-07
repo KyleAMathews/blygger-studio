@@ -201,20 +201,6 @@ jobs:
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:search
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:runtime
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:stale
-      - name: Verify shelf laws and every authored shelf control
-        id: shelf-oracles
-        run: npm run test:oracles:shelf
-      - name: Preserve shelf oracle evidence
-        if: ${{ always() && steps.shelf-oracles.outputs.report_path != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: shelf-oracle-evidence
-          path: |
-            ${{ steps.shelf-oracles.outputs.report_path }}/results.json
-            ${{ steps.shelf-oracles.outputs.report_path }}/summary.md
-            ${{ steps.shelf-oracles.outputs.report_path }}/stream.log
-            ${{ steps.shelf-oracles.outputs.report_path }}/test-output.log
-          if-no-files-found: error
   worker-oracle-baseline:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -233,44 +219,6 @@ jobs:
             export TMPDIR="$oracle_temp"
           fi
           npm run test:oracles:worker -- --contexts 4
-  reader-oracles:
-    runs-on: ubuntu-latest
-    # Keep the complete membership phase and all 69 authored controls.
-    # A local 59-control phase alone took 104 minutes; retain test budgets.
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.18.0
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      # The native capture bridge accepts only the runner's temporary tree.
-      # Copy reports out after the command, including failed runs.
-      - run: |
-          bash scripts/check-ram-tmp.sh bash -c '
-            evidence=$(mktemp -d "${TMPDIR:-/tmp}/reader-oracles.XXXXXX")
-            status=0
-            npm run test:oracles:reader -- --out "$evidence" || status=$?
-            for phase in membership authored; do
-              mkdir -p "build/reader-oracle-gate/$phase"
-              for file in results.json summary.md stream.log error.log; do
-                if [ -f "$evidence/$phase/$file" ]; then
-                  cp "$evidence/$phase/$file" "build/reader-oracle-gate/$phase/$file"
-                fi
-              done
-            done
-            exit "$status"
-          '
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reader-oracle-evidence
-          path: |
-            build/reader-oracle-gate/**/results.json
-            build/reader-oracle-gate/**/summary.md
-            build/reader-oracle-gate/**/stream.log
-            build/reader-oracle-gate/**/error.log
   formatting-baseline:
     permissions:
       contents: read

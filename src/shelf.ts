@@ -33,6 +33,7 @@
  *   public pages would be its own presentation setting, not a flag here.
  */
 import { OWN_SUBSCRIPTION } from './own-subscription.ts';
+import { tupleRead } from './d1-tuples.ts';
 
 import { SHELF_MAX } from './shelf-limits.ts';
 export { SHELF_MAX };
@@ -69,12 +70,16 @@ export function unique(entries: readonly ShelfEntry[]): ShelfEntry[] {
 
 /** Resolving references in caller order, before they receive visible slots. */
 export async function resolveShelfEntries(db: D1Database, entries: readonly ShelfEntry[]): Promise<ShelfEntry[]> {
-  if (!entries.length) return [];
-  const { results } = await db.prepare(`SELECT json_extract(e.value, '$.sub') AS subscription_id, json_extract(e.value, '$.remoteId') AS remote_id
-    FROM json_each(?) e
-    WHERE ${resolvesSql("json_extract(e.value, '$.sub')", "json_extract(e.value, '$.remoteId')")}
-    ORDER BY CAST(e.key AS INTEGER)`).bind(JSON.stringify(entries)).all<{ subscription_id: string; remote_id: string }>();
-  return results.map(row => ({ sub: row.subscription_id, remoteId: row.remote_id }));
+  // Bind each identity separately. Encoded batches can exceed D1's
+  // per-string limit even though every individual identifier fits.
+  const { results } = await tupleRead<{ subscription_id: string; remote_id: string }>(
+    db, entries.map(({ sub, remoteId }) => [sub, remoteId] as const),
+    values => `WITH requested(subscription_id, remote_id) AS ${values}
+      SELECT subscription_id, remote_id FROM requested
+      WHERE ${resolvesSql('requested.subscription_id', 'requested.remote_id')}`,
+  );
+  const resolved = new Set(results.map(row => JSON.stringify([row.subscription_id, row.remote_id])));
+  return entries.filter(({ sub, remoteId }) => resolved.has(JSON.stringify([sub, remoteId])));
 }
 
 /** Replace the list in one transaction. Undefined when expectedRevision is stale. */

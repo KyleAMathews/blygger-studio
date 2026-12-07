@@ -52,7 +52,7 @@ const sources = baselineRequested ? (await import('./formatting-baseline-plan.ts
 const cliArgs = [
   '--out', defaultOut, '--package', '.', '--source', sources,
   '--config', 'vitest.oracle.config.ts', '--mutants', 'test-ui/editor-oracle-mutants',
-  '--contexts', !selected || selected === 'workflows' ? '1' : '2', '--test-timeout', '60000', '--first-limit', '60000', ...args,
+  '--contexts', !selected || selected === 'workflows' ? '1' : '2', '--test-timeout', '60000', '--hang-limit', '60000', ...args,
 ];
 const runner = baselineRequested ? await prepareFormattingBaselineRunner() : resolve('node_modules/@tanstack/oracles');
 const { parseArgs } = await import(pathToFileURL(resolve(runner, 'oracle-gaps/args.mjs')).href);
@@ -68,7 +68,7 @@ const options = parseArgs(cliArgs);
 console.info('FORMATTING_ORACLE_SEED ' + JSON.stringify(seedSelection));
 requireColdFormattingCheck(options);
 if (baselineRequested !== (options.baselineOnly === true)) throw new Error('Formatting baseline dispatch does not match the parsed mode');
-if (options.baselineOnly && (options.pkg !== await realpath(process.cwd()) || selected || process.env.FORMATTING_ORACLE_FILE !== undefined || options.config !== 'vitest.oracle.config.ts' || options.envPrefix !== 'ORACLE' || options.seed !== seedSelection.value || JSON.stringify(options.sources) !== JSON.stringify(sources.split(',')) || options.testTimeout !== 60000 || options.firstLimit !== 60000 || ['PATH', 'PROPERTY', 'UNIT', 'CALIBRATION', 'RUNS_MULTIPLIER', 'REPLAY_WITNESS', 'REPLAY_WITNESS_MODE'].some(name => process.env['ORACLE_' + name] !== undefined) || process.env.ORACLE_MANIFEST !== undefined)) throw new Error('Formatting baseline-only checks require the complete formatting config, recorded seed and original budgets, and no file or replay selections');
+if (options.baselineOnly && (options.pkg !== await realpath(process.cwd()) || selected || process.env.FORMATTING_ORACLE_FILE !== undefined || options.config !== 'vitest.oracle.config.ts' || options.envPrefix !== 'ORACLE' || options.seed !== seedSelection.value || JSON.stringify(options.sources) !== JSON.stringify(sources.split(',')) || options.testTimeout !== 60000 || options.hangLimit !== 60000 || ['PATH', 'PROPERTY', 'UNIT', 'CALIBRATION', 'RUNS_MULTIPLIER', 'REPLAY_WITNESS', 'REPLAY_WITNESS_MODE'].some(name => process.env['ORACLE_' + name] !== undefined) || process.env.ORACLE_MANIFEST !== undefined)) throw new Error('Formatting baseline-only checks require the complete formatting config, recorded seed and original budgets, and no file or replay selections');
 if (options.baselineOnly && (!Number.isSafeInteger(options.contexts) || options.contexts < 1 || options.contexts > 4)) throw new Error('Formatting baseline-only checks require one to four independent application contexts');
 const expectedFiles = options.baselineOnly ? baselineScope?.files ?? (await readdir(resolve('test-ui'))).filter(file => /^editor-.*\.oracle\.test\.ts$/.test(file)).map(file => 'test-ui/' + file).sort() : undefined;
 

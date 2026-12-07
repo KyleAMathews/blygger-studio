@@ -1,24 +1,23 @@
-diff --git a/oracle-gaps/args.mjs b/oracle-gaps/args.mjs
 --- a/oracle-gaps/args.mjs
 +++ b/oracle-gaps/args.mjs
-@@ -9,7 +9,7 @@
+@@ -10,7 +10,7 @@
  import { posix, realPathOf } from './paths.mjs'
  import { Refusal } from './ending.mjs'
- 
+
 -const flags = new Set([`daemon`, `stop-daemon`, `ordinary`, `help`])
 +const flags = new Set([`daemon`, `stop-daemon`, `ordinary`, `help`, `baseline-only`])
- // The options that take a positive whole number.
- const counts = [
-   `contexts`,
-@@ -39,6 +39,7 @@
-   [--env-prefix <name>] [--daemon] [--ordinary] [--seed <n>] [--mutants <dir>]
+ // The backstop base of a copy, in ms: the production default, and the e2e
+ // driver's base. Its derivation is at check.mjs `limitFor` (B2, M 2026-11-23).
+ const BACKSTOP_BASE_MS = 60000
+@@ -44,6 +44,7 @@
    [--out <dir>] [--only <id,id>] [--diff-base <rev>] [--test-timeout <ms>]
    [--sample <n>] [--contexts <n>] [--pool threads|forks] [--config <file>]
-+  [--baseline-only]  (two full oracle baselines; no mutation audit)
-   [--first-limit <ms>] [--hang-limit <ms>] [--mutant-limit <ms>]
+   [--hang-limit <ms>] [--first-limit <ms>] [--mutant-limit <ms>]
++  [--baseline-only]
    oracle-gaps --stop-daemon --package <dir>
    oracle-gaps --help
-@@ -109,6 +110,12 @@
+
+@@ -123,6 +124,12 @@
   */
  function optionsOf(args, cwd) {
    if (args.help) return { help: true }
@@ -31,7 +30,7 @@ diff --git a/oracle-gaps/args.mjs b/oracle-gaps/args.mjs
    if (!args.package)
      throw new Refusal(
        `--package is required`,
-@@ -200,6 +207,7 @@
+@@ -220,6 +227,7 @@
      pkg,
      envPrefix,
      daemon: args.daemon === true,
@@ -39,45 +38,46 @@ diff --git a/oracle-gaps/args.mjs b/oracle-gaps/args.mjs
      // Ordinary (non-oracle) test files run only when asked: they never close
      // a gap, and only report whether they would have caught a survivor.
      ordinary: args.ordinary === true,
-diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
 --- a/oracle-gaps/check.mjs
 +++ b/oracle-gaps/check.mjs
-@@ -47,6 +47,8 @@
- import { applyAuthored, loadAuthored } from './authored.mjs'
- import {
-   authoredKey,
-+  baselinePassReceipt,
-+  renderBaselineOnly,
+@@ -54,6 +54,8 @@
+   diffNote,
    gapsOf,
    keyAndSelect,
++  baselinePassReceipt,
++  renderBaselineOnly,
    renderReport,
-@@ -465,9 +467,11 @@ export async function openSession(pkg, pause = async () => {}) {
-   // where a Vitest run started meanwhile would find them (maintainer
-   // disposition G4, 2026-11-11; the freeze's namespacing decision): the
+   renderStdout,
+ } from './report.mjs'
+@@ -508,20 +510,22 @@
    // capture setup and one wrapper config per context. The session removes
-   // its directory when it closes; a killed run's is removed by the next.
--  const home = join(pkg, `.oracle-gaps-${process.pid}`)
-+  // Concurrent partitions share inputs, so keep transient wrappers in build/.
+   // its directory when it closes, or when its process exits first (a stop,
+   // an error); a killed run's is removed by the next.
+-  const home = sessionDirOf(pkg, process.pid)
 +  const scratch = join(pkg, `build`)
-+  const home = join(scratch, `.oracle-gaps-${process.pid}`)
-   // A session directory that a stopped or killed run left behind, whose
++  mkdirSync(scratch, { recursive: true })
++  const home = sessionDirOf(scratch, process.pid)
+   // A session directory that a killed run left behind, whose
    // process is gone, is removed now (maintainer decision, 2026-11-11). Only
    // one of this host's (its `host` file): a process id names a process only
    // in its own pid namespace, so a container and its host sharing the
-@@ -474,9 +478,9 @@ export async function openSession(pkg, pause = async () => {}) {
    // package keep each other's.
 -  for (const name of readdirSync(pkg))
 +  for (const name of readdirSync(scratch))
      if (
        /^\.oracle-gaps-\d+$/.test(name) &&
-       !alive(Number(name.slice(13))) &&
 -      sessionHostOf(join(pkg, name)) === hostname()
 +      sessionHostOf(join(scratch, name)) === hostname()
      )
--      rmSync(join(pkg, name), { recursive: true, force: true })
-+      rmSync(join(scratch, name), { recursive: true, force: true })
+-      removeSession(pkg, Number(name.slice(13)))
++      removeSession(scratch, Number(name.slice(13)))
+   // At an exit before the session closes (a stop, an error), as when it closes.
+-  const removeHome = () => removeSession(pkg, process.pid)
++  const removeHome = () => removeSession(scratch, process.pid)
+   process.on(`exit`, removeHome)
    mkdirSync(home, { recursive: true })
-@@ -742,6 +746,8 @@ export async function openSession(pkg, pause = async () => {}) {
+   writeFileSync(join(home, `host`), hostname())
+@@ -797,6 +801,8 @@
          {
            root: pkg,
            config: wrapperFor(index, settings.config),
@@ -86,7 +86,7 @@ diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
            watch: false,
            maxWorkers: 1,
            // Every test in a file runs, so a kill is attributed to each route
-@@ -801,6 +803,8 @@
+@@ -856,6 +862,8 @@
          `Run the gap report on a package whose Vitest config has no test.projects.`,
        )
      }
@@ -95,7 +95,7 @@ diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
      lastServed.delete(index)
      return context
    }
-@@ -1531,6 +1535,23 @@
+@@ -1790,6 +1798,23 @@
        if (gone()) throw new Error(`the check's caller has gone`)
      }
      stopIfGone()
@@ -118,11 +118,12 @@ diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
 +    }
      const authored = options.mutants ? loadAuthored(options.mutants) : []
      seedVariable = `${options.envPrefix}_SEED`
-     if (options.hangLimit > options.mutantLimit)
-@@ -2050,15 +2071,62 @@
+     if (options.retiredFirstLimit)
+@@ -2315,16 +2340,62 @@
+       const ends = await Promise.allSettled(contexts.map(share))
        for (const end of ends) if (end.status === `rejected`) throw end.reason
        return ends.map((end) => end.value)
-     }
++    }
 +    // The formatting wrapper optionally owns real per-file application hosts.
 +    // Loopback requests traverse the existing CLI supervisor without changing
 +    // its IPC protocol. This is fixture setup, never a product-law observation.
@@ -159,15 +160,14 @@ diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
 +      if (cleanupFailed) throw new AggregateError([...(failed ? [primary] : []), cleanup], `Formatting baseline fixture cleanup failed; completed unit retained under application-units`, { cause: primary })
 +      if (failed) throw primary
 +      return result
-+    }
+     }
      // `after(index)` is more work for context `index` once its files ran.
      const runAcross = async (files, pass, after = async () => {}) => {
        const parts = contexts.map(() => [])
        files.forEach((file, index) => parts[index % contexts.length].push(file))
-+      // Baseline-only work is claimed synchronously before awaiting a unit.
-+      // Every slot joins below before the next pass; passOf restores path order.
++      // Baseline partitions claim each file once, then join before the next pass.
 +      let nextBaselineFile = 0
-       const { units, rows, failed } = passOf(
+       const { units, rows, failed, failing, passing } = passOf(
          await eachSlot(async (context, index) => {
            const done = []
 -          for (const file of parts[index])
@@ -184,16 +184,16 @@ diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
            await after(index)
            return done
          }),
-@@ -2152,7 +2220,7 @@
+@@ -2484,7 +2555,7 @@
        )
      for (const file of firstFiles)
        if (
--        first.failed.has(file) ||
-+        (!options.baselineOnly && first.failed.has(file)) ||
-         (!options.ordinary && !oracleFiles.has(file))
+-        outsideTests(file) ||
++        (!options.baselineOnly && outsideTests(file)) ||
+         (!oracleFiles.has(file) &&
+           (first.failed.has(file) || !options.ordinary))
        ) {
-         fileSpecs.delete(file)
-@@ -2201,7 +2269,7 @@
+@@ -2537,7 +2608,7 @@
      const selectionChecks = new Map()
      const planned = new Map()
      const reach = baselineOf(first.rows, first.rows)
@@ -202,9 +202,9 @@ diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
        const owners = ownersOf(mutant)
        if (owners.size === 0) continue
        const { oracleKeys, oracleTargets } = targetsOf(
-@@ -2254,6 +2322,38 @@
-     })
-     const baseline = baselineOf(first.rows, second.rows)
+@@ -2594,6 +2665,38 @@
+       [...first.failing.values()].flat(),
+     )
      const { nondeterministic } = baseline
 +    if (options.baselineOnly) {
 +      const baselinePasses = [
@@ -238,10 +238,10 @@ diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
 +      span(`check`, checkStarted, { purpose: `baseline-only`, evidence })
 +      return summary
 +    }
-     // A nondeterministic test judges nothing, so its verdict must not stop
-     // a run at its first kill: a later test of the file may decide.
-     const ignoredIn = (file) =>
-@@ -2634,6 +2734,9 @@
+     // A nondeterministic test and a failing law judge nothing, so their
+     // verdicts must not stop a run at its first kill: a later test of the
+     // file may decide.
+@@ -3038,6 +3141,9 @@
        join(options.out, `results.json`),
        JSON.stringify(
          {
@@ -250,11 +250,10 @@ diff --git a/oracle-gaps/check.mjs b/oracle-gaps/check.mjs
 +          status: `completed`,
            run: runIdentity,
            options: { ...options, only: options.only && [...options.only] },
-           // A report with a failing oracle file is provisional: the mutants
-diff --git a/oracle-gaps/index.mjs b/oracle-gaps/index.mjs
+           // A report with a failing oracle file is provisional: its failing
 --- a/oracle-gaps/index.mjs
 +++ b/oracle-gaps/index.mjs
-@@ -100,6 +100,7 @@
+@@ -102,6 +102,7 @@
  //     [--pool threads|forks]  (Vitest's pool; default threads, or forks when
  //                              a native addon is anywhere in the package's
  //                              dependency tree)
@@ -262,7 +261,6 @@ diff --git a/oracle-gaps/index.mjs b/oracle-gaps/index.mjs
  //     [--config <file>]       (the Vitest config, relative to <dir>; default
  //                              the one Vitest discovers; the baseline names
  //                              the config it loaded, or says it found none)
-diff --git a/oracle-gaps/report.mjs b/oracle-gaps/report.mjs
 --- a/oracle-gaps/report.mjs
 +++ b/oracle-gaps/report.mjs
 @@ -31,6 +31,7 @@
@@ -270,13 +268,16 @@ diff --git a/oracle-gaps/report.mjs b/oracle-gaps/report.mjs
  } from './stream.mjs'
  import { posix, relativeWithin } from './paths.mjs'
 +import { createHash } from 'node:crypto'
- 
+
  /** Outcomes that are gaps. Only a law verdict on a reproducible route kills. */
  export const gapOutcomes = new Set([
-@@ -482,3 +483,48 @@
-   )
-   return lines.join(`\n`)
- }
+@@ -491,6 +492,51 @@
+       `done`,
+       `completed, ${counted(gaps.length, `gap`)}${section.provisional ? ` (provisional)` : ``}, report ${paths.report}`,
+     ),
++  )
++  return lines.join(`\n`)
++}
 +
 +
 +/** Actual unmutated unit counts and normalized capture records, never estimates. */
@@ -319,30 +320,6 @@ diff --git a/oracle-gaps/report.mjs b/oracle-gaps/report.mjs
 +    streamLine(`note`, `No mutation was judged. This report cannot establish gap closure; run the full check without --baseline-only for a mutation audit.`),
 +    streamLine(`note`, `results ${escapeControls(posix(paths.results))}`),
 +    streamLine(`done`, `baseline-completed${report.provisional ? ` (provisional)` : ``}, report ${paths.report}`),
-+  )
-+  return lines.join(`\n`)
-+}
-diff --git a/skills/oracles-setup/SKILL.md b/skills/oracles-setup/SKILL.md
---- a/skills/oracles-setup/SKILL.md
-+++ b/skills/oracles-setup/SKILL.md
-@@ -532,6 +532,20 @@
- Now fill in the two placeholders in the `AGENTS.md` block: the oracle file
- glob and the gap check command you ran.
- 
-+### Semantic checks in CI
-+
-+An explicit `--baseline-only` check uses this same entrypoint and executes both
-+complete unmutated oracle passes, including every fixed/random campaign,
-+construction, reach check, calibration and determinism check. It records the
-+same captures and seed controls, then ends before selected-suffix validation and
-+mutation execution. It refuses mutant/diff/owner selectors.
-+
-+This mode is for a maintainer-chosen per-change semantic CI gate. Its report says
-+`purpose: "baseline-only"`, marks the mutation audit `not-run`, and ends with
-+`done baseline-completed`; it never reports zero gaps. It cannot replace the full
-+gap check when adopting/changing oracles, evaluating missing sensitivity, removing
-+old coverage, or claiming gap closure. Keep a separate full check for those gates.
-+
- ## 8. Report
- 
- Tell the developer:
+   )
+   return lines.join(`\n`)
+ }

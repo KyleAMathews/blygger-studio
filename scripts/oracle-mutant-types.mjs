@@ -7,16 +7,24 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 const digest = text => createHash('sha256').update(text).digest('hex');
-const directOperators = new Set(['binary-swap', 'arithmetic-swap', 'drop-not', 'bool-flip', 'value-undefined', 'if-true', 'if-false', 'loop-false', 'delete-call', 'optional-chain', 'authored']);
+const directOperators = new Set(['binary-swap', 'arithmetic-swap', 'drop-not', 'bool-flip', 'value-undefined', 'if-true', 'if-false', 'loop-false', 'delete-call', 'authored']);
 
 function materialize(ts, file, text, mutant) {
   const { position, original, replacement, operator } = mutant;
-  if (!Number.isSafeInteger(position) || position < 0 || typeof original !== 'string' || !original.length || typeof replacement !== 'string' || text.slice(position, position + original.length) !== original) return undefined;
+  if (!Number.isSafeInteger(position) || position < 0 || typeof original !== 'string' || !original.length || typeof replacement !== 'string') return undefined;
+  if (operator === 'optional-chain') return materializeOptionalAccess(ts, file, text, position, original, replacement);
+  if (text.slice(position, position + original.length) !== original) return undefined;
   if (operator !== 'field-drop') {
     if (!directOperators.has(operator) && operator !== 'return-undefined') return undefined;
     // `void` preserves expression evaluation without introducing TS2695 for a
     // pure expression on the left of a comma operator.
-    const changed = operator === 'return-undefined' ? `void (${original})` : replacement;
+    let changed = replacement;
+    if (operator === 'return-undefined') changed = `void (${original})`;
+    // The runtime condition evaluates its input before it forces the branch.
+    if (operator === 'if-true' || operator === 'if-false') {
+      if (replacement !== (operator === 'if-true' ? 'true' : 'false')) return undefined;
+      changed = `(void (${original}), ${replacement})`;
+    }
     return text.slice(0, position) + changed + text.slice(position + original.length);
   }
   if (replacement !== '') return undefined;
@@ -45,6 +53,26 @@ function materialize(ts, file, text, mutant) {
   let result = text;
   for (const [start, end] of cuts) result = result.slice(0, start) + result.slice(end);
   return result;
+}
+
+/** The generated site points at the access expression, not its token. */
+function materializeOptionalAccess(ts, file, text, position, original, replacement) {
+  if (original !== '?.' || replacement !== '.') return undefined;
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const matching = [];
+  function visit(node) {
+    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
+      && node.questionDotToken && node.getStart(source) === position) matching.push(node);
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  // Multiple links in one chain can share a start offset. Leave those sites to
+  // the runtime until the mutation metadata identifies the specific token.
+  if (matching.length !== 1) return undefined;
+  const [access] = matching;
+  const token = access.questionDotToken;
+  const separator = ts.isElementAccessExpression(access) ? '' : '.';
+  return text.slice(0, token.getStart(source)) + separator + text.slice(token.end);
 }
 
 /** Returns { validate(mutant) }; initialization failures are fail-closed data.
