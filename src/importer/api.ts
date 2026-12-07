@@ -14,6 +14,7 @@ import { pollAll } from "./schedule.ts";
 import { listSubscriptions } from "./store.ts";
 import { markRead, markReadBatch, markUnread, markUnreadBatch, READ_ID_MAX, type ReadMark, type UnreadMark } from "./read-state.ts";
 import { resolve } from "./resolve.ts";
+import { archiveIds, sameBlygAs, subscriptionHolding } from "./same-blyg.ts";
 import {
   addHopperItem,
   createHopper,
@@ -99,6 +100,12 @@ const createSubscriptionOperation = async (context: OperationContext, input: Ope
   const identity = result.kind === "blyg" ? result.origin : result.feedUrl;
   const existing = await findSubscription(context.env.DB, identity, feedUrl);
   if (existing) return failure('conflict', { error: `already subscribed to ${existing.title || existing.origin}` });
+  // The same blyg at another address (ROADMAP row 134): its items' ids are
+  // already held. An unreadable index refuses nothing; the daily flag catches it.
+  if (result.kind === "blyg") {
+    const twin = await subscriptionHolding(context.env.DB, await archiveIds(result.origin, surface, platformFetchFor(context.env)));
+    if (twin) return failure('conflict', { error: `already subscribed: this is ${sameBlygAs(twin)}` });
+  }
 
   if (!body.confirm) {
     if (result.kind === "blyg") {
