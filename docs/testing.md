@@ -33,7 +33,7 @@ npm run release:verify
 
 `check.yml` runs source checks, three ordinary Worker test shards, the release
 package and its upgrade test, OAuth interop, and the oracle baselines. Studio
-and all three Worker oracle shards run two complete passes. Browser changes
+and all three Worker oracle shards run two complete passes. Code changes
 also run both save and search baseline passes. The Worker roster
 includes Reading and the shelf. The formatting baseline retains both passes
 and requires all partition receipts. Constant formatting constructors use one
@@ -43,6 +43,8 @@ run.
 Chromium E2E runs in four pairs, alongside mobile WebKit. A documentation-only
 pull request can skip browser E2E. A newer push cancels an older run for the
 same pull request. Playwright reports a test that passes on retry as flaky.
+The final timing job fails automatic Check runs over 22 minutes, including
+runner queues. A rerun measures its own attempt.
 
 Start Check manually to run the Studio, Worker, browser, polling, and
 auth-security mutation audits. Run the full Reading and shelf campaigns
