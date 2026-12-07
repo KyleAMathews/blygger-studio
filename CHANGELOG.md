@@ -59,6 +59,37 @@ independent of the OPML link.
 opens a generated block names the post in `[[id]]` links, cards and
 `og:title`, instead of a quoted excerpt.
 
+**Images resized before upload** (ROADMAP row 10). A JPEG, PNG or WebP over
+2400 pixels on its longest side, or over the 5 MB limit, is drawn smaller in
+the browser and encoded again (photos at quality 0.85, PNG kept lossless),
+for editor uploads and the avatar. GIF and SVG go up untouched, and anything
+the resize cannot improve goes up as it was. No dependency.
+
+**Drafted change notes say how much changed** (ROADMAP row 87). On a node with
+no change classifier model, a drafted note now starts with *typo*, *minor* or
+*major*, judged by the classifier's own definitions (`minor: Clarified the
+second paragraph.`). The *Start the change note with the label* setting turns
+it off and now shows without a classifier.
+
+**The same blyg under two addresses** (ROADMAP row 134). Subscribing to an
+address whose archive holds items you already follow from another address (a
+`workers.dev` host beside its custom domain) is refused, naming the existing
+subscription. A daily check flags pairs already here as `same-blyg` in the
+source's details; which to keep is yours.
+
+**Orphan sweep** (ROADMAP row 147, studio#171). The daily tick removes imported
+items, hopper memberships, signals and mentions left behind by subscriptions
+deleted under earlier builds, a few subscriptions at a time.
+
+**Owner cookie scoped to the mount** (ROADMAP row 165, studio#187 part 1). On
+a mounted node `blyg_session` is now set with `Path={mount}` (`Path=/blyg` by
+default), so a studio beside another app on one origin no longer sends its
+owner cookie to that app. Root mounts keep `Path=/`. **Upgrade note:** the
+`Path=/` cookie from earlier builds keeps working until it expires or you sign
+out, which clears both; the deprecated host-root `/api` alias no longer sees
+the new cookie, so a script calling it with a browser cookie should move to
+`{mount}/api` or a bearer token.
+
 **Migrations:** none. Private contract 7.5.0 (two settings), SDK 0.31.0.
 
 ## 0.77.0 — The Updates page: counts, needs you, stale now

@@ -673,7 +673,7 @@
           },
           "changeCategoryInNote": {
             "type": "boolean",
-            "description": "Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set."
+            "description": "Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement."
           },
           "feedPrompt": {
             "type": "string"
@@ -9078,7 +9078,7 @@
                   },
                   "changeCategoryInNote": {
                     "type": "boolean",
-                    "description": "Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set."
+                    "description": "Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement."
                   },
                   "feedPrompt": {
                     "type": "string"

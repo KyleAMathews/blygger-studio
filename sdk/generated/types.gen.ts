@@ -182,7 +182,7 @@ export type Settings = {
      */
     aiModelClassify: string;
     /**
-     * Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set.
+     * Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement.
      */
     changeCategoryInNote: boolean;
     feedPrompt: string;
@@ -3251,7 +3251,7 @@ export type UpdateSettingsData = {
          */
         aiModelClassify?: string;
         /**
-         * Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set.
+         * Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement.
          */
         changeCategoryInNote?: boolean;
         feedPrompt?: string;

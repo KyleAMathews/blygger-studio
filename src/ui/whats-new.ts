@@ -36,6 +36,9 @@ export const HIGHLIGHTS: { version: string; items: string[] }[] = [
       'New in markdown: x^2^, H~2~O, ==highlight==, task lists (- [ ] and - [x]) and image sizes ({width=33%} after an image).',
       'Discard draft and discard changes now sit beside save draft, not only in the ⋯ menu.',
       'Link previews carry more of your text. In Settings you can stop posts with no image from using your avatar, and list your blogroll by name in the links section.',
+      'Large photos are resized in your browser before they upload.',
+      'A drafted change note now starts with typo, minor or major, even without a change classifier.',
+      'Subscribing to a blyg you already follow at another address is refused, and existing pairs are flagged.',
     ],
   },
   {
