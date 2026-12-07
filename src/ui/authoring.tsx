@@ -8,6 +8,7 @@
  * (plain-text.ts), list filters, and the published banner.
  */
 import { createHopper, createItem, addHopperItem, uploadMedia } from './server-mutations.ts';
+import { shrinkImage } from './image-shrink.ts';
 import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery, useLiveInfiniteQuery, and, eq } from '@tanstack/react-db';
@@ -688,12 +689,14 @@ function useUpload(
     const el = textarea.current;
     return el ? { start: el.selectionStart, end: el.selectionEnd } : { start: current().length, end: current().length };
   };
-  const upload = async (file: File, at: { start: number; end: number }) => {
+  const upload = async (picked: File, at: { start: number; end: number }) => {
     const itemId = typeof id === 'function' ? await id() : id;
-    const token = uploadToken(file.name || 'image');
+    const token = uploadToken(picked.name || 'image');
     const placed = insertBlock(current(), at.start, at.end, token);
     setText(placed.text);
     try {
+      // Large photos go up smaller (ROADMAP row 10), while the placeholder holds the spot.
+      const file = await shrinkImage(picked);
       const media = itemId
         ? await write({ type: 'upload', file, inline: true })
         : await uploadMedia({ file, inline: 'true' });

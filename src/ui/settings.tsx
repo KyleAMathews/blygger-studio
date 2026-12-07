@@ -4,6 +4,7 @@ import type { AiModels, Settings } from '../../sdk/dist/browser.js';
 import { BlyggerApi, unwrap } from '../../sdk/dist/browser.js';
 import { settings, client, items } from './data.ts';
 import { uploadMedia } from './server-mutations.ts';
+import { shrinkImage } from './image-shrink.ts';
 import { eq, useLiveQuery } from '@tanstack/react-db';
 import { itemTitle } from './plain-text.ts';
 import {
@@ -326,7 +327,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
             setBusy(true);
             setError(undefined);
             try {
-              const media = await uploadMedia({ file: selected });
+              const media = await uploadMedia({ file: await shrinkImage(selected) });
               change("avatarMediaId", media.id);
               setAvatar(media.url);
             } catch (failure) {
