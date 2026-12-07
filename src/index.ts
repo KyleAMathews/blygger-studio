@@ -28,7 +28,7 @@ import { loadHopperMembers, publicHopperPage } from "./importer/pages.ts";
 import { buildHopperFeedXml } from "./hopper-feed.ts";
 import { backfillImportedMentions } from "./importer/mention-index.ts";
 import { repairImportedUrls, runScheduledPoll } from "./importer/schedule.ts";
-import { getHopperBySlug, listBlogrollSubscriptions } from "./importer/store.ts";
+import { getHopperBySlug, listBlogrollSubscriptions, sweepOrphanedImports } from "./importer/store.ts";
 import { resolveFrontPage } from "./front-page.ts";
 import { authoredKind, getItem, getMedia, getSettings, getVersion, listPublic } from "./model.ts";
 import { servedPublicly, servedPubliclySql } from "./served-publicly.ts";
@@ -476,6 +476,9 @@ export default {
         console.warn('Imported URL repair failed');
       }));
       ctx.waitUntil(pruneFailedInbound(env.DB).catch(() => {}));
+      ctx.waitUntil(sweepOrphanedImports(env.DB).catch(() => {
+        console.warn('Orphaned import sweep failed');
+      }));
     };
     if (controller.cron === '0 0 * * *') {
       daily();
