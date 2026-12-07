@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { decodeEntities, plainTextFromHtml, renderMarkdown } from "../src/markdown.ts";
 import { clampText, leadingHeading, previewFromHtml, splitL0Content, stripTransclusionQuotes } from "../src/preview.ts";
 import { extractDirectives } from "../src/transclusion.ts";
+import { linkLabel } from "../src/link-label.ts";
 
 describe("plainTextFromHtml", () => {
   it("does not weld words across block boundaries", () => {
@@ -61,6 +62,24 @@ describe("leadingHeading", () => {
     const r = leadingHeading("<h1>Title</h1>\n<p>body</p>");
     expect(r.title).toBe("Title");
     expect(r.rest.trim()).toBe("<p>body</p>");
+  });
+});
+
+describe("an AI-disclosed post keeps its heading (ROADMAP row 85)", () => {
+  const disclosed = '<div class="blyg-tk-gen"><h1>The <em>Title</em></h1>\n<p>Generated body.</p>\n</div>\n<p>Then mine.</p>';
+
+  it("names a [[id]] link by the heading inside the generated block", () => {
+    expect(linkLabel(disclosed, "thread")).toBe("The Title");
+    expect(linkLabel('<h2>Plain</h2><p>x</p>', "fragment")).toBe("Plain");
+  });
+
+  it("finds it for cards and titles too", () => {
+    expect(leadingHeading(disclosed).title).toBe("The Title");
+  });
+
+  it("still quotes an excerpt when the generated block has no heading", () => {
+    expect(linkLabel('<div class="blyg-tk-gen"><p>no heading</p></div>', "fragment")).toBe("“no heading”");
+    expect(leadingHeading('<div class="blyg-tk-gen"><p>x</p></div><h1>Later</h1>').title).toBeNull();
   });
 });
 

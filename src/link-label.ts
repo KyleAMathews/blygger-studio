@@ -1,4 +1,5 @@
 import { excerptFromHtml } from "./markdown.ts";
+import { LEADING_HEADING } from "./preview.ts";
 
 /**
  * The text a `[[id]]` link shows when its author wrote no label (§10.1).
@@ -13,7 +14,7 @@ import { excerptFromHtml } from "./markdown.ts";
  * write (decision #70) is exactly the text the link would otherwise get.
  */
 export function linkLabel(contentHtml: string, kind: string): string {
-  const heading = /^\s*<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i.exec(contentHtml);
+  const heading = LEADING_HEADING.exec(contentHtml);
   const title = heading ? excerptFromHtml(heading[1], 80) : "";
   if (title) return title;
   const excerpt = excerptFromHtml(contentHtml, 60);
