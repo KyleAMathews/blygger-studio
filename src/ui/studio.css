@@ -89,6 +89,9 @@ a { color: var(--pencil); }
 .small { font-size: .82rem; }
 .tiny { font-size: .74rem; }
 .prose { max-width: 68ch; }
+/* Task lists: the ☐/☑ box hangs where the bullet was (session 96). */
+li.task { list-style: none; }
+li.task > .task-box:first-child { display: inline-block; width: 1.4em; margin-left: -1.4em; }
 :focus-visible { outline: 2px solid var(--pencil); outline-offset: 2px; }
 
 /* ---------- TOP BAR ---------- */

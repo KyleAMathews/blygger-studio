@@ -344,6 +344,10 @@ blockquote.blyg-transclusion h1, blockquote.blyg-transclusion h2 { font-size: 1.
 blockquote.blyg-transclusion h3 { font-size: 1rem; }
 blockquote.blyg-transclusion h1, blockquote.blyg-transclusion h2, blockquote.blyg-transclusion h3 { margin: 1.2em 0 0.4em; }
 
+/* Task lists: the ☐/☑ box hangs where the bullet was (session 96). */
+li.task { list-style: none; }
+li.task > .task-box:first-child { display: inline-block; width: 1.4em; margin-left: -1.4em; }
+
 /* Withdrawn: present, legible, and visibly spent. */
 .withdrawn { color: var(--ink-soft); font-style: italic; }
 
