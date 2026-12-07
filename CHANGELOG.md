@@ -20,6 +20,38 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+## 0.77.0 — The Updates page: counts, needs you, stale now
+
+**The Updates tab is a page now** (ROADMAP row 170, step 2 of blygger-spec
+`docs/quote-refresh-plan.md` §5). It opens with a line of counts: every quote
+in a published thread's live version, by status (current, refreshable, on a
+retained pin, passage removed, source gone). Then **needs you**: threads a
+republish would fail on, each naming why. Then **stale now**: the threads a
+refresh would re-bake, stalest first, as before. Run history and flags come
+with the refresh daemon.
+
+- `GET /freshness` also returns `summary` (`StaleSummary`): the totals, the
+  count of each status, and `affected`, the list's length. It comes from the
+  same candidate reports as `items`, so the two cannot disagree. Owned by the
+  `stale-threads` oracle's laws "the summary counts the full scan" and "needs
+  you and stale now partition the list".
+
+**Migrations:** none. Private contract 7.4.0, SDK 0.30.0.
+
+## 0.76.1 — The Updates tab loads again
+
+**The Updates tab finds stale quotes in one query** (ROADMAP row 170, step 1 of
+blygger-spec `docs/quote-refresh-plan.md`). The tab used to check every quote
+of every published thread on each load: about 34 seconds on a blyg of 329
+threads, long enough to fail. A query over each thread's stored quotes now
+picks out the threads with a quote that would not re-bake at the version it
+baked, and only those get the full check. The list, its order and every
+report are unchanged; `threadFreshness` stays the authority on each thread.
+Owned by the new `stale-threads` oracle, with nine authored controls
+(`npm run test:oracles:stale`).
+
+**Migrations:** none. Contract and SDK unchanged.
+
 ## 0.76.0 — Typed data blocks as cards
 
 **Typed data blocks show as cards on public pages** (#213, miguelito4). A fenced

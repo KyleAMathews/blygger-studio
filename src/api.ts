@@ -66,7 +66,7 @@ import { CommentPublishError, withoutComments } from './comments.ts';
 import { runGenerateScope } from "./tk-generate.ts";
 import type { ItemRow, SubscriptionRow } from "./types.ts";
 import { CHANGELOG_DISPLAYS } from "./types.ts";
-import { BLOCKING, staleThreads, threadFreshness } from "./freshness.ts";
+import { BLOCKING, staleReport, threadFreshness } from "./freshness.ts";
 import { draftChangeNote } from "./change-note.ts";
 import { classifyChange, settleChangeClass } from "./change-class.ts";
 import type { ChangeCategory } from "./change-category.ts";
@@ -553,7 +553,7 @@ const summarizeCatchUpOperation = async (context: OperationContext, input: Opera
 // --- Snapshot freshness (decision #33's direct check; #38: detect always,
 // refresh only on a decision, never silently) ---
 
-const listStaleThreadsOperation = async (context: OperationContext, input: OperationInput) => success({ items: await staleThreads(context.env.DB) });
+const listStaleThreadsOperation = async (context: OperationContext, input: OperationInput) => success(await staleReport(context.env.DB));
 
 const getItemFreshnessOperation = async (context: OperationContext, input: OperationInput) => {
   const item = await getItem(context.env.DB, input.path.id);

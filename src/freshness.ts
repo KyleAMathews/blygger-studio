@@ -181,21 +181,100 @@ export function versionsMissed(q: QuoteFreshness): number {
 }
 
 /**
+ * A quote of `q` is *settled* when a republish would bake the very version it
+ * baked: `resolveTarget`'s order, restated over the stored rows. An own item
+ * (any status) wins over imports; it settles at the baked version. Withdrawal
+ * appends a version, so a withdrawn source is never at it; a quoted own item
+ * was public when quoted and is never lowered to private or draft.
+ * Otherwise exactly one usable import (current, or a tombstone with a
+ * retained pin) settles when it resolves to the baked version. Anything else
+ * is a candidate: the full report decides.
+ */
+const SETTLED = `CASE WHEN EXISTS (SELECT 1 FROM items t WHERE t.id = q.id)
+  THEN EXISTS (SELECT 1 FROM items t WHERE t.id = q.id AND t.version = q.baked)
+  ELSE (SELECT COUNT(*) = 1 AND MAX(CASE WHEN ii.state = 'tombstone' THEN ii.pinned_version_retained ELSE ii.version END) = q.baked
+    FROM imported_items ii JOIN subscriptions s ON s.id = ii.subscription_id
+    WHERE ii.remote_id = q.id AND s.hopper_feed IS NULL AND ii.l0 IS NOT 1
+      AND (ii.state = 'current' OR ii.pinned_version_retained IS NOT NULL))
+  END`;
+
+/**
+ * Public threads whose live version holds a quote that is not settled, newest
+ * first: one query over the stored `transclusions`, so a thread whose quotes
+ * are all current is never examined (quote-refresh-plan §3.1).
+ */
+export async function staleCandidates(db: D1Database): Promise<ItemRow[]> {
+  const rows = await db.prepare(
+    `SELECT i.* FROM items i JOIN versions v ON v.item_id = i.id AND v.version = i.version
+     WHERE i.status = 'public' AND i.kind = 'thread' AND EXISTS (
+       SELECT 1 FROM (SELECT json_extract(e.value, '$.id') AS id, json_extract(e.value, '$.version') AS baked
+         FROM json_each(v.transclusions) e) q
+       WHERE NOT (${SETTLED}))
+     ORDER BY i.updated DESC, i.rowid DESC`,
+  ).all<ItemRow>();
+  return rows.results;
+}
+
+/** The updates tab's order: kept when stale or blocking; stalest first; a stable sort, so recency breaks ties. */
+export function rankStale(reports: ThreadFreshness[]): ThreadFreshness[] {
+  return reports.filter((r) => r.stale || r.blocking).sort((a, b) => b.behind - a.behind || b.stale - a.stale || b.blocking - a.blocking);
+}
+
+/**
  * Every published thread with at least one stale or blocking quote, database
  * only — the cross-blyg view behind the updates tab, stalest first (`behind`,
  * then stale quotes, then blocking ones; most recently updated breaks ties). No network: the importer keeps imports current on
  * its own schedule, and probing every origin of every thread on a page load is
- * a cost the per-thread view pays on demand instead.
+ * a cost the per-thread view pays on demand instead. Only candidates are
+ * examined, and `threadFreshness` stays the authority on each.
  */
 export async function staleThreads(db: D1Database): Promise<ThreadFreshness[]> {
-  const threads = await db
-    .prepare("SELECT * FROM items WHERE status = 'public' AND kind = 'thread' ORDER BY updated DESC, rowid DESC")
-    .all<ItemRow>();
-  const out: ThreadFreshness[] = [];
-  for (const item of threads.results) {
-    const report = await threadFreshness(db, item);
-    if (report.stale || report.blocking) out.push(report);
-  }
-  // Array.prototype.sort is stable, so the query's recency order breaks ties.
-  return out.sort((a, b) => b.behind - a.behind || b.stale - a.stale || b.blocking - a.blocking);
+  return (await staleReport(db)).items;
+}
+
+/** The Updates page's counts: every quote in a public thread's live version, by status. */
+export interface StaleSummary {
+  threads: number;
+  quotes: number;
+  current: number;
+  refreshable: number;
+  retained: number;
+  passageMissing: number;
+  unresolvable: number;
+  /** Threads on the list: with a stale or blocking quote. */
+  affected: number;
+}
+
+/** Public threads, and the quotes in their live versions: one query over the stored transclusions. */
+export async function staleTotals(db: D1Database): Promise<{ threads: number; quotes: number }> {
+  const row = await db.prepare(
+    `SELECT COUNT(DISTINCT i.id) AS threads, COUNT(e.key) AS quotes
+     FROM items i JOIN versions v ON v.item_id = i.id AND v.version = i.version LEFT JOIN json_each(v.transclusions) e
+     WHERE i.status = 'public' AND i.kind = 'thread'`,
+  ).first<{ threads: number; quotes: number }>();
+  // An aggregate without GROUP BY always answers one row.
+  return { threads: row!.threads, quotes: row!.quotes };
+}
+
+/**
+ * The counts from the candidate reports and the totals. A quote outside every
+ * candidate is settled, so current; within a candidate its report says.
+ */
+export function summarize(reports: readonly ThreadFreshness[], totals: { threads: number; quotes: number }): StaleSummary {
+  const by = new Map<QuoteStatus, number>();
+  for (const q of reports.flatMap((r) => r.quotes)) by.set(q.status, (by.get(q.status) ?? 0) + 1);
+  const [refreshable, retained, passageMissing, unresolvable] = (["refreshable", "retained", "passage-missing", "unresolvable"] as const).map((s) => by.get(s) ?? 0);
+  return {
+    ...totals,
+    current: totals.quotes - refreshable - retained - passageMissing - unresolvable,
+    refreshable, retained, passageMissing, unresolvable,
+    affected: reports.filter((r) => r.stale || r.blocking).length,
+  };
+}
+
+/** The list and its counts, from the same candidate reports. */
+export async function staleReport(db: D1Database): Promise<{ items: ThreadFreshness[]; summary: StaleSummary }> {
+  const reports: ThreadFreshness[] = [];
+  for (const item of await staleCandidates(db)) reports.push(await threadFreshness(db, item));
+  return { items: rankStale(reports), summary: summarize(reports, await staleTotals(db)) };
 }

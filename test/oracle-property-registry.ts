@@ -64,6 +64,7 @@ export const workerOracleProperties = [
   "imported-html-security",
   "item-lifecycle",
   "item-lifecycle-witnesses",
+  "stale-threads",
   "markdown-work-security",
   "mcp",
   "mcp-media",

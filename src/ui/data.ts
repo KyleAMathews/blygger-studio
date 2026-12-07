@@ -16,6 +16,7 @@ import {
 import type { QueryFunctionContext } from '@tanstack/query-core';
 import { z } from 'zod';
 import type {
+  StaleSummary,
   UpdateItemData,
   Mention,
   OutboundMention,
@@ -513,11 +514,22 @@ export const signalSummary = createCollection(queryCollectionOptions({
   queryFn: context => cachedQuery(context, sourceSchemas.signalSummary.array(), async ({ signal }) => [{ ...await unwrap(BlyggerApi.getSignalSummary({ client, signal })), key: 'signals' as const }]),
   select: response => response.data,
 }));
+/** The Updates page's counts arrive with the list, in the same response, so they cannot disagree with it. */
+let staleSummary: StaleSummary | undefined;
+const staleSummaryListeners = new Set<() => void>();
+function setStaleSummary(next: StaleSummary) { staleSummary = next; for (const listener of staleSummaryListeners) listener(); }
+export const staleSummaryStore = {
+  subscribe(listener: () => void) { staleSummaryListeners.add(listener); return () => { staleSummaryListeners.delete(listener); }; },
+  get: () => staleSummary,
+};
 export const staleThreads = createCollection(queryCollectionOptions({
   ...collectionPollingOptions, schema: sourceSchemas.staleThreads, id: 'stale-threads', syncMode: 'on-demand',
   queryKey: ['stale-threads', 'rows'], queryClient, getKey: row => row.id,
-  queryFn: context => cachedQuery(context, sourceSchemas.staleThreads.array(), async ({ signal }) =>
-    (await unwrap(BlyggerApi.listStaleThreads({ client, signal }))).items.map((row, rank) => ({ ...row, rank }))),
+  queryFn: context => cachedQuery(context, sourceSchemas.staleThreads.array(), async ({ signal }) => {
+    const { items, summary } = await unwrap(BlyggerApi.listStaleThreads({ client, signal }));
+    setStaleSummary(summary);
+    return items.map((row, rank) => ({ ...row, rank }));
+  }),
   select: response => response.data,
 }));
 /** Only stale queue IDs demand item labels; no archive subscription is needed. */
