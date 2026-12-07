@@ -161,6 +161,8 @@ saying so.
 
 ## Status
 
+**0.78.0** (session 96, 2026-12-07): the spot batch. Renderer: `^sup^`, `~sub~`, `==mark==` (markdown-it-sup/sub/mark, pinned) and task lists (`src/task-lists.ts`, ☐/☑ glyphs, not inputs); author-sized images (`src/image-size.ts`, spec §16.10). The editor's Aa row (`src/ui/more-tools.tsx`, edits in `src/ui/format-extras.ts`, rendered by `ToolRow` when given `input`); the action bar's plain-view discard (row 51). `LEADING_HEADING` in `src/preview.ts` finds a heading inside `blyg-tk-gen` (row 85). Settings `social_avatar` (default on) and `links_blogroll` (default off); `og:description` up to 1,000 characters (`socialText`), and an avatar image is the small card (`imageIsAvatar`). Private contract 7.5.0, SDK 0.31.0. No migration. The ten mutants on the discard lines in `Editor` are unjudgeable locally (browser-owned; the runner supports only its authored control) and no Editor law speaks of discard; covered by e2e, a law proposed.
+
 **0.77.0** (session 94, 2026-12-06): the Updates page (blygger-spec `docs/quote-refresh-plan.md` §5): `staleReport` in `src/freshness.ts` returns `items` and `summary` (`summarize`, `staleTotals`), `splitStale` in `src/stale-split.ts` (browser-safe), `src/ui/updates.tsx` (counts, needs you, stale now; the summary rides the list's response through `staleSummaryStore` in `data.ts`). Private contract 7.4.0, SDK 0.30.0. No migration.
 
 **0.76.1** (session 94, 2026-12-06): the Updates tab finds stale quotes in one query: `staleCandidates` (json_each over live versions' `transclusions`, `resolveTarget`'s order restated) and `rankStale`; owned by `test/stale-threads.oracle.test.ts` with authored SQL controls (`npm run test:oracles:stale`). No migration.

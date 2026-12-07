@@ -20,6 +20,47 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+## 0.78.0 — Formatting, sized images, and better link previews
+
+**More markdown** (ROADMAP row 179). `x^2^` is a superscript, `H~2~O` a
+subscript (no spaces inside either, so a stray `~5` stays as typed) and
+`==this==` is highlighted, from the markdown-it project's own plugins, pinned.
+**Task lists**: an item that starts `[ ] ` or `[x] ` shows ☐ or ☑. The box is a
+text glyph, not a checkbox, so it survives every sanitizer and reads as a box
+in plain text and in other clients.
+
+**Author-sized images** (spec 0.4 §16.10, decision #75, ROADMAP row 39,
+studio#37): `![alt](url){width=33%}`, `{width=400}` or `{height=200}` right
+after an image bakes `width`/`height` onto the `<img>`. Only those two keys, as
+bare pixels or a percentage; anything else stays literal text. Stylesheets keep
+`height: auto` for proportional scaling but let an author's lone height stand.
+
+**The Aa row.** An *Aa* toggle at the end of the full editor's tool row opens a
+second row: bold, italic, link, strike, superscript, subscript, highlight, task
+list (add, tick, clear), table (a skeleton, or selected tab-separated lines
+converted) and image size (small, medium, full). Each is a text edit, so undo
+takes it back. The row's open state is remembered per device.
+
+**Discard in plain view** (ROADMAP row 51, studio#56): *discard draft* or
+*discard changes* sits beside *save draft* whenever the ⋯ menu offers it.
+
+**Link previews** (ROADMAP row 180). `og:description` carries up to 1,000
+characters of the author's own text, cut at a word; the meta description stays
+at 200 for search. When an item's only preview image is the avatar, the card is
+the small `summary`, never the large banner. New setting `socialAvatar` (on by
+default): off, an item with no image of its own shares as a text card; the home
+page and archive keep the avatar.
+
+**Blogroll by name** (ROADMAP row 68): new setting `linksBlogroll` (off by
+default) lists each blogroll entry as its own link in the links section,
+independent of the OPML link.
+
+**An AI-disclosed post keeps its heading** (ROADMAP row 85): a heading that
+opens a generated block names the post in `[[id]]` links, cards and
+`og:title`, instead of a quoted excerpt.
+
+**Migrations:** none. Private contract 7.5.0 (two settings), SDK 0.31.0.
+
 ## 0.77.0 — The Updates page: counts, needs you, stale now
 
 **The Updates tab is a page now** (ROADMAP row 170, step 2 of blygger-spec

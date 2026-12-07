@@ -30,6 +30,15 @@ export const SINCE: Record<string, string> = {
 /** Per release, newest first: what changed for the owner, in a line each. */
 export const HIGHLIGHTS: { version: string; items: string[] }[] = [
   {
+    version: '0.78.0',
+    items: [
+      'The editor\'s Aa button opens a row of formatting: bold, italic, link, strike, superscript, subscript, highlight, task lists, tables and image size.',
+      'New in markdown: x^2^, H~2~O, ==highlight==, task lists (- [ ] and - [x]) and image sizes ({width=33%} after an image).',
+      'Discard draft and discard changes now sit beside save draft, not only in the ⋯ menu.',
+      'Link previews carry more of your text. In Settings you can stop posts with no image from using your avatar, and list your blogroll by name in the links section.',
+    ],
+  },
+  {
     version: '0.77.0',
     items: [
       'The Updates tab loads quickly again and opens with counts of your quotes by status, then the threads that need editing before they can be republished, then the ones that are simply stale.',
