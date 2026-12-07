@@ -5,11 +5,11 @@ import { pathToFileURL } from 'node:url';
 type Partition = { id: string; files: string[] };
 // Shard counts affect assignment. Each registration keeps its name and seed.
 const timings: Record<string, { seconds: number; shards?: number }> = {
-  mixed: { seconds: 540, shards: 11 },
+  mixed: { seconds: 470, shards: 15 },
   receivers: { seconds: 325, shards: 4 },
-  interactions: { seconds: 320, shards: 3 },
+  interactions: { seconds: 370, shards: 3 },
   session: { seconds: 310, shards: 3 },
-  workflows: { seconds: 310, shards: 3 },
+  workflows: { seconds: 410, shards: 3 },
   'held-newline': { seconds: 400, shards: 3 },
   'newline-history': { seconds: 490, shards: 2 },
   navigation: { seconds: 210, shards: 3 },
@@ -24,24 +24,6 @@ const timings: Record<string, { seconds: number; shards?: number }> = {
   list: { seconds: 215 },
   'valid-input': { seconds: 60 },
 };
-// Each row is one runner with two CPU lanes. Five hosted timing profiles
-// balance the long groups and leave two short groups to free runners early.
-const compactLanes = [
-  [['held-newline-1', 'workflows-2'], ['session-1', 'escape-layers']],
-  [['mixed-2', 'line-break'], ['newline-history-1', 'links']],
-  [['keyboard', 'session-2'], ['held-newline-3', 'list']],
-  [['navigation-1', 'receivers-2'], ['mixed-7', 'valid-input']],
-  [['receivers-4', 'navigation-2'], ['session-3', 'bracket-receiver']],
-  [['mixed-6'], ['mixed-1']],
-  [['navigation-3', 'workflows-3'], ['receivers-1', 'code-block']],
-  [['mixed-3'], ['mixed-4']],
-  [['mixed-8'], ['mixed-11']],
-  [['mixed-5'], ['mixed-10']],
-  [['held-newline-2', 'inline'], ['mixed-9']],
-  [['newline-history-2'], ['interactions-2', 'draft']],
-  [['workflows-1'], ['interactions-3']],
-  [['receivers-3'], ['interactions-1']],
-] as const;
 export const fileId = (file: string) => file.replace(/^test-ui\/editor-/, '').replace(/\.oracle\.test\.ts$/, '');
 export const shardCount = (file: string) => timings[fileId(file)]?.shards ?? 1;
 const partitionSeconds = (part: Partition) => timings[fileId(part.files[0]!)]?.seconds ?? 300;
@@ -50,14 +32,9 @@ const matrixJob = (first: readonly string[], companion: readonly string[] = []) 
 });
 
 export function groupBaselinePartitions(parts: readonly Partition[], compact = false) {
-  if (compact) {
-    const scheduled = new Set<string>(compactLanes.flat(2));
-    if (scheduled.size === parts.length && parts.every(part => scheduled.has(part.id))) {
-      return compactLanes.map(([first, companion]) => matrixJob(first, companion));
-    }
-  }
-  // Pack any new partition roster by estimated duration.
-  const runners = Math.max(1, Math.round(parts.length * (compact ? 2 / 7 : 3 / 8)));
+  // Pack by duration and queue the longest groups first. A daily Check uses
+  // fewer two-lane runners than a release fallback.
+  const runners = Math.max(1, Math.round(parts.length * (compact ? 1 / 3 : 3 / 8)));
   const lanes = Array.from({ length: runners * 2 }, () => ({ parts: [] as string[], seconds: 0 }));
   for (const part of [...parts].sort((left, right) => partitionSeconds(right) - partitionSeconds(left))) {
     const lane = lanes.filter(current => current.parts.length < 2)
