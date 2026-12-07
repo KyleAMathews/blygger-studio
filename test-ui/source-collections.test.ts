@@ -206,7 +206,7 @@ beforeAll(async () => {
       } })) : entries;
       return json({ ...page(rows, url.searchParams, 50), readState: true, readStateClear: true });
     }
-    if (url.pathname === '/api/freshness') return json({ items: missing ? [] : [{ id: 'a', version: 1, dirty: false, quotes: [], stale: 2, blocking: 0, behind: 3 }] });
+    if (url.pathname === '/api/freshness') return json({ items: missing ? [] : [{ id: 'a', version: 1, dirty: false, quotes: [], stale: 2, blocking: 0, behind: 3 }], summary: { threads: 1, quotes: 2, current: 0, refreshable: 2, retained: 0, passageMissing: 0, unresolvable: 0, affected: missing ? 0 : 1 } });
     if (url.pathname === '/api/mentions/m/source') return json({ holder: 's', subscription: null });
     if (url.pathname === '/api/mentions/m' && request.method === 'PATCH') {
       const { hidden } = await request.json();
