@@ -23,6 +23,10 @@
 
 /* ---------- SOURCES LIST ---------- */
 .feeds { list-style: none; margin: 0 0 14px; padding: 0; background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+/* The unsubscribe trash (ROADMAP row 182): title, what it keeps, restore and delete now. */
+.feeds.trash li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 10px 14px; border-top: 1px solid var(--rule); }
+.feeds.trash li:first-child { border-top: 0; }
+.feeds.trash .list-h-actions { margin-left: auto; display: flex; gap: 12px; }
 .feed { display: flex; align-items: center; border-top: 1px solid var(--rule); position: relative; overflow: hidden; }
 .feed:first-child { border-top: none; }
 .feed-in { display: flex; align-items: center; flex: 1; min-width: 0; background: var(--card); position: relative; z-index: 1; }

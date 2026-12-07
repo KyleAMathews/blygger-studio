@@ -26,6 +26,7 @@ import type {
   ImportedItem,
   Signal,
   Subscription,
+  TrashedSubscription,
 } from '../../sdk/dist/browser.js';
 import { BlyggerApi, unwrap } from '../../sdk/dist/browser.js';
 import type { Lens, Reading } from './data.ts';
@@ -43,6 +44,7 @@ import {
   readAllReading,
   hopperInfo,
   markReading,
+  changed,
 } from './data.ts';
 import { needsRead, readStatus, readWrites } from './read-state.ts';
 import {
@@ -1526,14 +1528,14 @@ function Inspector({
               if (
                 await confirm({
                   title:
-                    'Delete this subscription and its local imports, hopper memberships, and signals?',
-                  ok: 'delete',
+                    'Unsubscribe? Its items leave Reading. Your hopper picks, thumbs and read marks wait in the trash (end of Sources) for 30 days; restore, or subscribe again, to get them back.',
+                  ok: 'unsubscribe',
                   danger: true,
                 })
               )
                 void actions.run(async () => {
                   await subscriptions.delete(shown.id).when('settled');
-                  toast('deleted');
+                  toast('moved to the trash for 30 days');
                   onDeleted?.();
                 });
             }}
@@ -1541,7 +1543,7 @@ function Inspector({
             <span className="mi" aria-hidden="true">
               ✕
             </span>
-            <span className="ml">delete</span>
+            <span className="ml">unsubscribe</span>
           </Button>
         </li>
       </ul>
@@ -1920,6 +1922,7 @@ function Sources() {
           No subscriptions yet — tap ＋ to subscribe to a blyg or a feed.
         </div>
       )}
+          <SubscriptionTrash live={sources.length} />
         </>
       )}
       <Inspector
@@ -1930,6 +1933,84 @@ function Sources() {
       />
       <OpmlImportSheet open={importing} onClose={() => setImporting(false)} />
     </>
+  );
+}
+
+type Trashed = TrashedSubscription;
+
+/**
+ * Unsubscribed sources wait here for 30 days with the owner's marks (ROADMAP
+ * row 182), like an email trash: restore brings them back and re-imports the
+ * items; delete now ends it early. Hidden while empty. Reloads when the live
+ * list changes, which is when something was unsubscribed or restored.
+ */
+function SubscriptionTrash({ live }: { live: number }) {
+  const [rows, setRows] = useState<Trashed[]>([]);
+  const [busy, setBusy] = useState(false);
+  const load = async () => setRows((await unwrap(BlyggerApi.listSubscriptionTrash({ client }))).items);
+  useEffect(() => {
+    void load().catch(() => {});
+  }, [live]);
+  if (!rows.length) return null;
+  const days = (until: string) => Math.max(0, Math.ceil((Date.parse(until) - Date.now()) / 86_400_000));
+  const kept = (k: Trashed['kept']) =>
+    [k.hopperItems && `${k.hopperItems} hopper ${k.hopperItems === 1 ? 'pick' : 'picks'}`, k.signals && `${k.signals} ${k.signals === 1 ? 'thumb' : 'thumbs'}`, k.readMarks && `${k.readMarks} read`]
+      .filter(Boolean)
+      .join(' · ') || 'no marks';
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try {
+      await work();
+      toast(done);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+      await load().catch(() => {});
+    }
+  };
+  return (
+    <section id="subscription-trash" aria-label="trash">
+      <div className="list-h">
+        <span>trash · {rows.length}</span>
+        <span className="list-h-actions">deleted after 30 days</span>
+      </div>
+      <ul className="feeds trash">
+        {rows.map((row) => (
+          <li key={row.id} data-trash={row.id}>
+            <span className="trash-title">{row.title || displayUrl(row.origin)}</span>
+            <span className="hint"> {kept(row.kept)} · {days(row.purgeAfter)} days left</span>
+            <span className="list-h-actions">
+              <Button
+                className="link-btn"
+                data-action="restore"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await unwrap(BlyggerApi.restoreSubscription({ client, path: { id: row.id } }));
+                    await subscriptions.utils.refetch({ throwOnError: true });
+                    await changed('hoppers', 'signals', 'reading');
+                  }, 'restored; its items are coming back')
+                }
+              >
+                restore
+              </Button>
+              <Button
+                className="link-btn danger"
+                data-action="purge"
+                disabled={busy}
+                onClick={async () => {
+                  if (await confirm({ title: `Delete ${row.title || displayUrl(row.origin)} and its marks for good?`, ok: 'delete', danger: true }))
+                    void run(() => unwrap(BlyggerApi.purgeSubscriptionTrash({ client, path: { id: row.id } })), 'deleted');
+                }}
+              >
+                delete now
+              </Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

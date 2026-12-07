@@ -309,6 +309,22 @@ export const zSubscription = z.object({
     hopperFeedUrl: z.string().nullable()
 });
 
+export const zTrashedSubscription = z.object({
+    id: z.string(),
+    kind: z.enum(['blyg', 'rss']),
+    origin: z.string(),
+    feedUrl: z.string(),
+    hopperFeedUrl: z.string().nullable(),
+    title: z.string(),
+    trashedAt: z.string(),
+    purgeAfter: z.string(),
+    kept: z.object({
+        hopperItems: z.int().gte(0),
+        signals: z.int().gte(0),
+        readMarks: z.int().gte(0)
+    })
+});
+
 export const zDictionarySource = z.object({
     source: z.string(),
     words: z.array(z.string())
@@ -1714,6 +1730,37 @@ export const zResyncSubscriptionPath = z.object({
 export const zResyncSubscriptionResponse = z.object({
     ok: z.boolean(),
     changed: z.number()
+});
+
+export const zListSubscriptionTrashHeaders = z.object({
+    'if-none-match': z.string().optional()
+});
+
+/**
+ * Success
+ */
+export const zListSubscriptionTrashResponse = z.object({
+    items: z.array(zTrashedSubscription)
+});
+
+export const zRestoreSubscriptionPath = z.object({
+    id: z.string().min(1)
+});
+
+/**
+ * Success
+ */
+export const zRestoreSubscriptionResponse = zSubscription;
+
+export const zPurgeSubscriptionTrashPath = z.object({
+    id: z.string().min(1)
+});
+
+/**
+ * Success
+ */
+export const zPurgeSubscriptionTrashResponse = z.object({
+    ok: z.boolean()
 });
 
 export const zGetDictionaryHeaders = z.object({

@@ -85,15 +85,26 @@ export async function listBlogrollSubscriptions(db: D1Database): Promise<Subscri
   ).results;
 }
 
-/** Cascades imports, hopper memberships, and signals — local data only, nothing was ever re-emitted publicly (§4.1). */
-export async function deleteSubscription(db: D1Database, id: string): Promise<void> {
-  await db.batch([
+/**
+ * The statements that remove a subscription and everything keyed by it:
+ * imports, hopper memberships, signals and read state — local data only,
+ * nothing was ever re-emitted publicly (§4.1). Unsubscribing first copies the
+ * owner's marks to the trash (trash.ts) in the same batch.
+ */
+export function subscriptionCascade(db: D1Database, id: string): D1PreparedStatement[] {
+  return [
     db.prepare("DELETE FROM hopper_items WHERE subscription_id = ?").bind(id),
     db.prepare("DELETE FROM signals WHERE subscription_id = ?").bind(id),
     db.prepare("DELETE FROM imported_mentions WHERE subscription_id = ?").bind(id),
     db.prepare("DELETE FROM imported_items WHERE subscription_id = ?").bind(id),
+    db.prepare("DELETE FROM read_state WHERE subscription_id = ?").bind(id),
     db.prepare("DELETE FROM subscriptions WHERE id = ?").bind(id),
-  ]);
+  ];
+}
+
+/** Deletes a subscription outright, without the trash: the orphan sweep's cascade. */
+export async function deleteSubscription(db: D1Database, id: string): Promise<void> {
+  await db.batch(subscriptionCascade(db, id));
 }
 
 /**

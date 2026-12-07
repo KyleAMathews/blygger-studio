@@ -383,6 +383,31 @@ export type Subscription = {
     hopperFeedUrl: string | null;
 };
 
+export type TrashedSubscription = {
+    /**
+     * The subscription's own id, kept: a restore brings it back under it.
+     */
+    id: string;
+    kind: 'blyg' | 'rss';
+    origin: string;
+    feedUrl: string;
+    hopperFeedUrl: string | null;
+    title: string;
+    trashedAt: string;
+    /**
+     * When the daily tick deletes it for good: 30 days after trashedAt.
+     */
+    purgeAfter: string;
+    /**
+     * The owner's marks a restore brings back. The items themselves are re-imported from the source.
+     */
+    kept: {
+        hopperItems: number;
+        signals: number;
+        readMarks: number;
+    };
+};
+
 export type Dictionary = {
     /**
      * Every source that holds a word: "owner" first, then the rest by name.
@@ -4034,6 +4059,227 @@ export type ResyncSubscriptionResponses = {
 };
 
 export type ResyncSubscriptionResponse = ResyncSubscriptionResponses[keyof ResyncSubscriptionResponses];
+
+export type ListSubscriptionTrashData = {
+    body?: never;
+    headers?: {
+        /**
+         * Previously accepted ETag for this exact resource and request context.
+         */
+        'if-none-match'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/subscription-trash';
+};
+
+export type ListSubscriptionTrashErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    405: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    415: ApiError;
+    /**
+     * Request failed
+     */
+    422: ApiError;
+    /**
+     * Request failed
+     */
+    429: ApiError;
+    /**
+     * Request failed
+     */
+    500: ApiError;
+    /**
+     * Request failed
+     */
+    502: ApiError;
+};
+
+export type ListSubscriptionTrashError = ListSubscriptionTrashErrors[keyof ListSubscriptionTrashErrors];
+
+export type ListSubscriptionTrashResponses = {
+    /**
+     * Success
+     */
+    200: {
+        items: Array<TrashedSubscription>;
+    };
+};
+
+export type ListSubscriptionTrashResponse = ListSubscriptionTrashResponses[keyof ListSubscriptionTrashResponses];
+
+export type RestoreSubscriptionData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/subscription-trash/{id}/restore';
+};
+
+export type RestoreSubscriptionErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    405: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    415: ApiError;
+    /**
+     * Request failed
+     */
+    422: ApiError;
+    /**
+     * Request failed
+     */
+    429: ApiError;
+    /**
+     * Request failed
+     */
+    500: ApiError;
+    /**
+     * Request failed
+     */
+    502: ApiError;
+};
+
+export type RestoreSubscriptionError = RestoreSubscriptionErrors[keyof RestoreSubscriptionErrors];
+
+export type RestoreSubscriptionResponses = {
+    /**
+     * Success
+     */
+    200: Subscription;
+};
+
+export type RestoreSubscriptionResponse = RestoreSubscriptionResponses[keyof RestoreSubscriptionResponses];
+
+export type PurgeSubscriptionTrashData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/subscription-trash/{id}';
+};
+
+export type PurgeSubscriptionTrashErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    405: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    415: ApiError;
+    /**
+     * Request failed
+     */
+    422: ApiError;
+    /**
+     * Request failed
+     */
+    429: ApiError;
+    /**
+     * Request failed
+     */
+    500: ApiError;
+    /**
+     * Request failed
+     */
+    502: ApiError;
+};
+
+export type PurgeSubscriptionTrashError = PurgeSubscriptionTrashErrors[keyof PurgeSubscriptionTrashErrors];
+
+export type PurgeSubscriptionTrashResponses = {
+    /**
+     * Success
+     */
+    200: {
+        ok: boolean;
+    };
+};
+
+export type PurgeSubscriptionTrashResponse = PurgeSubscriptionTrashResponses[keyof PurgeSubscriptionTrashResponses];
 
 export type GetDictionaryData = {
     body?: never;
