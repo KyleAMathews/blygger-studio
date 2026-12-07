@@ -647,6 +647,10 @@
           "avatarMediaId": {
             "type": "string"
           },
+          "socialAvatar": {
+            "type": "boolean",
+            "description": "Use the avatar as the social preview image of an item that has no image of its own. On by default; off, such an item unfurls as a text card."
+          },
           "aiModel": {
             "type": "string"
           },
@@ -868,6 +872,10 @@
             "type": "boolean",
             "description": "Link the blogroll's OPML file in the links section, when the blogroll is not empty."
           },
+          "linksBlogroll": {
+            "type": "boolean",
+            "description": "List each blogroll entry as its own link in the links section. Off by default."
+          },
           "linksBlyggerOrg": {
             "type": "boolean",
             "description": "Link blygger.org in the links section."
@@ -966,6 +974,7 @@
           "siteUrl",
           "timezone",
           "avatarMediaId",
+          "socialAvatar",
           "aiModel",
           "aiModelTk",
           "aiModelChangelog",
@@ -1000,6 +1009,7 @@
           "linksExternal",
           "linksCollections",
           "linksOpml",
+          "linksBlogroll",
           "linksBlyggerOrg",
           "linksBlyggerCom",
           "bgFlagDisagreement",
@@ -9042,6 +9052,10 @@
                   "avatarMediaId": {
                     "type": "string"
                   },
+                  "socialAvatar": {
+                    "type": "boolean",
+                    "description": "Use the avatar as the social preview image of an item that has no image of its own. On by default; off, such an item unfurls as a text card."
+                  },
                   "aiModel": {
                     "type": "string"
                   },
@@ -9253,6 +9267,10 @@
                   "linksOpml": {
                     "type": "boolean",
                     "description": "Link the blogroll's OPML file in the links section, when the blogroll is not empty."
+                  },
+                  "linksBlogroll": {
+                    "type": "boolean",
+                    "description": "List each blogroll entry as its own link in the links section. Off by default."
                   },
                   "linksBlyggerOrg": {
                     "type": "boolean",

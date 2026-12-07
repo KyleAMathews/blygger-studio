@@ -1,3 +1,4 @@
+/// <reference path="./markdown-it-plugins.d.ts" />
 import MarkdownIt from "markdown-it";
 import { graphemePrefix } from "./text.ts";
 import markdownItMark from "markdown-it-mark";

@@ -1,5 +1,6 @@
 // The links section on every public page (session 47, src/pages.ts linksSection).
 
+import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { apiJson, createAndPublish, getPublic, login } from "./helpers.ts";
 
@@ -14,7 +15,7 @@ const aside = (html: string) => /<nav class="blyg-links"[\s\S]*?<\/nav>/.exec(ht
 
 const DEFAULTS = {
   linksPosition: "left", linksThreads: [], linksExternal: [], frontPage: "",
-  linksCollections: true, linksOpml: true, linksBlyggerOrg: true, linksBlyggerCom: true,
+  linksCollections: true, linksOpml: true, linksBlogroll: false, linksBlyggerOrg: true, linksBlyggerCom: true,
 };
 
 // Settings outlive a test in this pool, so each starts from the defaults.
@@ -98,5 +99,33 @@ describe("the public pages", () => {
     expect(() => new Function(script!)).not.toThrow();
     await apiJson(cookie, "PATCH", "/blyg/api/settings", { linksBlyggerOrg: false, linksBlyggerCom: false, linksOpml: false, linksCollections: false });
     expect(await page("/blyg/")).toContain('<div class="blyg">');
+  });
+});
+
+describe("the blogroll by name (ROADMAP row 68)", () => {
+  it("lists each blogroll entry as its own link when asked, apart from the OPML file", async () => {
+    await env.DB.prepare("INSERT OR REPLACE INTO subscriptions (id,kind,origin,feed_url,title,created,in_blogroll) VALUES ('roll1','blyg','https://remote.example/','https://remote.example/feed.xml','Remote Notes','2026-01-01',1)").run();
+    await env.DB.prepare("INSERT OR REPLACE INTO subscriptions (id,kind,origin,feed_url,title,created,in_blogroll) VALUES ('roll2','rss','https://other.example/','https://other.example/rss','','2026-01-01',1)").run();
+    const cookie = await login();
+    await createAndPublish(cookie, "something on the page");
+
+    // Off by default: only the OPML link.
+    let links = aside(await page("/blyg/"));
+    expect(links).not.toContain('class="links-blogroll"');
+    expect(links).toContain("Blogroll (OPML)");
+
+    await apiJson(cookie, "PATCH", "/blyg/api/settings", { linksBlogroll: true });
+    links = aside(await page("/blyg/"));
+    expect(links).toContain('<section class="links-blogroll">\n<h2>Blogroll</h2>');
+    expect(links).toContain('<li><a href="https://remote.example/">Remote Notes</a></li>');
+    // An untitled entry is named by its address.
+    expect(links).toContain('<li><a href="https://other.example/">https://other.example/</a></li>');
+
+    // Each toggle stands alone.
+    await apiJson(cookie, "PATCH", "/blyg/api/settings", { linksOpml: false });
+    links = aside(await page("/blyg/"));
+    expect(links).toContain('class="links-blogroll"');
+    expect(links).not.toContain("Blogroll (OPML)");
+    await env.DB.prepare("DELETE FROM subscriptions WHERE id IN ('roll1','roll2')").run();
   });
 });

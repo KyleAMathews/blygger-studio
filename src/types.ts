@@ -489,6 +489,11 @@ export interface Settings {
   timezone: string;
   avatar_media_id: string;
   /**
+   * Whether an item with no image of its own uses the avatar as its social preview
+   * image (session 96). On by default; off, such an item unfurls as a text card.
+   */
+  social_avatar: boolean;
+  /**
    * Deprecated alias (0.26.0): reads as the TK model; writing it sets both the
    * TK and changelog models. Kept one release for tools that still send it.
    */
@@ -603,6 +608,8 @@ export interface Settings {
   links_collections: boolean;
   /** The blogroll's OPML file in the links section, when the blogroll has anyone in it. On by default. */
   links_opml: boolean;
+  /** Each blogroll entry as its own link in the links section (ROADMAP row 68). Off by default. */
+  links_blogroll: boolean;
   /** A link to blygger.org (the protocol) in the links section. On by default (ROADMAP row 5). */
   links_blygger_org: boolean;
   /** A link to blygger.com (the directory) in the links section. On by default. */

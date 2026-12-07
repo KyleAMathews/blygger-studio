@@ -56,10 +56,12 @@ const fields = [
   "linksThreads",
   "linksCollections",
   "linksOpml",
+  "linksBlogroll",
   "linksBlyggerOrg",
   "linksBlyggerCom",
   "hopperFeeds",
   "avatarMediaId",
+  "socialAvatar",
   "aiModelTk",
   "aiModelChangelog",
   "aiModelFeed",
@@ -204,6 +206,8 @@ function SettingsForm({ initial }: { initial: Settings }) {
       | "changeCategoryInNote"
       | "linksCollections"
       | "linksOpml"
+      | "linksBlogroll"
+      | "socialAvatar"
       | "linksBlyggerOrg"
       | "linksBlyggerCom"
       | "hopperFeeds"
@@ -305,6 +309,11 @@ function SettingsForm({ initial }: { initial: Settings }) {
             clear avatar
           </Button>
         </div>
+        {toggle(
+          "socialAvatar",
+          'Use the avatar in link previews of posts with no image',
+          <>Off, a post with no image of its own shares as a text card. Either way the avatar shows as a small thumbnail, never the large banner.</>,
+        )}
         <input
           ref={file}
           hidden
@@ -858,6 +867,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
         </div>
         {toggle("linksCollections", 'Your public collections')}
         {toggle("linksOpml", 'Your blogroll as an OPML file, when it lists anyone')}
+        {toggle("linksBlogroll", 'Each blog in your blogroll as its own link')}
         {toggle("linksBlyggerOrg", 'Made with Blygger (blygger.org)')}
         {toggle("linksBlyggerCom", 'Find more blygs (blygger.com)')}
       </section>

@@ -165,6 +165,10 @@ export type Settings = {
     siteUrl: string;
     timezone: string;
     avatarMediaId: string;
+    /**
+     * Use the avatar as the social preview image of an item that has no image of its own. On by default; off, such an item unfurls as a text card.
+     */
+    socialAvatar: boolean;
     aiModel: string;
     aiModelTk: string;
     aiModelChangelog: string;
@@ -277,6 +281,10 @@ export type Settings = {
      * Link the blogroll's OPML file in the links section, when the blogroll is not empty.
      */
     linksOpml: boolean;
+    /**
+     * List each blogroll entry as its own link in the links section. Off by default.
+     */
+    linksBlogroll: boolean;
     /**
      * Link blygger.org in the links section.
      */
@@ -3226,6 +3234,10 @@ export type UpdateSettingsData = {
         siteUrl?: string;
         timezone?: string;
         avatarMediaId?: string;
+        /**
+         * Use the avatar as the social preview image of an item that has no image of its own. On by default; off, such an item unfurls as a text card.
+         */
+        socialAvatar?: boolean;
         aiModel?: string;
         aiModelTk?: string;
         aiModelChangelog?: string;
@@ -3338,6 +3350,10 @@ export type UpdateSettingsData = {
          * Link the blogroll's OPML file in the links section, when the blogroll is not empty.
          */
         linksOpml?: boolean;
+        /**
+         * List each blogroll entry as its own link in the links section. Off by default.
+         */
+        linksBlogroll?: boolean;
         /**
          * Link blygger.org in the links section.
          */
