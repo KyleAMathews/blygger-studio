@@ -861,6 +861,20 @@ export const zThreadFreshness = z.object({
     behind: z.int().gte(0)
 });
 
+/**
+ * Every quote in a public thread's live version, by status. Database only, so no quote is `behind`.
+ */
+export const zStaleSummary = z.object({
+    threads: z.int().gte(0),
+    quotes: z.int().gte(0),
+    current: z.int().gte(0),
+    refreshable: z.int().gte(0),
+    retained: z.int().gte(0),
+    passageMissing: z.int().gte(0),
+    unresolvable: z.int().gte(0),
+    affected: z.int().gte(0)
+});
+
 export const zLineageGlyphNode = z.object({
     origin: z.string().nullable(),
     id: z.string().nullable(),
@@ -2727,7 +2741,8 @@ export const zListStaleThreadsHeaders = z.object({
  * Success
  */
 export const zListStaleThreadsResponse = z.object({
-    items: z.array(zThreadFreshness)
+    items: z.array(zThreadFreshness),
+    summary: zStaleSummary
 });
 
 export const zGetItemFreshnessHeaders = z.object({

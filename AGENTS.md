@@ -161,6 +161,10 @@ saying so.
 
 ## Status
 
+**0.77.0** (session 94, 2026-12-06): the Updates page (blygger-spec `docs/quote-refresh-plan.md` §5): `staleReport` in `src/freshness.ts` returns `items` and `summary` (`summarize`, `staleTotals`), `splitStale` in `src/stale-split.ts` (browser-safe), `src/ui/updates.tsx` (counts, needs you, stale now; the summary rides the list's response through `staleSummaryStore` in `data.ts`). Private contract 7.4.0, SDK 0.30.0. No migration.
+
+**0.76.1** (session 94, 2026-12-06): the Updates tab finds stale quotes in one query: `staleCandidates` (json_each over live versions' `transclusions`, `resolveTarget`'s order restated) and `rankStale`; owned by `test/stale-threads.oracle.test.ts` with authored SQL controls (`npm run test:oracles:stale`). No migration.
+
 **0.75.0** (session 92, 2026-11-27): the digest's laws 3 and 4 (`docs/agentic-digest-plan.md` §8): `src/agentic-discovery.ts` (a daily discovery of at most 14 fetches into `met_origins`, migration 0066), the Mentions and Newly active blygs sections (`outsideSections`), and the `mention` and `remote` entry kinds, owned by `test/agentic-outside.oracle.test.ts`. Private contract 7.3.0, SDK 0.29.0. Migration 0066.
 
 **0.74.0** (session 91, 2026-11-27): the built-in Agentic digest (blygger-spec `docs/agentic-digest-plan.md` §8, laws 1, 2 and 5): `src/agentic-digest.ts` (Highlights, Happening conversations, no rewrite of an unchanged edition; owned by `test/agentic-digest.oracle.test.ts`), `src/agentic-schedule.ts` (hourly/daily/weekly by the owner's clock, run from the quarter-hour cron), settings `agenticDriver` (external default, resident, off), `agenticHidden`, `agenticFrequency`, and `regenerateAgentic`. Private contract 7.2.0, SDK 0.28.0. No migration.

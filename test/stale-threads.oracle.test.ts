@@ -1,12 +1,16 @@
 /**
- * This oracle owns the Updates tab's list, `staleThreads(db)`: every public
+ * This oracle owns the Updates tab: `staleReport(db)`'s list of every public
  * thread with a stale or blocking quote, stalest first, found without
- * examining threads whose quotes are all current. It owns
- * `src/freshness.ts#staleCandidates` and `src/freshness.ts#rankStale`.
+ * examining threads whose quotes are all current; its counts by status; and
+ * the page's split into needs you and stale now. It owns `staleCandidates`,
+ * `rankStale`, `staleTotals` and `summarize` in `src/freshness.ts`, and
+ * `src/stale-split.ts#splitStale`.
  *
  * ```ts
  * await staleThreads(db) // → exactly the full scan's list: threadFreshness on every public thread, kept when stale || blocking, sorted
  * await staleThreads(db) // → reads nothing about a thread whose every quote is current
+ * (await staleReport(db)).summary // → the full scan's quotes counted by status, its list's length as affected
+ * splitStale(list) // → needs you: threads with a blocking quote; stale now: the rest; each in list order
  * ```
  *
  * Why can a fast list not simply ask "is the quote's target ahead of the
@@ -41,13 +45,26 @@
  * vgururao), 2026-12-06: both laws, and a query over the stored
  * transclusions in place of a quote table.
  *
+ * Law "the summary counts the full scan": for every such history, the
+ * summary's totals and its count of each status equal those over the full
+ * scan's quotes, and `affected` is the full scan's list length. A quote
+ * outside every candidate counts as current, which is law 2's other half.
+ * Law "needs you and stale now partition the list": `needsYou` holds exactly
+ * the listed threads with a blocking quote and `staleNow` the rest, each in
+ * the list's order. Authority for both: the plan's §5 (the Updates page) and
+ * Decision by Venkat Rao (GitHub vgururao), 2026-12-06: both laws, Runs and
+ * Flagged left to the daemon (step 3).
+ *
  * How the oracle knows: each history builds its own sources and threads
  * through the owner API and the import tables, so earlier histories' rows
  * do not interfere; both observations are restricted to this history's
  * threads, which keeps their relative order. The driver hands `staleThreads`
  * a database that records every value bound into a statement. Threads are
  * never quote targets here, so a thread's id bound anywhere means that thread
- * was examined. The recompute runs on the unwatched database.
+ * was examined. The recompute runs on the unwatched database. Counts are
+ * global, so the driver takes the summary before the history and after it;
+ * earlier histories' threads do not change, so the difference is this
+ * history's share.
  *
  * Limits: the list is database-only, so `behind` (an origin ahead of its
  * import) arises in neither path. Threads quoting threads, and cycles
@@ -59,7 +76,8 @@ import { env } from 'cloudflare:test';
 import fc from 'fast-check';
 import { differs, oracleProperty, pass, violation, type Observation } from '@tanstack/oracles';
 import { createSubscription } from '../src/importer/store.ts';
-import { staleThreads, threadFreshness, type ThreadFreshness } from '../src/freshness.ts';
+import { splitStale } from '../src/stale-split.ts';
+import { staleReport, staleThreads, threadFreshness, type StaleSummary, type ThreadFreshness } from '../src/freshness.ts';
 import type { ItemRow } from '../src/types.ts';
 import { apiJson, login } from './helpers.ts';
 
@@ -170,6 +188,8 @@ function watched(db: D1Database, bound: Set<unknown>): D1Database {
 async function driver({ actions }: Plan, observe: (checkpoint: string, value: unknown) => void) {
   const n = ++run, cookie = await login();
   let copies = 0;
+  // Earlier histories' threads stay as they were, so this history's share of the counts is the change.
+  const before = (await staleReport(env.DB)).summary;
   const ok = async (method: string, path: string, body?: unknown) => {
     const res = await apiJson(cookie, method, `/blyg/api${path}`, body);
     if (res.status >= 300) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(res.json)}`);
@@ -250,11 +270,15 @@ async function driver({ actions }: Plan, observe: (checkpoint: string, value: un
     const bound = new Set<unknown>();
     observe('stale threads', (await staleThreads(watched(env.DB, bound))).filter(r => mine.has(r.id)).map(named));
     observe('examined threads', [...mine].filter(id => bound.has(id)).map(id => names.get(id)!).sort());
+    const after = (await staleReport(env.DB)).summary;
+    observe('summary change', Object.fromEntries(Object.keys(after).map(k => [k, after[k as keyof StaleSummary] - before[k as keyof StaleSummary]])));
+    const split = splitStale((await staleThreads(env.DB)).filter(r => mine.has(r.id)).map(named));
+    observe('updates page lists', { needsYou: split.needsYou.map(r => r.id), staleNow: split.staleNow.map(r => r.id) });
   } catch (error) { observe('operation error', error instanceof Error ? error.message : String(error)); }
 }
 
 // ---- Check -----------------------------------------------------------------
-const EQUALS = 'staleThreads equals the full scan', WORK = 'examines only threads with a quote not current';
+const EQUALS = 'staleThreads equals the full scan', WORK = 'examines only threads with a quote not current', COUNTS = 'the summary counts the full scan', SPLIT = 'needs you and stale now partition the list';
 const value = (trace: readonly Observation[], checkpoint: string) => trace.find(o => o.checkpoint === checkpoint)?.value;
 
 /** The full scan's list: kept when stale or blocking; a stable sort, so recency breaks ties. */
@@ -269,11 +293,18 @@ function check(_plan: Plan, trace: readonly Observation[]) {
   if (equal) return equal;
   const allCurrent = new Set(scan.filter(r => r.quotes.every(q => q.status === 'current')).map(r => r.id));
   const wasted = (value(trace, 'examined threads') as string[]).filter(id => allCurrent.has(id));
-  return differs('examined threads', WORK, wasted, [], 'a thread whose quotes are all current was examined') ?? pass;
+  const work = differs('examined threads', WORK, wasted, [], 'a thread whose quotes are all current was examined');
+  if (work) return work;
+  const quotes = scan.flatMap(r => r.quotes), of = (status: string) => quotes.filter(q => q.status === status).length;
+  const counts: StaleSummary = { threads: scan.length, quotes: quotes.length, current: of('current'), refreshable: of('refreshable'), retained: of('retained'), passageMissing: of('passage-missing'), unresolvable: of('unresolvable'), affected: listed(scan).length };
+  const summary = differs('summary change', COUNTS, value(trace, 'summary change'), counts);
+  if (summary) return summary;
+  const list = listed(scan);
+  return differs('updates page lists', SPLIT, value(trace, 'updates page lists'), { needsYou: list.filter(r => r.blocking > 0).map(r => r.id), staleNow: list.filter(r => r.blocking === 0).map(r => r.id) }) ?? pass;
 }
 
 // ---- Reach -----------------------------------------------------------------
-const STATES = ['republished thread current again', 'older thread further behind', 'current through a retained pin', 'ignored copies', 'own refreshable', 'imported refreshable', 'own passage missing', 'imported passage missing', 'own source withdrawn', 'imported source withdrawn', 'retained pin', 'ambiguous source', 'all-current thread', 'withdrawn thread', 'two listed threads'];
+const STATES = ['thread with several quotes', 'thread with no quotes', 'republished thread current again', 'older thread further behind', 'current through a retained pin', 'ignored copies', 'own refreshable', 'imported refreshable', 'own passage missing', 'imported passage missing', 'own source withdrawn', 'imported source withdrawn', 'retained pin', 'ambiguous source', 'all-current thread', 'withdrawn thread', 'two listed threads'];
 function reached({ actions }: Plan, trace: readonly Observation[]) {
   const out = new Set<string>(), scan = (value(trace, 'full scan') ?? []) as ThreadFreshness[];
   for (const report of scan) {
@@ -288,6 +319,8 @@ function reached({ actions }: Plan, trace: readonly Observation[]) {
     }
   }
   if (actions.some(a => a.op === 'republish thread') && scan.some(r => r.version > 1 && r.quotes.length && r.quotes.every(q => q.status === 'current'))) out.add('republished thread current again');
+  if (scan.some(r => !r.quotes.length)) out.add('thread with no quotes');
+  if (scan.some(r => r.quotes.length >= 2)) out.add('thread with several quotes');
   const list = listed(scan);
   if (list.length >= 2) out.add('two listed threads');
   // Sorting by versions missed reverses recency (the scan is newest first).
@@ -302,6 +335,9 @@ function reached({ actions }: Plan, trace: readonly Observation[]) {
 // ---- Constructed histories -------------------------------------------------
 const I = (op: number, a: number, b: number, flag: boolean): Instruction => ({ op, a, b, flag });
 const constructed = [
+  { name: 'one thread quoting an own and an imported source', enters: ['thread with several quotes', 'own refreshable', 'all-current thread'], build: () => [I(0, 0, 5, false), I(0, 1, 2, false), I(1, 0, 1, true)] },
+  // Its only source is withdrawn first, so the thread publishes with no quote.
+  { name: 'a thread with no quotes beside a stale one', enters: ['thread with no quotes', 'own refreshable'], build: () => [I(2, 1, 1, false), I(0, 0, 2, false), I(0, 1, 1, false), I(1, 0, 1, true)] },
   { name: 'republished to current after its first version went stale', enters: ['republished thread current again', 'all-current thread', 'own refreshable'], build: () => [I(0, 0, 1, false), I(1, 0, 1, true), I(7, 0, 1, false), I(0, 1, 2, false), I(1, 1, 1, true)] },
   { name: 'older thread further behind', enters: ['older thread further behind', 'own refreshable', 'two listed threads'], build: () => [I(0, 0, 1, false), I(1, 0, 1, true), I(1, 0, 1, true), I(0, 1, 2, false), I(1, 1, 1, true)] },
   { name: 'withdrawn by origin, the quoted pin retained', enters: ['current through a retained pin', 'all-current thread'], build: () => [I(0, 0, 4, false), I(4, 0, 1, true)] },
@@ -317,10 +353,10 @@ const constructed = [
 
 oracleProperty({
   id: 'stale-threads',
-  owns: ['src/freshness.ts#staleCandidates', 'src/freshness.ts#rankStale'],
+  owns: ['src/freshness.ts#staleCandidates', 'src/freshness.ts#rankStale', 'src/freshness.ts#staleTotals', 'src/freshness.ts#summarize', 'src/stale-split.ts#splitStale'],
   law: {
-    statement: 'For every history of own publishes, republishes and withdrawals, imported new versions and withdrawals with and without a retained pin, a second subscription importing the same id, and thread withdrawals, staleThreads returns exactly the full scan\'s reports in its order (threadFreshness on every public thread, kept when stale or blocking, sorted by versions missed, stale quotes, blocking quotes, recency), and examines no thread whose quotes are all current.',
-    authority: 'blygger-spec docs/quote-refresh-plan.md §2 and §3.1 (threadFreshness stays the authority; the index only finds candidates); src/freshness.ts header; Decision by Venkat Rao (GitHub vgururao), 2026-12-06: both laws, and a query over stored transclusions in place of a quote table.',
+    statement: 'For every history of own publishes, republishes and withdrawals, imported new versions and withdrawals with and without a retained pin, a second subscription importing the same id, and thread withdrawals, staleThreads returns exactly the full scan\'s reports in its order (threadFreshness on every public thread, kept when stale or blocking, sorted by versions missed, stale quotes, blocking quotes, recency), and examines no thread whose quotes are all current; the summary counts the full scan\'s quotes by status, with the list\'s length as affected; needs you holds exactly the listed threads with a blocking quote and stale now the rest, in list order.',
+    authority: 'blygger-spec docs/quote-refresh-plan.md §2 and §3.1 (threadFreshness stays the authority; the index only finds candidates); src/freshness.ts header; §5 (the Updates page); Decision by Venkat Rao (GitHub vgururao), 2026-12-06: the four laws, and a query over stored transclusions in place of a quote table.',
     limits: 'Database-only, so `behind` arises in neither path. No thread is a quote target (a target thread\'s id is bound when its quoter is examined), so no cycles. No private or draft targets: a published source is never lowered to private. Two own fragments, two imported items, three threads, eight instructions.',
   },
   histories: { arbitrary: histories, runs: 6, fixedSeeds: [20261206], states: STATES, constructed },
@@ -328,6 +364,8 @@ oracleProperty({
   calibrations: [
     { name: 'a stale thread left off the list', law: EQUALS, history: { constructed: 'sources withdrawn' }, corrupt: trace => trace.map(o => o.checkpoint === 'stale threads' ? { ...o, value: (o.value as unknown[]).slice(1) } : o) },
     { name: 'listed in the wrong order', law: EQUALS, history: { constructed: 'quoted passages removed' }, corrupt: trace => trace.map(o => o.checkpoint === 'stale threads' ? { ...o, value: [...(o.value as unknown[])].reverse() } : o) },
+    { name: 'a refreshable quote counted as current', law: COUNTS, history: { constructed: 'own source republished beside a current thread' }, corrupt: trace => trace.map(o => o.checkpoint === 'summary change' ? { ...o, value: { ...(o.value as object), refreshable: (o.value as StaleSummary).refreshable - 1, current: (o.value as StaleSummary).current + 1 } } : o) },
+    { name: 'a blocked thread in stale now', law: SPLIT, history: { constructed: 'sources withdrawn' }, corrupt: trace => trace.map(o => o.checkpoint === 'updates page lists' ? { ...o, value: { needsYou: [], staleNow: [...(o.value as { needsYou: string[]; staleNow: string[] }).needsYou, ...(o.value as { needsYou: string[]; staleNow: string[] }).staleNow] } } : o) },
     { name: 'an all-current thread examined', law: WORK, history: { constructed: 'own source republished beside a current thread' }, corrupt: trace => { const scan = value(trace, 'full scan') as ThreadFreshness[]; const current = scan.find(r => r.quotes.length && r.quotes.every(q => q.status === 'current'))!; return trace.map(o => o.checkpoint === 'examined threads' ? { ...o, value: [...(o.value as string[]), current.id] } : o); } },
   ],
 });

@@ -745,7 +745,12 @@ version) or only at the source's origin. Only the direct relation counts: a
 quote of a thread is not stale because that thread's own quotes moved.
 
 - `GET /freshness` lists every published thread with a stale quote or one that
-  would block a republish. It reads only D1.
+  would block a republish (`items`, stalest first), with `summary`: every quote
+  in a public thread's live version counted by status (`current`,
+  `refreshable`, `retained`, `passageMissing`, `unresolvable`), the totals, and
+  `affected`, the length of the list. It reads only D1, and examines only the
+  threads whose stored quotes would not re-bake at their baked version (0.76.1),
+  so no count is `behind`.
 - `GET /items/{id}/freshness` reports each quote in the published version:
   `baked` (the version in the thread), `held` (what a republish would bake now),
   `live` (what the origin serves, from `{origin}items/{id}.json`), and a

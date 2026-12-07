@@ -1130,6 +1130,23 @@ export type QuoteFreshness = {
     reason?: string;
 };
 
+/**
+ * Every quote in a public thread's live version, by status. Database only, so no quote is `behind`.
+ */
+export type StaleSummary = {
+    threads: number;
+    quotes: number;
+    current: number;
+    refreshable: number;
+    retained: number;
+    passageMissing: number;
+    unresolvable: number;
+    /**
+     * Threads on the list: with a stale or blocking quote.
+     */
+    affected: number;
+};
+
 export type LineageGlyphLineage = {
     node: {
         origin: string | null;
@@ -8972,6 +8989,7 @@ export type ListStaleThreadsResponses = {
      */
     200: {
         items: Array<ThreadFreshness>;
+        summary: StaleSummary;
     };
 };
 

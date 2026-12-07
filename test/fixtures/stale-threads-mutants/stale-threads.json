@@ -66,9 +66,33 @@
   {
     "id": "stale-reads-first-version",
     "source": "src/freshness.ts",
-    "find": "JOIN versions v ON v.item_id = i.id AND v.version = i.version",
-    "replace": "JOIN versions v ON v.item_id = i.id AND v.version = 1",
+    "find": "SELECT i.* FROM items i JOIN versions v ON v.item_id = i.id AND v.version = i.version",
+    "replace": "SELECT i.* FROM items i JOIN versions v ON v.item_id = i.id AND v.version = 1",
     "intent": "Read the quotes of a thread's first version instead of its live one.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "totals-drop-quoteless-threads",
+    "source": "src/freshness.ts",
+    "find": "LEFT JOIN json_each(v.transclusions) e",
+    "replace": "JOIN json_each(v.transclusions) e",
+    "intent": "Count only threads that quote something.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "totals-count-withdrawn-threads",
+    "source": "src/freshness.ts",
+    "find": "LEFT JOIN json_each(v.transclusions) e\n     WHERE i.status = 'public' AND i.kind = 'thread'`",
+    "replace": "LEFT JOIN json_each(v.transclusions) e\n     WHERE i.kind IN ('thread', 'withdrawn')`",
+    "intent": "Count withdrawn threads among the totals.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "totals-count-threads-per-quote",
+    "source": "src/freshness.ts",
+    "find": "SELECT COUNT(DISTINCT i.id) AS threads, COUNT(e.key) AS quotes",
+    "replace": "SELECT COUNT(i.id) AS threads, COUNT(e.key) AS quotes",
+    "intent": "Count a thread once per quote.",
     "author": "Claude Opus 5.5 (session 94 control)"
   }
 ]

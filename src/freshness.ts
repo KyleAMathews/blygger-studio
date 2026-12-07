@@ -229,7 +229,52 @@ export function rankStale(reports: ThreadFreshness[]): ThreadFreshness[] {
  * examined, and `threadFreshness` stays the authority on each.
  */
 export async function staleThreads(db: D1Database): Promise<ThreadFreshness[]> {
+  return (await staleReport(db)).items;
+}
+
+/** The Updates page's counts: every quote in a public thread's live version, by status. */
+export interface StaleSummary {
+  threads: number;
+  quotes: number;
+  current: number;
+  refreshable: number;
+  retained: number;
+  passageMissing: number;
+  unresolvable: number;
+  /** Threads on the list: with a stale or blocking quote. */
+  affected: number;
+}
+
+/** Public threads, and the quotes in their live versions: one query over the stored transclusions. */
+export async function staleTotals(db: D1Database): Promise<{ threads: number; quotes: number }> {
+  const row = await db.prepare(
+    `SELECT COUNT(DISTINCT i.id) AS threads, COUNT(e.key) AS quotes
+     FROM items i JOIN versions v ON v.item_id = i.id AND v.version = i.version LEFT JOIN json_each(v.transclusions) e
+     WHERE i.status = 'public' AND i.kind = 'thread'`,
+  ).first<{ threads: number; quotes: number }>();
+  // An aggregate without GROUP BY always answers one row.
+  return { threads: row!.threads, quotes: row!.quotes };
+}
+
+/**
+ * The counts from the candidate reports and the totals. A quote outside every
+ * candidate is settled, so current; within a candidate its report says.
+ */
+export function summarize(reports: readonly ThreadFreshness[], totals: { threads: number; quotes: number }): StaleSummary {
+  const by = new Map<QuoteStatus, number>();
+  for (const q of reports.flatMap((r) => r.quotes)) by.set(q.status, (by.get(q.status) ?? 0) + 1);
+  const [refreshable, retained, passageMissing, unresolvable] = (["refreshable", "retained", "passage-missing", "unresolvable"] as const).map((s) => by.get(s) ?? 0);
+  return {
+    ...totals,
+    current: totals.quotes - refreshable - retained - passageMissing - unresolvable,
+    refreshable, retained, passageMissing, unresolvable,
+    affected: reports.filter((r) => r.stale || r.blocking).length,
+  };
+}
+
+/** The list and its counts, from the same candidate reports. */
+export async function staleReport(db: D1Database): Promise<{ items: ThreadFreshness[]; summary: StaleSummary }> {
   const reports: ThreadFreshness[] = [];
   for (const item of await staleCandidates(db)) reports.push(await threadFreshness(db, item));
-  return rankStale(reports);
+  return { items: rankStale(reports), summary: summarize(reports, await staleTotals(db)) };
 }
