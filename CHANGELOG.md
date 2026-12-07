@@ -90,7 +90,18 @@ out, which clears both; the deprecated host-root `/api` alias no longer sees
 the new cookie, so a script calling it with a browser cookie should move to
 `{mount}/api` or a bearer token.
 
-**Migrations:** none. Private contract 7.5.0 (two settings), SDK 0.31.0.
+**Unsubscribe trash** (ROADMAP row 182). Unsubscribing no longer deletes at
+once: the source moves to a trash at the end of Sources for 30 days, like an
+email trash, keeping your hopper picks, thumbs and read marks. *restore*, or
+subscribing to the same source again, brings them back under the same
+subscription and re-imports its items; *delete now* ends it early, and the
+daily tick deletes what is older. New operations `listSubscriptionTrash`,
+`restoreSubscription` and `purgeSubscriptionTrash`; `deleteSubscription` now
+trashes. The trash is in backups.
+
+**Migrations:** `0070_subscription_trash` (four new tables, nothing existing
+changed; numbered after PR #223's `0069`). Private contract 7.5.0 (two
+settings, three operations), SDK 0.31.0.
 
 ## 0.77.0 — The Updates page: counts, needs you, stale now
 

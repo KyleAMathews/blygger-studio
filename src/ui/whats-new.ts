@@ -39,6 +39,7 @@ export const HIGHLIGHTS: { version: string; items: string[] }[] = [
       'Large photos are resized in your browser before they upload.',
       'A drafted change note now starts with typo, minor or major, even without a change classifier.',
       'Subscribing to a blyg you already follow at another address is refused, and existing pairs are flagged.',
+      'Unsubscribing now moves a source to a trash at the end of Sources for 30 days, keeping your hopper picks, thumbs and read marks. Restore it, or subscribe again, to get them back.',
     ],
   },
   {
