@@ -16,7 +16,11 @@ const patchSettings = (page: Page, body: Record<string, unknown>) =>
   }, body);
 const setExtensions = (page: Page, extensions: string[]) => patchSettings(page, { extensions });
 const timezone = (page: Page) => page.evaluate(async () => ((await (await fetch('/api/settings')).json()) as { timezone: string }).timezone);
-const entries = (page: Page) => page.locator('.reading-entry').evaluateAll((elements) => elements.map((element) => element.outerHTML));
+// React's useId values (base-ui tooltip ids such as _r_q_) count every component
+// mounted so far, so they shift with what ran earlier in the shard; compare the
+// markup with them blanked out.
+const entries = (page: Page) =>
+  page.locator('.reading-entry').evaluateAll((elements) => elements.map((element) => element.outerHTML.replace(/_r_[0-9a-z]+_/g, '_r_')));
 async function entryMenu(page: Page, entry: ReturnType<Page['locator']>) {
   await entry.getByRole('button', { name: 'more actions', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'actions' });
