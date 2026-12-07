@@ -221,7 +221,9 @@ body {
  * atomic, so they get room to be read as separate things rather than rows. */
 article.fragment, article.thread { border-top: 1px solid var(--rule); padding: 2rem 0 1.75rem; }
 article.fragment:first-of-type, article.thread:first-of-type { border-top: none; padding-top: 0; }
-article.fragment img, article.thread img { max-width: 100%; height: auto; border-radius: 2px; }
+article.fragment img, article.thread img { max-width: 100%; border-radius: 2px; }
+/* height: auto keeps a scaled image in proportion; an author's lone height (§16.10) is left to stand. */
+article.fragment img:not([height]), article.fragment img[width], article.thread img:not([height]), article.thread img[width] { height: auto; }
 article.fragment > :first-child, article.thread > :first-child { margin-top: 0; }
 /* …and since session 19 that first child is the .item-content wrapper, so the
  * rule has to reach one level further in to actually reach the prose. */

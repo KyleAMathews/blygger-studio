@@ -5,6 +5,7 @@ import markdownItMark from "markdown-it-mark";
 import markdownItSub from "markdown-it-sub";
 import markdownItSup from "markdown-it-sup";
 import { mathErrors as findMathErrors, mathPlugin } from "./math.ts";
+import { imageSizePlugin } from "./image-size.ts";
 import { taskListPlugin } from "./task-lists.ts";
 
 // Safe mode: raw HTML in markdown is escaped, never passed through (§3).
@@ -16,7 +17,8 @@ const md = new MarkdownIt({ html: false, linkify: true, typographer: false })
   .use(markdownItSup)
   .use(markdownItSub)
   .use(markdownItMark)
-  .use(taskListPlugin);
+  .use(taskListPlugin)
+  .use(imageSizePlugin);
 
 // Image alt text from every text-bearing child (studio#6). markdown-it 14
 // emits an escape (`\*`) or an entity as a `text_special` token, and the

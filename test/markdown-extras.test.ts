@@ -53,3 +53,30 @@ describe("task lists", () => {
     expect(await sanitizeHtml(html)).toBe(html);
   });
 });
+
+describe("author-sized images (spec 0.4 §16.10, ROADMAP row 39)", () => {
+  const img = "![a](https://example.org/m.png)";
+
+  it("bakes width and height, in pixels or percent", () => {
+    expect(renderMarkdown(`${img}{width=33%}`)).toBe('<p><img src="https://example.org/m.png" alt="a" width="33%"></p>\n');
+    expect(renderMarkdown(`${img}{width=300 height=200} after`)).toBe('<p><img src="https://example.org/m.png" alt="a" width="300" height="200"> after</p>\n');
+    expect(renderMarkdown(`${img}{ height=120 }`)).toContain('alt="a" height="120">');
+  });
+
+  it("leaves anything but the ruled form as literal text", () => {
+    for (const attrs of ["{width=33em}", "{.big}", "{width=33% class=x}", "{width=1 width=2}", "{width=0}", "{width=33%height=2}", "{}"]) {
+      const html = renderMarkdown(img + attrs);
+      expect(html, attrs).not.toMatch(/<img[^>]* (width|height)=/);
+      expect(html, attrs).toContain(attrs);
+    }
+    // Only immediately after the image, and never in code or plain text.
+    expect(renderMarkdown(`${img} {width=33%}`)).not.toContain('width="');
+    expect(renderMarkdown("text {width=33%}")).toBe("<p>text {width=33%}</p>\n");
+    expect(renderMarkdown("`![a](u){width=3}`")).toBe("<p><code>![a](u){width=3}</code></p>\n");
+  });
+
+  it("survives the sanitizer", async () => {
+    const html = renderMarkdown(`${img}{width=50% height=200}`);
+    expect(await sanitizeHtml(html)).toBe(html);
+  });
+});
