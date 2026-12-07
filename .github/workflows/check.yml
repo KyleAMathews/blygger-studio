@@ -12,6 +12,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   oauth-interop:
+    # Leave early runners for complete baseline partitions.
+    needs: studio-oracles
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -91,6 +94,8 @@ jobs:
           UPGRADE_RESULT: ${{ needs.release-package.outputs.upgrade }}
         run: test "$SOURCE_RESULT" = success && test "$UPGRADE_RESULT" = success
   worker-tests:
+    needs: studio-oracles
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -104,6 +109,8 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: bash scripts/check-ram-tmp.sh npm --ignore-scripts test -- --config=vitest.ci-worker.config.ts --maxWorkers=2 --shard=3/3
   release-package:
+    needs: studio-oracles
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -311,7 +318,7 @@ jobs:
         run: bash scripts/check-ram-tmp.sh python3 scripts/check-linux-shards.py browser-oracles 1 1
 
   e2e-webkit:
-    needs: scope
+    needs: [scope, studio-oracles]
     if: ${{ !cancelled() && needs.scope.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
