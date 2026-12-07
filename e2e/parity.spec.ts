@@ -69,6 +69,61 @@ for (const kind of ['fragment', 'thread'] as const) test(`${kind} discard change
   await openCard(page, 'history');
   await expect(page.locator('[data-action=view-version]')).toHaveCount(1);
 });
+// The same two discards in plain view beside save draft (ROADMAP row 51, studio#56), offered exactly when the ⋯ menu offers them.
+test('the action bar offers discard draft and discard changes in plain view', async ({ page }) => {
+  await login(page);
+  const ids = await page.evaluate(async () => {
+    const post = (path: string, body: unknown) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+    const draft = await post('/api/items', { kind: 'fragment', contentMd: 'never published' });
+    const item = await post('/api/items', { kind: 'fragment', contentMd: 'published text' });
+    const published = await post(`/api/items/${item.id}/publish`, { expectedRevision: item.revision });
+    return { draft: draft.id as string, published: item.id as string, revision: published.revision as number };
+  });
+  const bar = page.locator('#discard-btn');
+
+  // A clean published item has nothing to discard.
+  await page.goto(`/studio/edit/${ids.published}`);
+  await expect(page.locator('#md-input')).toHaveValue('published text');
+  await expect(bar).toHaveCount(0);
+
+  // An unpublished edit to it can be discarded from the bar.
+  await page.locator('#md-input').fill('unpublished edit');
+  await expect(bar).toHaveText('discard changes');
+  await bar.click();
+  await answerSheet(page, { name: /^Discard unpublished changes and go back to the published v1\?/ });
+  await expect(page.locator('#md-input')).toHaveValue('published text');
+  await expect(bar).toHaveCount(0);
+
+  // A never-published draft is discarded whole.
+  await page.goto(`/studio/edit/${ids.draft}`);
+  await expect(bar).toHaveText('discard draft');
+  await bar.click();
+  await answerSheet(page, { name: /^Discard this draft\? It was never published\./ });
+  await expect.poll(async () => page.evaluate(async (id) => (await fetch(`/api/items/${id}`)).status, ids.draft)).toBe(404);
+});
+// The Aa row (ROADMAP row 179): each button is a text edit in the box, and the row's open state is remembered.
+test('the Aa row formats the text box and stays open across loads', async ({ page }) => {
+  await login(page);
+  const id = await page.evaluate(async () => (await (await fetch('/api/items', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'thread', contentMd: 'x2 and milk' }) })).json()).id as string);
+  await page.goto(`/studio/edit/${id}`);
+  const box = page.locator('#md-input');
+  await expect(box).toHaveValue('x2 and milk');
+  await expect(page.locator('#more-tools')).toHaveCount(0);
+  await page.locator('[data-action=more-tools]').click();
+  await expect(page.locator('#more-tools')).toBeVisible();
+
+  await box.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(1, 2));
+  await page.locator('[data-action=fmt-sup]').click();
+  await expect(box).toHaveValue('x^2^ and milk');
+  await page.locator('[data-action=fmt-task]').click();
+  await expect(box).toHaveValue('- [ ] x^2^ and milk');
+  await box.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
+  await page.locator('[data-action=fmt-table]').click();
+  await expect(box).toHaveValue('- [ ] x^2^ and milk\n\n| Column | Column |\n| --- | --- |\n|  |  |');
+
+  await page.reload();
+  await expect(page.locator('#more-tools')).toBeVisible();
+});
 test('quick edit retains markdown and persists without leaving compose', async ({ page }) => {
   await login(page); await page.locator('#composer-text').fill('**Quick draft**'); await page.locator('#save-draft-btn').click();
   const selected = page.locator('.item-row').filter({ hasText: 'Quick draft' }).first();
