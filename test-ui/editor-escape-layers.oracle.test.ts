@@ -35,7 +35,7 @@ const escapeLaw = 'one Escape per open layer';
 oracleProperty({
   id: 'editor-browser-escape-layers', owns: ['src/ui/authoring.tsx#useFocusView'],
   law: { statement: 'For every bounded focus-view history with a collapsed caret, a DOM-delivered Escape dismisses an open picker before leaving focus view; without a picker Escape leaves the view, preserving source/caret at each key.', authority, limits: 'Actual bracket/mention/no picker, bracket editor/panel typing, two viewports and24 ordinary code points; requestFullscreen is deliberately absent. Does not establish fullscreenchange or OS-owned Escape behavior.' },
-  histories: { arbitrary: escapeReceiverArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(escapeReceiverCases).flatMap(h => escapeReceiverStates(escapeReceiverPlan(h))))], constructed: Object.entries(escapeReceiverCases).map(([name, h]) => ({ name, enters: escapeReceiverStates(escapeReceiverPlan(h)), build: () => h })) },
+  histories: { arbitrary: escapeReceiverArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(escapeReceiverCases).flatMap(h => escapeReceiverStates(escapeReceiverPlan(h))))], bases: 1, constructed: Object.entries(escapeReceiverCases).map(([name, h]) => ({ name, enters: escapeReceiverStates(escapeReceiverPlan(h)), build: () => h })) },
   resolve: escapeReceiverPlan, model: escapeReceiverModel,
   reached: (p, trace) => [0, 1].every(i => (traceValue(trace, 'key' + i) as { trusted?: boolean } | undefined)?.trusted) ? escapeReceiverStates(p) : [], driver: escapeReceiverDriver,
   check: (p, trace, expected) => {

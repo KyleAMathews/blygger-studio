@@ -31,28 +31,24 @@ npm run release:verify
 
 ## In CI
 
-`check.yml` runs independent jobs in parallel. The ordinary Worker suite
-runs in two Vitest file shards with two workers each. The `check` job also
-runs typecheck, the UI suite, and the upgrade tests. A separate job builds and
-verifies the release packages.
-Studio, Worker, browser, and formatting oracles have separate jobs. Chromium
-E2E runs in three shards. Worker auth-security controls run in four.
+`check.yml` runs source checks, three ordinary Worker test shards, the release
+package and its upgrade test, OAuth interop, and the oracle baselines. Studio
+and all three Worker oracle shards run two complete passes. Browser changes
+also run both save and search baseline passes. The Worker roster
+includes Reading and the shelf. The formatting baseline retains both passes
+and requires all partition receipts. Constant formatting constructors use one
+base each. Their named histories, generated campaigns, and calibrations still
+run.
 
-The Worker baseline includes the Reading and shelf oracle tests. Run the
-full mutation campaigns locally with `npm run test:oracles:reader` and
-`npm run test:oracles:shelf`.
+Chromium E2E runs in four pairs, alongside mobile WebKit. A documentation-only
+pull request can skip browser E2E. A newer push cancels an older run for the
+same pull request. Playwright reports a test that passes on retry as flaky.
 
-On a pull request, `scripts/ci-scope.ts` decides which of the
-slow jobs to run: e2e runs unless every changed file is documentation, and a
-mutation suite runs only when the PR changes a file it mutates, a test it
-runs, its own script, or something every suite shares (`package.json`, the
-workflows, the test configs, migrations). The file lists come from the suites'
-own `file:` and `test:` fields, so a new mutant needs no CI change. A push to
-`main` or a manual run runs every job, and `release.yml` publishes only after
-that run on the tagged commit is green (it runs the suite itself only for a tag
-that never went through `main`). A newer push to a pull request cancels its
-older run. Playwright retries once in CI; a test that passes on retry is
-reported as flaky.
+Start Check manually to run the Studio, Worker, browser, polling, and
+auth-security mutation audits. Run the full Reading and shelf campaigns
+locally with `npm run test:oracles:reader` and `npm run test:oracles:shelf`.
+Release waits for green Check on the tagged commit and runs its fallback suite
+if that commit never went through Check on main.
 
 Read the [project glossary](glossary.md) before naming model states or observations. The [auth oracle map](auth-oracles.md) and [security oracle map](auth-security-oracles.md) describe the OAuth/MCP tests and their limits.
 

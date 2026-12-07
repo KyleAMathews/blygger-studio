@@ -33,7 +33,8 @@ export function check(trace: readonly Observation[], expected: unknown, law: str
 }
 export const corruptResult = (trace: readonly Observation[]) => trace.map(o => o.checkpoint === 'result' ? { ...o, value: null } : o);
 export const histories = <T>(arbitrary: fc.Arbitrary<T>, examples: Record<string, T>, reached: (h: T) => string[]) => ({
-  arbitrary, runs: 100, fixedSeeds: [20261118],
+  // Each named example ignores its generated base.
+  arbitrary, runs: 100, fixedSeeds: [20261118], bases: 1,
   states: [...new Set(Object.values(examples).flatMap(reached))],
   constructed: Object.entries(examples).map(([name, h]) => ({ name, enters: reached(h), build: () => h })),
 });

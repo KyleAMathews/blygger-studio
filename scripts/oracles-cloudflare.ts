@@ -60,12 +60,14 @@ export function cloudflareOracleTest(options: Parameters<typeof cloudflareTest>[
 }
 
 const captureDigest = '2e9c1f0bde008b622566d39a5c9812a4b1dab165afe009d59022c4a5b4c8b5b4';
+const baselineCaptureDigest = 'cff4ee03837ac9aab3df77e511e2c9ffd39cc4fceaee9cb3dcd1767c104b2307';
 export function cloudflareOracleCapture(): Plugin {
   return {
     name: 'blygger-cloudflare-oracle-capture', enforce: 'pre',
     transform(code, id) {
       if (!id.endsWith('/capture-setup.mjs')) return;
-      if (createHash('sha256').update(code).digest('hex') !== captureDigest) throw new Error('The oracle capture harness changed. Revalidate the Cloudflare adapter before using this framework version.');
+      const digest = createHash('sha256').update(code).digest('hex');
+      if (digest !== captureDigest && digest !== baselineCaptureDigest) throw new Error('The oracle capture harness changed. Revalidate the Cloudflare adapter before using this framework version.');
       return code
         // Workerd builtin namespaces cannot be updated as Node CommonJS modules.
         .replaceAll('syncBuiltinESMExports()', 'void 0')

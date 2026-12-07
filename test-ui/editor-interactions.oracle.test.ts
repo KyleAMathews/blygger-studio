@@ -50,7 +50,7 @@ const toolbarLaw = 'toolbar keyboard receipt';
 oracleProperty({
   id: 'editor-browser-toolbar-interactions', owns: ['src/ui/format-shortcuts.ts#applyEdit', 'src/ui/format-shortcuts.ts#indentEdit', 'src/ui/format-shortcuts.ts#breakEdit', 'src/ui/format-shortcuts.ts#codeBlockEdit', 'src/ui/format-shortcuts.ts#formulaEdit'],
   law: { statement: 'For every supported toolbar command activated with click, Enter or Space, deliver its adopted source/range edit and return focus to the textarea.', authority, limits: 'Full editor, two viewports, one supported Markdown tool,24 ordinary input units, all/partial/caret ranges. Exact code serialization only for tick-free selections; no native undo claim.' },
-  histories: { arbitrary: toolbarInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(toolbarInteractionCases).flatMap(h => toolbarInteractionStates(toolbarInteractionPlan(h))))], constructed: Object.entries(toolbarInteractionCases).map(([name, h]) => ({ name, enters: toolbarInteractionStates(toolbarInteractionPlan(h)), build: () => h })) },
+  histories: { arbitrary: toolbarInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(toolbarInteractionCases).flatMap(h => toolbarInteractionStates(toolbarInteractionPlan(h))))], bases: 1, constructed: Object.entries(toolbarInteractionCases).map(([name, h]) => ({ name, enters: toolbarInteractionStates(toolbarInteractionPlan(h)), build: () => h })) },
   resolve: toolbarInteractionPlan, model: toolbarInteractionModel, reached: toolbarInteractionStates, driver: toolbarInteractionDriver,
   check: (_p, trace, expected) => differs('delivered', toolbarLaw, traceValue(trace, 'delivered'), expected) ?? differs('errors', toolbarLaw, traceValue(trace, 'errors'), []) ?? pass,
   calibrations: [{ name: 'keyboard toolbar leaves focus on button', law: toolbarLaw, history: { constructed: 'formula-Space-false' }, corrupt: trace => trace.map(o => o.checkpoint === 'delivered' ? { ...o, value: { ...(o.value as object), focused: false } } : o) }],
@@ -63,7 +63,7 @@ const consumedPickerInput = (input: PickerInput | null | undefined) => input?.pr
 oracleProperty({
   id: 'editor-browser-picker-gate', owns: ['src/ui/format-shortcuts.ts#onFormatKey'],
   law: { statement: 'For every key consumed by the actual picker before React receives it, onFormatKey leaves the supplied source/range untouched and textarea focus remains with the picker selection.', authority, limits: 'Actual mention picker with controlled valid contact response, native Tab and Shift+Enter, two viewports; contact persistence and completion semantics are not judged. The model reads formatter-boundary inputs after the picker.' },
-  histories: { arbitrary: pickerInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(pickerInteractionCases).flatMap(h => pickerInteractionStates(pickerInteractionPlan(h))))], constructed: Object.entries(pickerInteractionCases).map(([name, h]) => ({ name, enters: pickerInteractionStates(pickerInteractionPlan(h)), build: () => h })) },
+  histories: { arbitrary: pickerInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(pickerInteractionCases).flatMap(h => pickerInteractionStates(pickerInteractionPlan(h))))], bases: 1, constructed: Object.entries(pickerInteractionCases).map(([name, h]) => ({ name, enters: pickerInteractionStates(pickerInteractionPlan(h)), build: () => h })) },
   resolve: pickerInteractionPlan,
   model: (_p, trace) => { const input = pickerInput(trace); return { value: input?.value, selection: input?.selection, focused: true }; },
   reached: pickerInteractionStates, driver: pickerInteractionDriver,
@@ -77,7 +77,7 @@ const readonlyLaw = 'readonly formatter gate';
 oracleProperty({
   id: 'editor-browser-readonly-gate', owns: ['src/ui/format-shortcuts.ts#onFormatKey'],
   law: { statement: 'For every supported formatting or structural key on a readonly textarea, preserve input source/range and leave the key unprevented so native form navigation remains available.', authority, limits: 'Actual full-editor React listener with controlled readonly flag;24 ordinary input units and two viewports. Replacement lifecycle and disabled-toolbar coupling remain separate.' },
-  histories: { arbitrary: readonlyInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(readonlyInteractionCases).flatMap(h => readonlyInteractionStates(readonlyInteractionPlan(h))))], constructed: Object.entries(readonlyInteractionCases).map(([name, h]) => ({ name, enters: readonlyInteractionStates(readonlyInteractionPlan(h)), build: () => h })) },
+  histories: { arbitrary: readonlyInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(readonlyInteractionCases).flatMap(h => readonlyInteractionStates(readonlyInteractionPlan(h))))], bases: 1, constructed: Object.entries(readonlyInteractionCases).map(([name, h]) => ({ name, enters: readonlyInteractionStates(readonlyInteractionPlan(h)), build: () => h })) },
   resolve: readonlyInteractionPlan, model: p => ({ value: p.text, selection: [p.from, p.to], prevented: false }), reached: readonlyInteractionStates, driver: readonlyInteractionDriver,
   check: (_p, trace, expected) => {
     const delivered = traceValue(trace, 'delivered') as (typeof expected & { focused: boolean }) | undefined;
@@ -94,7 +94,7 @@ const nativeTraversalInput = (input: NativeTraversalInput | undefined) => input?
 oracleProperty({
   id: 'editor-browser-focus-traversal', owns: ['src/ui/format-shortcuts.ts#onFormatKey'],
   law: { statement: 'For every ordinary prose selection, Tab and Shift+Tab preserve source/range and leave the textarea through native forward or reverse focus navigation.', authority, limits: 'Actual full editor and two viewports,24 ordinary input units. No exact neighboring element, toolbar role, roving tabindex or physical-mobile-keyboard claim.' },
-  histories: { arbitrary: traversalInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(traversalInteractionCases).flatMap(h => traversalInteractionStates(traversalInteractionPlan(h))))], constructed: Object.entries(traversalInteractionCases).map(([name, h]) => ({ name, enters: traversalInteractionStates(traversalInteractionPlan(h)), build: () => h })) },
+  histories: { arbitrary: traversalInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(traversalInteractionCases).flatMap(h => traversalInteractionStates(traversalInteractionPlan(h))))], bases: 1, constructed: Object.entries(traversalInteractionCases).map(([name, h]) => ({ name, enters: traversalInteractionStates(traversalInteractionPlan(h)), build: () => h })) },
   resolve: traversalInteractionPlan, model: (p, trace) => {
     const control = traversalInput(trace);
     return { value: p.text, selection: [p.from, p.to], focused: false, prevented: false, recipient: control?.recipient, direction: control?.direction };
@@ -111,7 +111,7 @@ const scrollLaw = 'focus preserves page scroll';
 oracleProperty({
   id: 'editor-browser-focus-scroll', owns: ['src/ui/format-shortcuts.ts#applyEdit'],
   law: { statement: 'For every valid edit whose textarea is below an already scrolled viewport, focus it without moving the page at the focus call and deliver the intended source/range.', authority, limits: 'Real browser geometry,100–800px initial page scroll,24 ordinary units, requested native command or forced refusal; native command results are diagnostic. Observes focus itself, permitting later native caret-reveal scrolling.' },
-  histories: { arbitrary: scrollInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(scrollInteractionCases).flatMap(h => scrollInteractionStates(scrollInteractionPlan(h))))], constructed: Object.entries(scrollInteractionCases).map(([name, h]) => ({ name, enters: scrollInteractionStates(scrollInteractionPlan(h)), build: () => h })) },
+  histories: { arbitrary: scrollInteractionArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(scrollInteractionCases).flatMap(h => scrollInteractionStates(scrollInteractionPlan(h))))], bases: 1, constructed: Object.entries(scrollInteractionCases).map(([name, h]) => ({ name, enters: scrollInteractionStates(scrollInteractionPlan(h)), build: () => h })) },
   resolve: scrollInteractionPlan, model: p => ({ value: p.initial.slice(0, p.edit.from) + p.edit.insert + p.initial.slice(p.edit.to), selection: [p.edit.start, p.edit.end], focused: true, outsideViewport: true, actualOffset: p.h.offset, errors: [] }), reached: scrollInteractionStates, driver: scrollInteractionDriver,
   check: (_p, trace, expected) => {
     const received = traceValue(trace, 'delivered') as (typeof expected & { scrolls: number[][] }) | undefined;
