@@ -933,18 +933,24 @@ function SettingsForm({ initial }: { initial: Settings }) {
           form={form}
           change={change}
         />
-        {form.aiModelClassify
-          ? toggle(
-              "changeCategoryInNote",
-              'Start the change note with the label',
-              <>
-                An empty note becomes the label (<code>minor</code>); a note
-                becomes <code>minor: your note</code>, unless it already starts
-                with a label. The publish dialog shows the note as it will
-                publish.
-              </>,
-            )
-          : null}
+        {toggle(
+          "changeCategoryInNote",
+          'Start the change note with the label',
+          form.aiModelClassify ? (
+            <>
+              An empty note becomes the label (<code>minor</code>); a note
+              becomes <code>minor: your note</code>, unless it already starts
+              with a label. The publish dialog shows the note as it will
+              publish.
+            </>
+          ) : (
+            <>
+              With no classifier model, a drafted change note judges the change
+              itself and starts with the label (<code>minor: what changed</code>).
+              Notes you write are left alone.
+            </>
+          ),
+        )}
       </section>
       <section className="card" id="ai-helpers">
         <h3 className="card-h">text helpers</h3>

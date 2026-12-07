@@ -29,7 +29,7 @@ export const SettingsSchema = z.object({
   aiModelFeed: z.string(),
   aiModelHelpers: z.string().describe("The model for text helpers (catch-up-summary); empty, the default, uses the change-notes model."),
   aiModelClassify: z.string().describe("The change classifier's decision model (Clef, Jev); empty, the default, is off. Studio-private: a category reaches readers only as words in a changelog note the author confirms."),
-  changeCategoryInNote: z.boolean().describe("Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set."),
+  changeCategoryInNote: z.boolean().describe("Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement."),
   feedPrompt: z.string(),
   aiStylePrompt: z.string(),
   changelogDisplay: z.enum(["latest", "history", "summary"]).describe("What an item's own public page shows of its changelog: the latest note (the default), every note, or an AI summary of them. A summary is written once per new version with the change-notes model, and is studio-private: it never reaches the item document or the feed."),

@@ -21,6 +21,8 @@ import { parseScopes, stripToOutput } from "./tk.ts";
 import { parseComments } from "./comments.ts";
 import type { Env, ItemRow } from "./types.ts";
 import { withoutTangleMarkers } from "./tangle.ts";
+import { CLASSIFY_QUESTION } from "./change-class.ts";
+import { composeNote, type ChangeCategory } from "./change-category.ts";
 
 /** A run this long, copied from removed text, counts as reproducing it. */
 export const QUOTE_RUN_WORDS = 6;
@@ -71,6 +73,30 @@ const WITHHELD =
   "The previous version is private. Describe the change in your own words and never quote, " +
   "paraphrase closely, or reproduce any wording that appears only in the previous version.";
 
+/**
+ * ROADMAP row 87: a node with no decision model (Settings' ai_model_classify
+ * empty) has no classifier, so the changelog call judges the change itself and
+ * leads the note with the same words, as composeNote writes them. The
+ * classifier's criteria are the definitions, so both paths mean one thing by
+ * each word. Off with change_category_in_note, like the classifier's prefix;
+ * with a decision model the classifier decides and this asks nothing.
+ */
+export const CATEGORY_LEAD = [
+  "Begin the note with one word for how much the change matters to someone who already read the previous version, then a colon:",
+  ...Object.entries(CLASSIFY_QUESTION.criteria).map(([word, meaning]) => `"${word}" (${meaning})`),
+  'For example "minor: Clarified the second paragraph."',
+].join(" ");
+
+const LEAD = /^\s*(typo|minor|major)\s*:\s*/i;
+
+/** The drafted note's lead word and the note composed as the classifier's would be; a note without one is left as written. */
+export function leadCategory(text: string): { category: ChangeCategory | null; note: string } {
+  const m = LEAD.exec(text);
+  if (!m) return { category: null, note: text };
+  const category = m[1].toLowerCase() as ChangeCategory;
+  return { category, note: composeNote(text.slice(m[0].length), category) };
+}
+
 export type DraftNoteResult =
   | { ok: true; note: string; model: string; pinnedPrior: boolean }
   | { ok: false; status: 400 | 409 | 422 | 429 | 502; error: string };
@@ -99,12 +125,14 @@ export async function draftChangeNote(
   if (next === prior.content_md) return { ok: false, status: 409, error: "the working copy is the same as the published version" };
 
   const pinnedPrior = prior.pinned === 1;
+  const settings = await getSettings(env.DB);
+  const judge = !settings.ai_model_classify.trim() && settings.change_category_in_note;
   // History to date reads the earlier notes, which are public, and the same
   // two texts as a plain note; the depth rule below binds it unchanged.
   const history = opts.history
     ? [
         `Earlier versions' notes, oldest first:\n${changelogLines(await ownChangelog(env.DB, item.id))}`,
-        ...ownerInstructions((await getSettings(env.DB)).changelog_summary_prompt),
+        ...ownerInstructions(settings.changelog_summary_prompt),
       ]
     : [];
   const user = [
@@ -116,13 +144,15 @@ export async function draftChangeNote(
 
   let result;
   try {
-    result = await complete(env, opts.history ? SYSTEM_HISTORY : SYSTEM, user, fetchImpl, "changelog");
+    const system = opts.history ? SYSTEM_HISTORY : SYSTEM;
+    result = await complete(env, judge ? `${system} ${CATEGORY_LEAD}` : system, user, fetchImpl, "changelog");
   } catch (e) {
     if (e instanceof AiBudgetError) return { ok: false, status: 429, error: e.message };
     if (e instanceof ProviderError) return { ok: false, status: 502, error: e.message };
     throw e;
   }
-  const note = opts.history ? capText(result.text, HISTORY_NOTE_MAX_CHARS) : result.text.trim().replace(/^["“]|["”]$/g, "").trim();
+  const raw = opts.history ? capText(result.text, HISTORY_NOTE_MAX_CHARS) : result.text.trim().replace(/^["“]|["”]$/g, "").trim();
+  const note = judge ? leadCategory(raw).note : raw;
   if (!note) return { ok: false, status: 502, error: "the model returned an empty note" };
   if (!pinnedPrior && quotesWithheld(note, prior.content_md, next)) {
     return {

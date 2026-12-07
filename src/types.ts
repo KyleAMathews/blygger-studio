@@ -512,8 +512,9 @@ export interface Settings {
   ai_model_classify: string;
   /**
    * Whether the classifier's category leads the changelog note text, applied in
-   * the publish dialog where the author sees it. On by default; it matters only
-   * while ai_model_classify is set. The category never travels as a field.
+   * the publish dialog where the author sees it. On by default. With no
+   * ai_model_classify, a drafted note judges the change itself and leads with
+   * the word (ROADMAP row 87, change-note.ts). The category never travels as a field.
    */
   change_category_in_note: boolean;
   /** The smart feed's rubric: how the owner's agent should score new items. Stored only, for now. */
