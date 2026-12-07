@@ -247,7 +247,7 @@ jobs:
         run: test "$FORMATTING_RESULT" = success
 
   e2e:
-    needs: scope
+    needs: [scope, studio-oracles]
     if: ${{ !cancelled() && needs.scope.outputs.e2e == 'true' }}
     name: e2e (${{ matrix.shard }})
     runs-on: ubuntu-latest
