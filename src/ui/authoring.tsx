@@ -50,6 +50,7 @@ import { editSyndication } from './syndication.tsx';
 import { ownEntry, ownIds, Shelf, shelfLabel, toggleShelf, useShelf } from './shelf.tsx';
 import { applyEdit, breakEdit, codeBlockEdit, formulaEdit, indentEdit, onFormatKey } from './format-shortcuts.ts';
 import { BracketPicker } from './picker.tsx';
+import { MoreTools } from './more-tools.tsx';
 import { revealCaret, setTextAt } from './caret.ts';
 import { Draft } from './draft.ts';
 
@@ -456,6 +457,7 @@ function ToolRow({
   disabled,
   children,
   className = 'tools',
+  input,
 }: {
   tools: TextTools;
   thread: boolean;
@@ -464,6 +466,8 @@ function ToolRow({
   disabled?: boolean;
   children?: ReactNode;
   className?: string;
+  /** The text box, for the extended formatting row (more-tools.tsx); the full editor passes it. */
+  input?: RefObject<HTMLTextAreaElement | null>;
 }) {
   return (
     <div className={className}>
@@ -535,6 +539,7 @@ function ToolRow({
         </Button>
       </Tooltip>
       {children}
+      {input ? <MoreTools input={input} disabled={disabled} /> : null}
     </div>
   );
 }
@@ -2727,6 +2732,7 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
           attachId="attach-btn"
           disabled={replacing}
           className="ed-tools"
+          input={input}
         >
           {item.version === 0 ? (
             <Tooltip label={`make this a ${isThread ? 'fragment' : 'thread'}`}>
@@ -3140,6 +3146,18 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
             <More />
           </Button>
         </Tooltip>
+        {/* In plain view as well as the ⋯ menu (ROADMAP row 51, studio#56): the same two actions, offered when the menu offers them. */}
+        {item.version === 0 || (isPublic && (item.dirty || edited)) ? (
+          <DesignButton
+            size="small"
+            variant="plain"
+            id="discard-btn"
+            disabled={action.busy || upload.action.busy}
+            onClick={() => void action.run(item.version === 0 ? discardDraft : () => restore(item.version, true))}
+          >
+            {item.version === 0 ? 'discard draft' : 'discard changes'}
+          </DesignButton>
+        ) : null}
         <DesignButton
           size="small"
           id="save-draft-btn"

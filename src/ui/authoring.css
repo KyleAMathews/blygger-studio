@@ -30,6 +30,11 @@
 .composer-tools, .ed-tools { display: flex; align-items: center; gap: 0; flex-wrap: wrap; min-width: 0; }
 .composer-tools .full-editor { font-size: .78rem; }
 .ed-tools { margin: 0 0 var(--s1) calc(-1 * var(--s2)); }
+/* The extended formatting row (more-tools.tsx): its own line inside the wrapping tool row. */
+.more-tools-toggle { font-size: .8rem; padding-inline: var(--s2); white-space: nowrap; }
+.more-tools { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0; border-top: 1px solid var(--rule); padding-top: 2px; }
+.more-tools .fmt { min-width: 40px; font-size: .95rem; }
+.more-tools .fmt mark { padding: 0 2px; }
 /* Editor bars (extensions.tsx, useEditorBars): rows of their own above and below the text
    box, apart from the Studio's tools. Each bar gets the blocks it was given; what it puts
    past them scrolls inside it. The labelled "bars" button ending the row above is the bars
