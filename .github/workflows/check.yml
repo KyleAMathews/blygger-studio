@@ -200,6 +200,7 @@ jobs:
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:contracts
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:search
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:runtime
+      - run: bash scripts/check-ram-tmp.sh npm run test:oracles:stale
       - name: Verify shelf laws and every authored shelf control
         id: shelf-oracles
         run: npm run test:oracles:shelf

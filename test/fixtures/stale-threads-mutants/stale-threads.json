@@ -1,0 +1,74 @@
+[
+  {
+    "id": "stale-own-source-exists",
+    "source": "src/freshness.ts",
+    "find": "WHERE t.id = q.id AND t.version = q.baked)",
+    "replace": "WHERE t.id = q.id)",
+    "intent": "Settle any quote of an own item that exists, so republished and withdrawn own sources are missed.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "stale-ambiguity-ignored",
+    "source": "src/freshness.ts",
+    "find": "SELECT COUNT(*) = 1 AND MAX(",
+    "replace": "SELECT COUNT(*) >= 1 AND MAX(",
+    "intent": "Settle a quote whose id two subscriptions import, which resolveTarget refuses as ambiguous.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "stale-tombstone-reads-watermark",
+    "source": "src/freshness.ts",
+    "find": "MAX(CASE WHEN ii.state = 'tombstone' THEN ii.pinned_version_retained ELSE ii.version END) = q.baked",
+    "replace": "MAX(ii.version) = q.baked",
+    "intent": "Compare a retained tombstone's watermark instead of its retained pin, so a quote current through the pin is examined.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "stale-unusable-tombstone-counted",
+    "source": "src/freshness.ts",
+    "find": "\n      AND (ii.state = 'current' OR ii.pinned_version_retained IS NOT NULL))",
+    "replace": ")",
+    "intent": "Count a tombstone with nothing retained as the source, so a quote of a source withdrawn by its origin is left off.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "stale-hopper-rows-counted",
+    "source": "src/freshness.ts",
+    "find": "s.hopper_feed IS NULL AND ii.l0 IS NOT 1",
+    "replace": "ii.l0 IS NOT 1",
+    "intent": "Count a hopper feed's copy of the id, which resolution ignores, making a current quote a candidate.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "stale-l0-rows-counted",
+    "source": "src/freshness.ts",
+    "find": "s.hopper_feed IS NULL AND ii.l0 IS NOT 1",
+    "replace": "s.hopper_feed IS NULL",
+    "intent": "Count a plain RSS row with the same id, which resolution ignores.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "stale-every-thread-examined",
+    "source": "src/freshness.ts",
+    "find": "WHERE NOT (${SETTLED}))",
+    "replace": "WHERE NOT (${SETTLED}) OR 1)",
+    "intent": "Examine every thread with a quote, as the full scan did.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "stale-oldest-first-ties",
+    "source": "src/freshness.ts",
+    "find": "ORDER BY i.updated DESC, i.rowid DESC",
+    "replace": "ORDER BY i.updated ASC, i.rowid ASC",
+    "intent": "Break ties between equally stale threads oldest first.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  },
+  {
+    "id": "stale-reads-first-version",
+    "source": "src/freshness.ts",
+    "find": "JOIN versions v ON v.item_id = i.id AND v.version = i.version",
+    "replace": "JOIN versions v ON v.item_id = i.id AND v.version = 1",
+    "intent": "Read the quotes of a thread's first version instead of its live one.",
+    "author": "Claude Opus 5.5 (session 94 control)"
+  }
+]

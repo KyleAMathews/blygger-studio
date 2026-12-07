@@ -20,6 +20,20 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+## 0.76.1 — The Updates tab loads again
+
+**The Updates tab finds stale quotes in one query** (ROADMAP row 170, step 1 of
+blygger-spec `docs/quote-refresh-plan.md`). The tab used to check every quote
+of every published thread on each load: about 34 seconds on a blyg of 329
+threads, long enough to fail. A query over each thread's stored quotes now
+picks out the threads with a quote that would not re-bake at the version it
+baked, and only those get the full check. The list, its order and every
+report are unchanged; `threadFreshness` stays the authority on each thread.
+Owned by the new `stale-threads` oracle, with nine authored controls
+(`npm run test:oracles:stale`).
+
+**Migrations:** none. Contract and SDK unchanged.
+
 ## 0.76.0 — Typed data blocks as cards
 
 **Typed data blocks show as cards on public pages** (#213, miguelito4). A fenced
