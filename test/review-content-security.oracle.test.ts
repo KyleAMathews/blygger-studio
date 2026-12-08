@@ -22,6 +22,7 @@
 import { differs, oracleProperty, pass, type Observation } from '@tanstack/oracles';
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { decodeHTMLAttribute } from 'entities';
+import { vi } from 'vitest';
 import { makeApp } from '../src/index.ts';
 import { putSettings } from '../src/model.ts';
 import { testRevisionBody } from './helpers.ts';
@@ -401,7 +402,15 @@ oracleProperty({
  histories,
  label: plan => labels[plan.action].replace('%s', plan.surface ?? plan.field ?? ''),
  model,
- driver: async (plan, observe) => { await withOracleStorage(() => driver(plan, observe)); observe('rendering history complete', true); },
+ driver: async (plan, observe) => {
+  // Public pages render a calendar date for newly published fixture items.
+  // Keep that date stable when baseline passes cross midnight.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-07T12:00:00Z'));
+  try { await withOracleStorage(() => driver(plan, observe)); }
+  finally { vi.useRealTimers(); }
+  observe('rendering history complete', true);
+ },
  check,
  calibrations: [{ name: 'rendered event attribute', law: 'inert content and preserved source', history: { enumerated: 0 }, corrupt: trace => trace.map(entry => entry.checkpoint === 'rendered markup' ? { ...entry, value: { ...(entry.value as object), attributes: [{ name: 'onerror', value: 'attack()' }] } } : entry) }],
 });
