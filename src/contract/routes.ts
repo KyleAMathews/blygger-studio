@@ -8,7 +8,7 @@ import { BackgroundRulesPatchSchema, SettingsSchema } from './settings.ts';
 import { SyndicationEntrySchema } from './resources.ts';
 import { SYNDICATION_MAX } from '../syndication.ts';
 import { AgenticEditionInputSchema, CatchUpSchema, CatchUpSummarySchema, agenticEditionSchema } from './agentic.ts';
-import { DictionarySchema, ShelfEntrySchema, ShelfSchema, ContactSchema, HopperMembershipSchema, SignalSchema, OutboundMentionSchema, InteractionSchema, ThumbSchema, BrowseStepSchema } from './resources.ts';
+import { TrashedSubscriptionSchema, DictionarySchema, ShelfEntrySchema, ShelfSchema, ContactSchema, HopperMembershipSchema, SignalSchema, OutboundMentionSchema, InteractionSchema, ThumbSchema, BrowseStepSchema } from './resources.ts';
 import { CHANGE_CATEGORIES } from "../change-category.ts";
 import { READ_BATCH_MAX, READ_ID_MAX, READ_VERSION_MAX } from '../importer/read-state.ts';
 import { BROWSE_VIA } from "../browse-log.ts";
@@ -149,7 +149,10 @@ export const routes = {
   updateSubscription: route("updateSubscription", manageOperation({"writes":["subscriptions","presentation"],"destructive":true}), "patch", "/subscriptions/{id}", SubscriptionSchema, z.object({ inBlogroll: z.boolean().optional(), title: z.string().trim().min(1).nullable().optional().describe("A name of your own; null hands the name back to the source, refreshed while polling."), paused: z.boolean().optional(), background: z.boolean().optional().describe("Move this whole blyg to Background in the reader, or back.") }).strict()),
   pollAllSubscriptions: route("pollAllSubscriptions", manageOperation({"writes":["subscriptions","imports"],"network":true,"background":true}), "post", "/subscriptions/poll", z.object({ polling: z.number().int().nonnegative() })),
   resyncSubscription: route("resyncSubscription", manageOperation({"writes":["subscriptions","imports"],"network":true}), "post", "/subscriptions/{id}/resync", ok.extend({ changed: z.number() })),
-  deleteSubscription: route("deleteSubscription", manageOperation({"writes":["subscriptions","imports","hoppers","signals","readingState"],"destructive":true}), "delete", "/subscriptions/{id}", ok),
+  deleteSubscription: createRoute({ ...route("deleteSubscription", manageOperation({"writes":["subscriptions","imports","hoppers","signals","readingState"],"destructive":true}), "delete", "/subscriptions/{id}", ok), description: "Unsubscribe. The subscription moves to the trash for 30 days with its hopper memberships, thumbs and read marks; its imported items are deleted. Restore it, or subscribe to the same source again, to bring the marks back (ROADMAP row 182)." }),
+  listSubscriptionTrash: route("listSubscriptionTrash", readOperation(), "get", "/subscription-trash", z.object({ items: z.array(TrashedSubscriptionSchema) })),
+  restoreSubscription: route("restoreSubscription", manageOperation({"writes":["subscriptions","imports","hoppers","signals","readingState"],"network":true,"background":true}), "post", "/subscription-trash/{id}/restore", SubscriptionSchema),
+  purgeSubscriptionTrash: route("purgeSubscriptionTrash", manageOperation({"writes":["subscriptions"],"destructive":true}), "delete", "/subscription-trash/{id}", ok),
   getDictionary: route("getDictionary", readOperation(), "get", "/dictionary", DictionarySchema),
   putDictionarySource: route("putDictionarySource", manageOperation({"writes":["dictionary"],"destructive":true}), "put", "/dictionary/{source}", DictionarySchema, z.object({
     words: z.array(z.string()).max(SOURCE_WORDS_MAX).describe(`The source's whole word list (at most ${SOURCE_WORDS_MAX}); replaces what it held. An empty list removes the source. A word is 1 to ${WORD_MAX} characters with no whitespace and at least one letter, kept as written (names keep their capitals); one that isn't is refused with 400, naming it. Repeats are kept once.`),

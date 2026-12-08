@@ -8,6 +8,8 @@
  * (plain-text.ts), list filters, and the published banner.
  */
 import { createHopper, createItem, addHopperItem, uploadMedia } from './server-mutations.ts';
+import { shrinkImage } from './image-shrink.ts';
+import { DISCARD_LABELS, discardOffer } from './discard-offer.ts';
 import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery, useLiveInfiniteQuery, and, eq } from '@tanstack/react-db';
@@ -50,6 +52,7 @@ import { editSyndication } from './syndication.tsx';
 import { ownEntry, ownIds, Shelf, shelfLabel, toggleShelf, useShelf } from './shelf.tsx';
 import { applyEdit, breakEdit, codeBlockEdit, formulaEdit, indentEdit, onFormatKey } from './format-shortcuts.ts';
 import { BracketPicker } from './picker.tsx';
+import { MoreTools } from './more-tools.tsx';
 import { revealCaret, setTextAt } from './caret.ts';
 import { Draft } from './draft.ts';
 
@@ -456,6 +459,7 @@ function ToolRow({
   disabled,
   children,
   className = 'tools',
+  input,
 }: {
   tools: TextTools;
   thread: boolean;
@@ -464,6 +468,8 @@ function ToolRow({
   disabled?: boolean;
   children?: ReactNode;
   className?: string;
+  /** The text box, for the extended formatting row (more-tools.tsx); the full editor passes it. */
+  input?: RefObject<HTMLTextAreaElement | null>;
 }) {
   return (
     <div className={className}>
@@ -535,6 +541,7 @@ function ToolRow({
         </Button>
       </Tooltip>
       {children}
+      {input ? <MoreTools input={input} disabled={disabled} /> : null}
     </div>
   );
 }
@@ -683,12 +690,14 @@ function useUpload(
     const el = textarea.current;
     return el ? { start: el.selectionStart, end: el.selectionEnd } : { start: current().length, end: current().length };
   };
-  const upload = async (file: File, at: { start: number; end: number }) => {
+  const upload = async (picked: File, at: { start: number; end: number }) => {
     const itemId = typeof id === 'function' ? await id() : id;
-    const token = uploadToken(file.name || 'image');
+    const token = uploadToken(picked.name || 'image');
     const placed = insertBlock(current(), at.start, at.end, token);
     setText(placed.text);
     try {
+      // Large photos go up smaller (ROADMAP row 10), while the placeholder holds the spot.
+      const file = await shrinkImage(picked);
       const media = itemId
         ? await write({ type: 'upload', file, inline: true })
         : await uploadMedia({ file, inline: 'true' });
@@ -2468,6 +2477,9 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
   const length = visible.length;
   // A comment to self is not an unpublished change.
   const edited = !saved && visible !== withoutComments(item.contentMd);
+  // One discard decision and one action for the ⋯ menu and the action bar (discard-offer.ts).
+  const discard = discardOffer({ version: item.version, isPublic, dirty: !!item.dirty, edited });
+  const runDiscard = () => void action.run(discard === 'draft' ? discardDraft : () => restore(item.version, true));
   // Unpublished changes, discounting a working copy that already holds the
   // published words again (discard changes leaves `dirty` set on purpose).
   const unpublished =
@@ -2569,21 +2581,13 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
           label: `pin v${item.version}…`,
           onSelect: () => void action.run(() => pin(item.version)),
         },
-        item.version === 0 && {
-          icon: '✕',
-          label: 'discard draft',
+        discard && {
+          icon: discard === 'draft' ? '✕' : '↺',
+          label: DISCARD_LABELS[discard],
           danger: true,
           disabled: action.busy || upload.action.busy,
-          onSelect: () => void action.run(discardDraft),
+          onSelect: runDiscard,
         },
-        isPublic &&
-          (item.dirty || edited) && {
-            icon: '↺',
-            label: 'discard changes',
-            danger: true,
-            disabled: action.busy || upload.action.busy,
-            onSelect: () => void action.run(() => restore(item.version, true)),
-          },
         isPublic && {
           icon: '⊘',
           label: 'withdraw',
@@ -2727,6 +2731,7 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
           attachId="attach-btn"
           disabled={replacing}
           className="ed-tools"
+          input={input}
         >
           {item.version === 0 ? (
             <Tooltip label={`make this a ${isThread ? 'fragment' : 'thread'}`}>
@@ -3140,6 +3145,18 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
             <More />
           </Button>
         </Tooltip>
+        {/* In plain view as well as the ⋯ menu (ROADMAP row 51, studio#56): the same offer and the same action (discard-offer.ts). */}
+        {discard ? (
+          <DesignButton
+            size="small"
+            variant="plain"
+            id="discard-btn"
+            disabled={action.busy || upload.action.busy}
+            onClick={runDiscard}
+          >
+            {DISCARD_LABELS[discard]}
+          </DesignButton>
+        ) : null}
         <DesignButton
           size="small"
           id="save-draft-btn"

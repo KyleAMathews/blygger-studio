@@ -209,6 +209,7 @@ export const studioOracleProperties = [
   "server-bounded-stamps",
   "server-interrupted-stamp-installation",
   "studio-cancellation-work",
+  "editor-discard-offer",
   "studio-domain-revision",
   "studio-polling-values",
   "studio-polling-work",

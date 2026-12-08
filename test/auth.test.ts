@@ -1,6 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { verifySession } from "../src/auth.ts";
+import { clearSessionCookie, issueSessionCookie, verifySession } from "../src/auth.ts";
 import { BASE, login, STUDIO } from "./helpers.ts";
 
 describe("auth (§3.2)", () => {
@@ -70,5 +70,27 @@ describe("auth (§3.2)", () => {
   it("logout clears the cookie", async () => {
     const res = await SELF.fetch(`${BASE}${STUDIO}/logout`, { method: "POST", redirect: "manual" });
     expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  // ROADMAP row 165 (studio#187 part 1): the owner cookie lives at the mount,
+  // and sign-out also clears the Path=/ cookie older builds set.
+  it("scopes the cookie to the mount and clears the old root cookie at sign-out", async () => {
+    const res = await SELF.fetch(`${BASE}${STUDIO}/login`, {
+      method: "POST",
+      headers: { "cf-connecting-ip": "2001:db8:c165::1" },
+      body: new URLSearchParams({ password: "test-password" }),
+      redirect: "manual",
+    });
+    const owner = res.headers.getSetCookie().filter((c) => c.startsWith("blyg_session="));
+    expect(owner).toEqual([expect.stringMatching(/^blyg_session=\d+\.[0-9a-f]{64}; Path=\/blyg;/)]);
+    const out = await SELF.fetch(`${BASE}${STUDIO}/logout`, { method: "POST", redirect: "manual" });
+    expect(out.headers.getSetCookie().map((c) => /Path=([^;]+)/.exec(c)?.[1])).toEqual(["/blyg", "/"]);
+  });
+
+  it("keeps Path=/ on a root mount, with nothing extra to clear", async () => {
+    const root = { ...env, MOUNT: "" };
+    expect(await issueSessionCookie(root)).toContain("; Path=/;");
+    expect(clearSessionCookie(root)).toEqual([expect.stringContaining("; Path=/;")]);
+    expect(clearSessionCookie({ MOUNT: "/notes/" })[0]).toContain("; Path=/notes;");
   });
 });

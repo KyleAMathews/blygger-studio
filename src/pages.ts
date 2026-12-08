@@ -14,7 +14,7 @@ import { decodeHTMLAttribute } from "entities";
 import { blygItemUrl } from "./importer/util.ts";
 import { isBlygStub, parseStoredCite, parseStoredFork, parseStoredStub } from "./stub.ts";
 import { linkLabel } from "./link-label.ts";
-import { excerptFromHtml } from "./markdown.ts";
+import { excerptFromHtml, plainTextFromHtml } from "./markdown.ts";
 import { clampText, leadingHeading, stripTransclusionQuotes } from "./preview.ts";
 import { authoredKind, getMedia, itemShowsResponses, listVersionMedia, publishedVersion } from "./model.ts";
 import type { ItemRow, MediaRow, Settings, SubscriptionRow, Transclusion, VersionRow } from "./types.ts";
@@ -221,7 +221,9 @@ body {
  * atomic, so they get room to be read as separate things rather than rows. */
 article.fragment, article.thread { border-top: 1px solid var(--rule); padding: 2rem 0 1.75rem; }
 article.fragment:first-of-type, article.thread:first-of-type { border-top: none; padding-top: 0; }
-article.fragment img, article.thread img { max-width: 100%; height: auto; border-radius: 2px; }
+article.fragment img, article.thread img { max-width: 100%; border-radius: 2px; }
+/* height: auto keeps a scaled image in proportion; an author's lone height (§16.10) is left to stand. */
+article.fragment img:not([height]), article.fragment img[width], article.thread img:not([height]), article.thread img[width] { height: auto; }
 article.fragment > :first-child, article.thread > :first-child { margin-top: 0; }
 /* …and since session 19 that first child is the .item-content wrapper, so the
  * rule has to reach one level further in to actually reach the prose. */
@@ -343,6 +345,10 @@ blockquote.blyg-transclusion p:last-of-type { margin-bottom: 0.25rem; }
 blockquote.blyg-transclusion h1, blockquote.blyg-transclusion h2 { font-size: 1.125rem; }
 blockquote.blyg-transclusion h3 { font-size: 1rem; }
 blockquote.blyg-transclusion h1, blockquote.blyg-transclusion h2, blockquote.blyg-transclusion h3 { margin: 1.2em 0 0.4em; }
+
+/* Task lists: the ☐/☑ box hangs where the bullet was (session 96). */
+li.task { list-style: none; }
+li.task > .task-box:first-child { display: inline-block; width: 1.4em; margin-left: -1.4em; }
 
 /* Withdrawn: present, legible, and visibly spent. */
 .withdrawn { color: var(--ink-soft); font-style: italic; }
@@ -522,6 +528,13 @@ export interface PageMeta {
   url?: string;
   /** Absolute URL of a representative image — og:image. */
   image?: string;
+  /**
+   * og:description when it should be longer than the meta description (session 96):
+   * link previews crop it to their own card, so they get as much as is useful.
+   */
+  socialDescription?: string;
+  /** The image is only the avatar: a small thumbnail card, never the large banner. */
+  imageIsAvatar?: boolean;
   /** og:type — "website" for the feed/archive, "article" for an item page. */
   type?: "website" | "article";
   siteName?: string;
@@ -560,14 +573,15 @@ function metaTags(meta: PageMeta): string {
   };
   push("description", meta.description);
   push("og:title", meta.ogTitle, true);
-  push("og:description", meta.description, true);
+  push("og:description", meta.socialDescription ?? meta.description, true);
   push("og:type", meta.type ?? "website", true);
   push("og:url", meta.url, true);
   push("og:image", meta.image, true);
   push("og:site_name", meta.siteName, true);
   // summary_large_image only makes sense with an image; without one the
   // "large" card renders as an empty box, so fall back to the text card.
-  push("twitter:card", meta.image ? "summary_large_image" : "summary");
+  // An avatar is a face, not a picture of the post: the small card, beside the text.
+  push("twitter:card", meta.image && !meta.imageIsAvatar ? "summary_large_image" : "summary");
   return tags.length ? tags.join("\n") + "\n" : "";
 }
 
@@ -1714,15 +1728,31 @@ ${itemMeta(item, null, await pinnedVersions(db, item.id), mount, isThread, tz)}
 }
 
 /**
- * Absolute URL of the first image on an item, for og:image. Falls back to the
- * avatar so a text-only item still unfurls with the blyg's face on it rather
- * than a blank card.
+ * og:image for an item page: its first image. With none, the avatar, so a
+ * text-only item still unfurls with the blyg's face on it, unless the owner
+ * turned that off (`social_avatar`, session 96); then it is a text card. The
+ * avatar is marked as such, so the card stays small (metaTags). Site-wide
+ * pages (home, archive) always use the avatar: there it is the subject.
  */
-async function socialImage(db: D1Database, settings: Settings, media: MediaRow[], origin: string): Promise<string | undefined> {
+async function socialImage(db: D1Database, settings: Settings, media: MediaRow[], origin: string, post = true): Promise<Pick<PageMeta, "image" | "imageIsAvatar">> {
   const first = media[0];
-  if (first) return origin + first.r2_key;
+  if (first) return { image: origin + first.r2_key };
+  if (post && !settings.social_avatar) return {};
   const avatar = settings.avatar_media_id ? await getMedia(db, settings.avatar_media_id) : null;
-  return avatar ? origin + avatar.r2_key : undefined;
+  return avatar ? { image: origin + avatar.r2_key, imageIsAvatar: true } : {};
+}
+
+/**
+ * og:description for an item (session 96): the author's own text, up to 1,000
+ * characters and cut at a word. Link previews crop to their own card length,
+ * so the longer text costs nothing and fills whatever room a card has.
+ */
+function socialText(html: string, n = 1000): string {
+  const text = plainTextFromHtml(html);
+  if (text.length <= n) return text;
+  const cut = graphemePrefix(text, n);
+  const space = cut.lastIndexOf(" ");
+  return (space > n * 0.8 ? cut.slice(0, space) : cut).trimEnd() + "…";
 }
 
 /**
@@ -1799,7 +1829,7 @@ function itemHead(
   html: string,
   settings: Settings,
   fallback = "",
-): { title: string; ogTitle: string; description: string } {
+): { title: string; ogTitle: string; description: string; socialDescription: string } {
   // The author's own words, never a quoted one — see authorOwnHtml. A fragment
   // has no baked quotes, so this changes nothing for one.
   const own = authorOwnHtml(html);
@@ -1809,6 +1839,7 @@ function itemHead(
     title: itemTitle(derived, settings),
     ogTitle: derived || settings.site_title,
     description: excerptFromHtml(title ? rest : own, 200) || fallback,
+    socialDescription: socialText(title ? rest : own) || fallback,
   };
 }
 
@@ -1909,7 +1940,7 @@ export async function linksSection(db: D1Database, settings: Settings, mount: st
           ORDER BY j.key`).bind(JSON.stringify(settings.links_threads)).all<{ id: string; content_html: string }>().then((r) => r.results)
       : [],
     settings.links_collections ? preload.hoppers ?? listPublicHoppers(db) : [],
-    settings.links_opml ? preload.blogroll ?? listBlogrollSubscriptions(db) : [],
+    settings.links_opml || settings.links_blogroll ? preload.blogroll ?? listBlogrollSubscriptions(db) : [],
   ]);
   const list = (cls: string, heading: string, rows: string[]) =>
     rows.length ? `<section class="${cls}">\n<h2>${heading}</h2>\n<ul>\n${rows.join("\n")}\n</ul>\n</section>` : "";
@@ -1923,9 +1954,13 @@ export async function linksSection(db: D1Database, settings: Settings, mount: st
       `<li><a href="${mount}/h/${encodeURIComponent(h.slug!)}/">${escapeHtml(h.name)}</a> <span class="meta">${h.count} ${h.count === 1 ? "item" : "items"}</span></li>`)),
     list("links-external", "Links", settings.links_external.map((l) =>
       `<li><a href="${escapeHref(l.url)}">${escapeHtml(l.label)}</a></li>`)),
+    // Each blog in the blogroll by name (ROADMAP row 68), the same rows the home
+    // page's "Also reading" lists.
+    list("links-blogroll", "Blogroll", settings.links_blogroll ? blogroll.map((sub) =>
+      `<li><a href="${escapeHref(sub.origin)}">${escapeHtml(sub.title || sub.origin)}</a></li>`) : []),
   ];
   const standard = [
-    blogroll.length ? `<li><a href="${mount}/blogroll.opml" title="the blogroll, for a feed reader">Blogroll (OPML)</a></li>` : "",
+    settings.links_opml && blogroll.length ? `<li><a href="${mount}/blogroll.opml" title="the blogroll, for a feed reader">Blogroll (OPML)</a></li>` : "",
     settings.links_blygger_org ? `<li><a href="https://blygger.org/">Made with Blygger</a></li>` : "",
     settings.links_blygger_com ? `<li><a href="https://blygger.com/">Find more blygs</a></li>` : "",
   ].filter(Boolean);
@@ -2003,6 +2038,7 @@ ${blogrollSection(blogrollSubs, mount)}`, data.avatar, { hoppers: collections, b
     canonical: at.canonical,
     webmention: webmentionHref(settings, origin),
     image: data.avatar ? origin + data.avatar.r2_key : undefined,
+    imageIsAvatar: !!data.avatar,
     siteName: settings.site_title,
     feedUrl: `${origin}feed.xml`,
     feedTitle: settings.site_title,
@@ -2067,12 +2103,13 @@ ${await responsesSection(db, item, settings, mount)}`)}
 <script>${VERSION_NAV_SCRIPT}</script>`;
   return layout(head.title, body, mount, {
     description: head.description,
+    socialDescription: head.socialDescription,
     ogTitle: head.ogTitle,
     url,
     alternateJson,
     webmention,
     type: "article",
-    image: await socialImage(db, settings, visibleMedia(media, latest?.content_html ?? ""), origin),
+    ...(await socialImage(db, settings, visibleMedia(media, latest?.content_html ?? ""), origin)),
     siteName: settings.site_title,
     feedUrl: `${origin}feed.xml`,
     feedTitle: settings.site_title,
@@ -2104,13 +2141,14 @@ ${await responsesSection(db, item, settings, mount)}`)}
   // The front page is the blyg's home, so its tab reads as the blyg.
   return layout(front ? settings.site_title : head.title, body, mount, {
     description: head.description,
+    socialDescription: head.socialDescription,
     ogTitle: head.ogTitle,
     url,
     canonical: front ? origin : undefined,
     alternateJson,
     webmention,
     type: "article",
-    image: await socialImage(db, settings, visibleMedia(media, latest?.content_html ?? ""), origin),
+    ...(await socialImage(db, settings, visibleMedia(media, latest?.content_html ?? ""), origin)),
     siteName: settings.site_title,
     feedUrl: `${origin}feed.xml`,
     feedTitle: settings.site_title,
@@ -2179,13 +2217,14 @@ ${noteHtml}
     // The excerpt comes from the *pinned* version's own bytes, so a citation
     // unfurls as the text that was actually frozen, not the live text.
     description: pinnedHead.description,
+    socialDescription: pinnedHead.socialDescription,
     ogTitle: pinnedName ? `${pinnedName} (v${row.version})` : `v${row.version}`,
     url: `${origin}${isThread ? "t" : "f"}/${item.id}/v${row.version}/`,
     type: "article",
     // The blyg's avatar, never the item's attachments: a live lookup of the
     // item's media would put today's image on a page whose whole promise is
     // that it shows the bytes from then. Site identity is true either way.
-    image: await socialImage(db, settings, [], origin),
+    ...(await socialImage(db, settings, [], origin)),
     siteName: settings.site_title,
     feedUrl: `${origin}feed.xml`,
     feedTitle: settings.site_title,
@@ -2237,7 +2276,7 @@ ${settings.links_collections ? "" : collectionsSection(await listPublicHoppers(d
     description: `Every item published on ${settings.site_title}.`,
     ogTitle: `Archive — ${settings.site_title}`,
     url: `${origin}archive/`,
-    image: await socialImage(db, settings, [], origin),
+    ...(await socialImage(db, settings, [], origin, false)),
     siteName: settings.site_title,
     feedUrl: `${origin}feed.xml`,
     feedTitle: settings.site_title,

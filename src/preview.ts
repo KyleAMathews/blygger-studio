@@ -55,8 +55,15 @@ export function stripTransclusionQuotes(html: string): string {
 }
 
 /** Split a leading <h1>–<h6> off rendered HTML, so a titled item shows its title as a title. */
+/**
+ * An opening heading, also when it is the first thing inside a generated block
+ * (`<div class="blyg-tk-gen">`, src/tk.ts): an AI-disclosed post keeps its title
+ * (ROADMAP row 85). Shared with linkLabel so a link and a card name it alike.
+ */
+export const LEADING_HEADING = /^\s*(?:<div class="blyg-tk-gen">\s*)?<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i;
+
 export function leadingHeading(html: string): { title: string | null; rest: string } {
-  const m = /^\s*<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i.exec(html);
+  const m = LEADING_HEADING.exec(html);
   if (!m) return { title: null, rest: html };
   const title = plainTextFromHtml(m[1]);
   return { title: title || null, rest: html.slice(m[0].length) };

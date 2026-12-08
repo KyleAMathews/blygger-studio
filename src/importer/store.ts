@@ -7,6 +7,7 @@ import { syncImportedMentions } from "./mention-index.ts";
 import type { Surface } from "../surface.ts";
 import type { SyndicationEntry } from "../syndication.ts";
 import type { HopperItemRow, HopperRow, ImportedItemRow, SignalRow, SubscriptionRow } from "../types.ts";
+import { OWN_SUBSCRIPTION } from "../own-subscription.ts";
 import { newId, nowIso, toIsoUtc } from "../util.ts";
 import type { LocalState, TransitionEffect } from "./transition.ts";
 
@@ -84,15 +85,48 @@ export async function listBlogrollSubscriptions(db: D1Database): Promise<Subscri
   ).results;
 }
 
-/** Cascades imports, hopper memberships, and signals — local data only, nothing was ever re-emitted publicly (§4.1). */
-export async function deleteSubscription(db: D1Database, id: string): Promise<void> {
-  await db.batch([
+/**
+ * The statements that remove a subscription and everything keyed by it:
+ * imports, hopper memberships, signals and read state — local data only,
+ * nothing was ever re-emitted publicly (§4.1). Unsubscribing first copies the
+ * owner's marks to the trash (trash.ts) in the same batch.
+ */
+export function subscriptionCascade(db: D1Database, id: string): D1PreparedStatement[] {
+  return [
     db.prepare("DELETE FROM hopper_items WHERE subscription_id = ?").bind(id),
     db.prepare("DELETE FROM signals WHERE subscription_id = ?").bind(id),
     db.prepare("DELETE FROM imported_mentions WHERE subscription_id = ?").bind(id),
     db.prepare("DELETE FROM imported_items WHERE subscription_id = ?").bind(id),
+    db.prepare("DELETE FROM read_state WHERE subscription_id = ?").bind(id),
     db.prepare("DELETE FROM subscriptions WHERE id = ?").bind(id),
-  ]);
+  ];
+}
+
+/** Deletes a subscription outright, without the trash: the orphan sweep's cascade. */
+export async function deleteSubscription(db: D1Database, id: string): Promise<void> {
+  await db.batch(subscriptionCascade(db, id));
+}
+
+/**
+ * The orphan sweep (ROADMAP row 147, studio#171): imported rows whose
+ * subscription no longer exists. Unsubscribing cascades (above), but older
+ * builds left rows behind (venkateshrao held 431 from three 2026-09-28
+ * subscriptions), and the reading queries can only skip them. Each orphaned id
+ * gets the same cascade an unsubscribe runs, a few ids per daily tick. The
+ * owner's own items in hoppers use OWN_SUBSCRIPTION, which has no row by
+ * design, so it is never an orphan.
+ */
+export async function sweepOrphanedImports(db: D1Database, limit = 25): Promise<string[]> {
+  const gone = (table: string) => `SELECT subscription_id AS id FROM ${table} t WHERE t.subscription_id <> ? AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.id = t.subscription_id)`;
+  const tables = ["imported_items", "hopper_items", "signals", "imported_mentions"];
+  const ids = (
+    await db
+      .prepare(`${tables.map(gone).join(" UNION ")} LIMIT ?`)
+      .bind(...tables.map(() => OWN_SUBSCRIPTION), limit)
+      .all<{ id: string }>()
+  ).results.map((row) => row.id);
+  for (const id of ids) await deleteSubscription(db, id);
+  return ids;
 }
 
 export async function setSubscriptionStatus(db: D1Database, id: string, status: "active" | "paused" | "degraded"): Promise<void> {

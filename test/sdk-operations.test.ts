@@ -123,6 +123,9 @@ it("exercises every declared operation through its named SDK method, including a
     ["deleteItem", 409, async client => api.deleteItem({ client, path: { id } , body: { expectedRevision: await testItemRevision(id) } })],
     ["deleteHopper", 200, async client => api.deleteHopper({ client, path: { id: hopper.id } })],
     ["deleteSubscription", 200, async client => api.deleteSubscription({ client, path: { id: sub.id } })],
+    ["listSubscriptionTrash", 200, async client => api.listSubscriptionTrash({ client })],
+    ["restoreSubscription", 200, async client => api.restoreSubscription({ client, path: { id: sub.id } })],
+    ["purgeSubscriptionTrash", 404, async client => api.purgeSubscriptionTrash({ client, path: { id: sub.id } })],
   ];
   expect(cases.map(([name]) => name).sort()).toEqual(Object.keys(routes).sort());
   for (const [name, status, call] of cases) {

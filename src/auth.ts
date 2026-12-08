@@ -3,7 +3,7 @@
 // Resetting either root credential invalidates existing owner sessions.
 
 import type { Env } from "./types.ts";
-import { hex } from "./util.ts";
+import { hex, normalizeMount } from "./util.ts";
 
 export const COOKIE_NAME = "blyg_session";
 const SESSION_SECONDS = 30 * 24 * 3600;
@@ -36,15 +36,38 @@ export async function checkPassword(env: Env, password: string): Promise<boolean
   return timingSafeEqualStr(env.OWNER_PASSWORD, password);
 }
 
+/**
+ * The owner cookie's path is the mount (ROADMAP row 165, studio#187 part 1), so
+ * a studio mounted beside another app on one origin neither sends its owner
+ * cookie to that app nor receives the app's. `Path=/blyg` matches `/blyg` and
+ * everything under `/blyg/`, never `/blygfoo` (RFC 6265 §5.1.4). Every route
+ * that reads it lives under the mount; only the deprecated host-root `/api`
+ * alias does not, and it keeps bearer tokens. A root mount keeps `Path=/`.
+ */
+export function sessionCookiePath(env: Pick<Env, "MOUNT">): string {
+  return normalizeMount(env.MOUNT) || "/";
+}
+
+const clearAt = (path: string) => `${COOKIE_NAME}=; Path=${path}; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+
 export async function issueSessionCookie(env: Env): Promise<string> {
   const expiry = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
   const sig = await hmacHex(env.COOKIE_SECRET, JSON.stringify(["owner-session-v2", String(expiry), env.OWNER_PASSWORD]));
   const value = `${expiry}.${sig}`;
-  return `${COOKIE_NAME}=${value}; Path=/; Max-Age=${SESSION_SECONDS}; HttpOnly; Secure; SameSite=Lax`;
+  return `${COOKIE_NAME}=${value}; Path=${sessionCookiePath(env)}; Max-Age=${SESSION_SECONDS}; HttpOnly; Secure; SameSite=Lax`;
 }
 
-export function clearSessionCookie(): string {
-  return `${COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+/**
+ * Clears the owner cookie at its path. A mounted node also clears the
+ * `Path=/` cookie builds before 0.78.0 set, which would otherwise keep
+ * signing the owner in after a sign-out. Sign-in leaves that old cookie be:
+ * browsers send the mount's cookie first (longer path, RFC 6265 §5.4), which
+ * is the one verified, and a second same-named Set-Cookie at sign-in would
+ * defeat any client that keeps cookies by name alone.
+ */
+export function clearSessionCookie(env: Pick<Env, "MOUNT">): string[] {
+  const path = sessionCookiePath(env);
+  return path === "/" ? [clearAt("/")] : [clearAt(path), clearAt("/")];
 }
 
 export async function verifySession(env: Env, cookieHeader: string | undefined): Promise<boolean> {

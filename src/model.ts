@@ -190,6 +190,8 @@ export function settingsFromMap(map: Record<string, string>): Settings {
     links_external: parseLinkList(map.links_external),
     links_collections: map.links_collections !== "off",
     links_opml: map.links_opml !== "off",
+    links_blogroll: map.links_blogroll === "on",
+    social_avatar: map.social_avatar !== "off",
     links_blygger_org: map.links_blygger_org !== "off",
     links_blygger_com: map.links_blygger_com !== "off",
     // Off by default (spec 0.4 §13.5, decision #86): publishing hopper feeds is opt-in.

@@ -14,6 +14,8 @@ import { pollAll } from "./schedule.ts";
 import { listSubscriptions } from "./store.ts";
 import { markRead, markReadBatch, markUnread, markUnreadBatch, READ_ID_MAX, type ReadMark, type UnreadMark } from "./read-state.ts";
 import { resolve } from "./resolve.ts";
+import { archiveIds, sameBlygAs, subscriptionHolding } from "./same-blyg.ts";
+import { listTrash, purgeAfter, purgeTrash, restoreSubscription, trashedSource, trashSubscription } from "./trash.ts";
 import {
   addHopperItem,
   createHopper,
@@ -22,7 +24,6 @@ import {
   findSubscription,
   deleteHopper,
   deleteSignal,
-  deleteSubscription,
   getHopper,
   getHopperBySlug,
   getSubscription,
@@ -75,6 +76,12 @@ const createSubscriptionOperation = async (context: OperationContext, input: Ope
       return success({ needsConfirm: true, kind: "hopper", origin: result.origin, feedUrl: hopper.feed, title: hopperTitle, hopper: { title: hopper.title, page: hopper.page, feedUrl: hopper.feed }, blygTitle, siteMismatch: result.siteMismatch });
     }
     const title = body.title?.trim() || undefined;
+    const trashed = await trashedSource(context.env.DB, result.origin, hopper.feed, hopper.feed);
+    const restored = trashed ? await restoreSubscription(context.env.DB, trashed.id, title) : null;
+    if (restored?.ok) {
+      if (body.backfill !== false) context.defer(pollSubscription(context.env.DB, restored.subscription, platformFetchFor(context.env)).catch(() => {}));
+      return created(subscriptionResource(restored.subscription), `${deploymentPaths(context.env.MOUNT).api}/subscriptions/${restored.subscription.id}`);
+    }
     // §16.12 rule 5: origin is the blyg's identity origin, hopper_feed the
     // list at it (resolved absolute). `surface` records where the manifest
     // lives, as for a blyg, so the daily "still listed?" check reads it there.
@@ -99,6 +106,12 @@ const createSubscriptionOperation = async (context: OperationContext, input: Ope
   const identity = result.kind === "blyg" ? result.origin : result.feedUrl;
   const existing = await findSubscription(context.env.DB, identity, feedUrl);
   if (existing) return failure('conflict', { error: `already subscribed to ${existing.title || existing.origin}` });
+  // The same blyg at another address (ROADMAP row 134): its items' ids are
+  // already held. An unreadable index refuses nothing; the daily flag catches it.
+  if (result.kind === "blyg") {
+    const twin = await subscriptionHolding(context.env.DB, await archiveIds(result.origin, surface, platformFetchFor(context.env)));
+    if (twin) return failure('conflict', { error: `already subscribed: this is ${sameBlygAs(twin)}` });
+  }
 
   if (!body.confirm) {
     if (result.kind === "blyg") {
@@ -114,6 +127,15 @@ const createSubscriptionOperation = async (context: OperationContext, input: Ope
   }
 
   const title = body.title?.trim() || undefined;
+  // Subscribing again to a source in the trash restores it, marks and all (row 182).
+  const trashed = await trashedSource(context.env.DB, identity, feedUrl);
+  if (trashed) {
+    const restored = await restoreSubscription(context.env.DB, trashed.id, title);
+    if (restored.ok) {
+      if (body.backfill !== false) context.defer(pollSubscription(context.env.DB, restored.subscription, platformFetchFor(context.env)).catch(() => {}));
+      return created(subscriptionResource(restored.subscription), `${deploymentPaths(context.env.MOUNT).api}/subscriptions/${restored.subscription.id}`);
+    }
+  }
   // The confirm dialog offers the source's own name; sending it back unchanged
   // keeps the subscription following the source. Anything else is the owner's.
   const sourceTitle = result.kind === "blyg" ? (typeof result.manifest.title === "string" ? result.manifest.title : titleFromUrl(result.origin)) : titleFromUrl(result.feedUrl);
@@ -170,7 +192,7 @@ const resyncSubscriptionOperation = async (context: OperationContext, input: Ope
 const deleteSubscriptionOperation = async (context: OperationContext, input: OperationInput) => {
   const sub = await getSubscription(context.env.DB, input.path.id);
   if (!sub) return failure('not-found', { error: "not found" });
-  await deleteSubscription(context.env.DB, sub.id);
+  await trashSubscription(context.env.DB, sub.id);
   return success({ ok: true });
 };
 
@@ -316,7 +338,29 @@ const markUnreadBatchOperation = async (context: OperationContext, input: Operat
   return success({ ok: true, received: items.length });
 };
 
+const listSubscriptionTrashOperation = async (context: OperationContext) => success({
+  items: (await listTrash(context.env.DB)).map((row) => ({
+    id: row.id, kind: row.kind, origin: row.origin, feedUrl: row.feed_url, hopperFeedUrl: row.hopper_feed, title: row.title,
+    trashedAt: row.trashed_at, purgeAfter: purgeAfter(row.trashed_at),
+    kept: { hopperItems: row.hopper_items, signals: row.signals, readMarks: row.read_marks },
+  })),
+});
+
+/** Restore from the trash and re-import, as a fresh subscribe's backfill does. */
+const restoreSubscriptionOperation = async (context: OperationContext, input: OperationInput) => {
+  const result = await restoreSubscription(context.env.DB, input.path.id);
+  if (!result.ok) return failure(result.reason, { error: result.error });
+  context.defer(pollSubscription(context.env.DB, result.subscription, platformFetchFor(context.env)).catch(() => {}));
+  return success(subscriptionResource(result.subscription));
+};
+
+const purgeSubscriptionTrashOperation = async (context: OperationContext, input: OperationInput) =>
+  (await purgeTrash(context.env.DB, input.path.id)) ? success({ ok: true }) : failure('not-found', { error: "not in the trash" });
+
 export const importOperations = {
+  listSubscriptionTrash: listSubscriptionTrashOperation,
+  restoreSubscription: restoreSubscriptionOperation,
+  purgeSubscriptionTrash: purgeSubscriptionTrashOperation,
   createSubscription: createSubscriptionOperation,
   updateSubscription: updateSubscriptionOperation,
   pollAllSubscriptions: pollAllSubscriptionsOperation,

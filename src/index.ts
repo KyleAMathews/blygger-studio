@@ -28,7 +28,9 @@ import { loadHopperMembers, publicHopperPage } from "./importer/pages.ts";
 import { buildHopperFeedXml } from "./hopper-feed.ts";
 import { backfillImportedMentions } from "./importer/mention-index.ts";
 import { repairImportedUrls, runScheduledPoll } from "./importer/schedule.ts";
-import { getHopperBySlug, listBlogrollSubscriptions } from "./importer/store.ts";
+import { getHopperBySlug, listBlogrollSubscriptions, sweepOrphanedImports } from "./importer/store.ts";
+import { flagSameBlygPairs } from "./importer/same-blyg.ts";
+import { purgeExpiredTrash } from "./importer/trash.ts";
 import { resolveFrontPage } from "./front-page.ts";
 import { authoredKind, getItem, getMedia, getSettings, getVersion, listPublic } from "./model.ts";
 import { servedPublicly, servedPubliclySql } from "./served-publicly.ts";
@@ -476,6 +478,13 @@ export default {
         console.warn('Imported URL repair failed');
       }));
       ctx.waitUntil(pruneFailedInbound(env.DB).catch(() => {}));
+      // After the sweep, so a pair is never flagged against a deleted twin.
+      ctx.waitUntil(purgeExpiredTrash(env.DB).catch(() => {
+        console.warn('Subscription trash purge failed');
+      }));
+      ctx.waitUntil(sweepOrphanedImports(env.DB).then(() => flagSameBlygPairs(env.DB)).catch(() => {
+        console.warn('Orphaned import sweep or same-blyg check failed');
+      }));
     };
     if (controller.cron === '0 0 * * *') {
       daily();

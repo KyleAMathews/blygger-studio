@@ -97,6 +97,22 @@ export const SubscriptionSchema = z.object({
   hopperFeedUrl: z.string().nullable().describe("A hopper subscription (one public hopper at another blyg; spec 0.4 §16.12): the hopper feed's resolved absolute URL, which with origin (the blyg's identity origin) is the subscription's identity. Null for every other subscription."),
 }).openapi("Subscription");
 
+export const TrashedSubscriptionSchema = z.object({
+  id: z.string().describe("The subscription's own id, kept: a restore brings it back under it."),
+  kind: z.enum(["blyg", "rss"]),
+  origin: z.string(),
+  feedUrl: z.string(),
+  hopperFeedUrl: z.string().nullable(),
+  title: z.string(),
+  trashedAt: z.string(),
+  purgeAfter: z.string().describe("When the daily tick deletes it for good: 30 days after trashedAt."),
+  kept: z.object({
+    hopperItems: z.number().int().nonnegative(),
+    signals: z.number().int().nonnegative(),
+    readMarks: z.number().int().nonnegative(),
+  }).describe("The owner's marks a restore brings back. The items themselves are re-imported from the source."),
+}).openapi("TrashedSubscription");
+
 export const HopperSchema = z.object({
   id: z.string(),
   name: z.string(),

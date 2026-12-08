@@ -20,6 +20,89 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+## 0.78.0 — Formatting, sized images, and better link previews
+
+**More markdown** (ROADMAP row 179). `x^2^` is a superscript, `H~2~O` a
+subscript (no spaces inside either, so a stray `~5` stays as typed) and
+`==this==` is highlighted, from the markdown-it project's own plugins, pinned.
+**Task lists**: an item that starts `[ ] ` or `[x] ` shows ☐ or ☑. The box is a
+text glyph, not a checkbox, so it survives every sanitizer and reads as a box
+in plain text and in other clients.
+
+**Author-sized images** (spec 0.4 §16.10, decision #75, ROADMAP row 39,
+studio#37): `![alt](url){width=33%}`, `{width=400}` or `{height=200}` right
+after an image bakes `width`/`height` onto the `<img>`. Only those two keys, as
+bare pixels or a percentage; anything else stays literal text. Stylesheets keep
+`height: auto` for proportional scaling but let an author's lone height stand.
+
+**The Aa row.** An *Aa* toggle at the end of the full editor's tool row opens a
+second row: bold, italic, link, strike, superscript, subscript, highlight, task
+list (add, tick, clear), table (a skeleton, or selected tab-separated lines
+converted) and image size (small, medium, full). Each is a text edit, so undo
+takes it back. The row's open state is remembered per device.
+
+**Discard in plain view** (ROADMAP row 51, studio#56): *discard draft* or
+*discard changes* sits beside *save draft* whenever the ⋯ menu offers it.
+
+**Link previews** (ROADMAP row 180). `og:description` carries up to 1,000
+characters of the author's own text, cut at a word; the meta description stays
+at 200 for search. When an item's only preview image is the avatar, the card is
+the small `summary`, never the large banner. New setting `socialAvatar` (on by
+default): off, an item with no image of its own shares as a text card; the home
+page and archive keep the avatar.
+
+**Blogroll by name** (ROADMAP row 68): new setting `linksBlogroll` (off by
+default) lists each blogroll entry as its own link in the links section,
+independent of the OPML link.
+
+**An AI-disclosed post keeps its heading** (ROADMAP row 85): a heading that
+opens a generated block names the post in `[[id]]` links, cards and
+`og:title`, instead of a quoted excerpt.
+
+**Images resized before upload** (ROADMAP row 10). A JPEG, PNG or WebP over
+2400 pixels on its longest side, or over the 5 MB limit, is drawn smaller in
+the browser and encoded again (photos at quality 0.85, PNG kept lossless),
+for editor uploads and the avatar. GIF and SVG go up untouched, and anything
+the resize cannot improve goes up as it was. No dependency.
+
+**Drafted change notes say how much changed** (ROADMAP row 87). On a node with
+no change classifier model, a drafted note now starts with *typo*, *minor* or
+*major*, judged by the classifier's own definitions (`minor: Clarified the
+second paragraph.`). The *Start the change note with the label* setting turns
+it off and now shows without a classifier.
+
+**The same blyg under two addresses** (ROADMAP row 134). Subscribing to an
+address whose archive holds items you already follow from another address (a
+`workers.dev` host beside its custom domain) is refused, naming the existing
+subscription. A daily check flags pairs already here as `same-blyg` in the
+source's details; which to keep is yours.
+
+**Orphan sweep** (ROADMAP row 147, studio#171). The daily tick removes imported
+items, hopper memberships, signals and mentions left behind by subscriptions
+deleted under earlier builds, a few subscriptions at a time.
+
+**Owner cookie scoped to the mount** (ROADMAP row 165, studio#187 part 1). On
+a mounted node `blyg_session` is now set with `Path={mount}` (`Path=/blyg` by
+default), so a studio beside another app on one origin no longer sends its
+owner cookie to that app. Root mounts keep `Path=/`. **Upgrade note:** the
+`Path=/` cookie from earlier builds keeps working until it expires or you sign
+out, which clears both; the deprecated host-root `/api` alias no longer sees
+the new cookie, so a script calling it with a browser cookie should move to
+`{mount}/api` or a bearer token.
+
+**Unsubscribe trash** (ROADMAP row 182). Unsubscribing no longer deletes at
+once: the source moves to a trash at the end of Sources for 30 days, like an
+email trash, keeping your hopper picks, thumbs and read marks. *restore*, or
+subscribing to the same source again, brings them back under the same
+subscription and re-imports its items; *delete now* ends it early, and the
+daily tick deletes what is older. New operations `listSubscriptionTrash`,
+`restoreSubscription` and `purgeSubscriptionTrash`; `deleteSubscription` now
+trashes. The trash is in backups.
+
+**Migrations:** `0070_subscription_trash` (four new tables, nothing existing
+changed; numbered after PR #223's `0069`). Private contract 7.5.0 (two
+settings, three operations), SDK 0.31.0.
+
 ## 0.77.0 — The Updates page: counts, needs you, stale now
 
 **The Updates tab is a page now** (ROADMAP row 170, step 2 of blygger-spec

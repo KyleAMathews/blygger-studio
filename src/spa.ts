@@ -256,7 +256,7 @@ export function studioSpa(mount: string) {
     return c.redirect(returnTo(form.get('return_to')));
   });
   app.post('/logout', (c) => {
-    c.header('Set-Cookie', clearSessionCookie());
+    for (const cookie of clearSessionCookie(c.env)) c.header('Set-Cookie', cookie, { append: true });
     return c.redirect(`${base}/login`);
   });
   // The full backup (ROADMAP row 15): the owner's browser session only, never
