@@ -38,6 +38,12 @@ client is asking for access when one is; the consent page says which blyg the
 grant is on. Both tab titles name the blyg. An owner with several blygs could not
 tell which one was asking.
 
+**The AI-generated box on public pages lays out again** (ROADMAP row 187). Under
+"Drew on" each source is its own `<dd>`, and in a two-column grid the second one
+fell into the label column, so long source names widened the labels and squeezed
+every value to one character per line. Labels and values now keep their
+columns. Checked in Chromium on the reported page at 1280 and 390 pixels.
+
 No migration. Contract and SDK unchanged.
 
 ## 0.78.0 — Formatting, sized images, and better link previews
