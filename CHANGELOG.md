@@ -20,6 +20,27 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+## 0.78.1 — OAuth from another site while signed in
+
+**A signed-in owner sent to authorize by a client on another site got a 500.**
+Every OAuth client hands the owner over by a navigation from its own site, so
+the browser marks the request `Sec-Fetch-Site: cross-site`, and the owner
+bridge refuses cross-site requests by design (`docs/auth-security-evaluation.md`
+I02). Signed-out owners never saw it, because the login page's same-origin POST
+is what bridges. Now a cross-site arrival is sent, with no cookies, to the
+provider's signed login continuation: the owner types the password and reaches
+consent. I02 is unchanged, and the grant's 30 days start at that fresh sign-in.
+The same holds for an arrival carrying an `Origin` other than the studio's own,
+`null` included. Found by the coauthor agent's first grant on a live node.
+
+**Behaviour change: a recent grant no longer skips the password from another
+site.** A cross-site arrival that carried a live better-auth session (left by
+any grant the owner approved recently) used to reach consent with no password,
+because the bridge accepted that session before the I02 check applied. It now
+asks for the password like any other cross-site arrival (Kyle Mathews' review).
+
+No migration. Contract and SDK unchanged.
+
 ## 0.78.0 — Formatting, sized images, and better link previews
 
 **More markdown** (ROADMAP row 179). `x^2^` is a superscript, `H~2~O` a
