@@ -79,3 +79,31 @@ it('a signed-in owner arriving from the same site still goes straight to consent
   expect(arrival.headers.get('content-type')).toContain('text/html');
   expect(await arrival.text()).toContain('Allow coauthor?');
 });
+
+// Kyle's review of PR 227: the check has two halves, and each must be witnessed.
+// With `Sec-Fetch-Site` absent, only the Origin half can refuse the bridge.
+async function expectPasswordAsked(arrival: Response) {
+  expect(arrival.status).toBe(302);
+  const login = new URL(arrival.headers.get('location')!, base);
+  expect(login.pathname).toBe('/blyg/studio/login');
+  expect(login.searchParams.has('sig')).toBe(true);
+  expect(arrival.headers.getSetCookie()).toEqual([]);
+}
+
+it.each([
+  ['a foreign Origin', 'https://attacker.example'],
+  ['Origin: null', 'null'],
+])('a signed-in owner arriving with %s is asked for the password, never a 500', async (_label, origin) => {
+  const f = await fixture();
+  await expectPasswordAsked(await f.request(f.authorize, { headers: { cookie: f.cookie, ...navigation, origin } }));
+});
+
+it('a cross-site arrival carrying a live native session is asked for the password too (on main it went straight to consent)', async () => {
+  const f = await fixture();
+  // A same-site visit to authorize bridges, and the bridge sets the native better-auth session cookie.
+  const bridged = await f.request(f.authorize, { headers: { cookie: f.cookie, ...navigation, 'sec-fetch-site': 'same-site' } });
+  expect(bridged.status).toBe(200);
+  const native = bridged.headers.getSetCookie().map(c => c.split(';')[0]).filter(c => c.includes('better-auth.session_token'));
+  expect(native.length).toBe(1);
+  await expectPasswordAsked(await f.request(f.authorize, { headers: { cookie: [f.cookie, ...native].join('; '), ...navigation, 'sec-fetch-site': 'cross-site' } }));
+});

@@ -99,11 +99,14 @@ export function oauthRoutes() {
     if (challenge && !/^[A-Za-z0-9._~-]{43,128}$/.test(challenge)) return invalidAuthorization(c, params);
     const server = await authorizationServer(c.req.url, c.env), origin = c.req.header('origin');
     if (origin && origin !== new URL(c.req.url).origin || c.req.header('sec-fetch-site') === 'cross-site') {
-      // A client hands the owner to authorize by a cross-site navigation, and
-      // the owner bridge refuses cross-site requests (security evaluation I02),
-      // so bridging here was a 500 for every signed-in owner. Ask for the
-      // password instead: with no cookies the provider sends the owner to its
+      // Every arrival that is cross-site, or carries an Origin other than ours,
+      // re-authenticates: with no cookies the provider sends the owner to its
       // signed login continuation, whose same-origin POST bridges as usual.
+      // This is how every OAuth client hands over. It covers two cases: an
+      // arrival the bridge would refuse (security evaluation I02), which was a
+      // 500, and one carrying a live native session, which `ownerHeaders` used
+      // to accept at `getSession` before I02 applied, reaching consent with no
+      // password. Both now ask for the password.
       const headers = new Headers(authorizationRequest.headers); headers.delete('cookie');
       return server.handler(new Request(authorizationRequest, { headers }));
     }
