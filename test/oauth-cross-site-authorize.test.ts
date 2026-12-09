@@ -5,7 +5,6 @@
  * there was a 500 for every signed-in owner (found session 97 by the coauthor agent's
  * first grant on venkateshrao). Now the owner is asked for the password through the
  * provider's signed login continuation, and I02 stays as it was.
- * Also: the login and consent pages name the blyg (Venkat, session 97).
  * Driver: the real Worker at a /blyg mount. Limits: targeted witnesses; the OAuth
  * flow oracles are separate, and the law for this path is proposed to them.
  */
@@ -79,27 +78,4 @@ it('a signed-in owner arriving from the same site still goes straight to consent
   expect(arrival.status).toBe(200);
   expect(arrival.headers.get('content-type')).toContain('text/html');
   expect(await arrival.text()).toContain('Allow coauthor?');
-});
-
-it('the login and consent pages name the blyg and its address', async () => {
-  const f = await fixture();
-  const signedOut = await f.request('/blyg/studio/login', { headers: navigation });
-  const login = await signedOut.text();
-  expect(login).toContain('<h1>Cross-Site Test Blyg</h1>');
-  expect(login).toContain('cross-site-authorize.example.test/blyg/');
-  expect(login).toContain('<title>blyg studio — Cross-Site Test Blyg — login</title>');
-
-  const consent = await (await f.request(f.authorize, { headers: { cookie: f.cookie, ...navigation, 'sec-fetch-site': 'same-origin' } })).text();
-  expect(consent).toContain('<strong>Cross-Site Test Blyg</strong> (cross-site-authorize.example.test/blyg/)');
-});
-
-it('a blyg title is escaped on both pages', async () => {
-  const f = await fixture();
-  await env.DB.prepare("UPDATE settings SET value = '<img src=x onerror=alert(1)>' WHERE key = 'site_title'").run();
-  const login = await (await f.request('/blyg/studio/login', { headers: navigation })).text();
-  const consent = await (await f.request(f.authorize, { headers: { cookie: f.cookie, ...navigation, 'sec-fetch-site': 'same-origin' } })).text();
-  for (const html of [login, consent]) {
-    expect(html).not.toContain('<img src=x');
-    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
-  }
 });

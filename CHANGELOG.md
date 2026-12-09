@@ -20,7 +20,7 @@ not have its own repo until session 26.
 
 ## Unreleased
 
-## 0.78.1 — OAuth from another site while signed in; the login page names the blyg
+## 0.78.1 — OAuth from another site while signed in
 
 **A signed-in owner sent to authorize by a client on another site got a 500.**
 Every OAuth client hands the owner over by a navigation from its own site, so
@@ -31,18 +31,6 @@ is what bridges. Now a cross-site arrival is sent, with no cookies, to the
 provider's signed login continuation: the owner types the password and reaches
 consent. I02 is unchanged, and the grant's 30 days start at that fresh sign-in.
 Found by the coauthor agent's first grant on a live node.
-
-**The login and consent pages name the blyg.** The login page's heading is the
-blyg's title, with its address and "studio sign-in" beneath, and a line saying a
-client is asking for access when one is; the consent page says which blyg the
-grant is on. Both tab titles name the blyg. An owner with several blygs could not
-tell which one was asking.
-
-**The AI-generated box on public pages lays out again** (ROADMAP row 187). Under
-"Drew on" each source is its own `<dd>`, and in a two-column grid the second one
-fell into the label column, so long source names widened the labels and squeezed
-every value to one character per line. Labels and values now keep their
-columns. Checked in Chromium on the reported page at 1280 and 390 pixels.
 
 No migration. Contract and SDK unchanged.
 
