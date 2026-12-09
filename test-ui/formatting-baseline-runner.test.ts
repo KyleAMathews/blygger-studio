@@ -28,9 +28,9 @@ async function fixture(state: 'pristine' | 'classified' | 'dispatch' | 'both') {
   await put(installed, 'oracle-gaps/args.mjs', args);
   await put(installed, 'oracle-gaps/check.mjs', check);
   const pristine = await snapshot(installed);
-  const spec = { schema: 'blygger-formatting-baseline-runner-v1', pin: 'pinned-package', integrity: 'pinned-integrity', patchSha256: hash(patch), files: [{ path: 'oracle-gaps/args.mjs', beforeSha256: hash(args), afterSha256: hash(args.replace('false', 'true')) }], packageFiles: pristine.map(([path, sha256]) => ({ path, sha256 })) };
+  const spec = { schema: 'blygger-formatting-baseline-runner-v1', pin: '0.0.1', resolved: 'pinned-package', integrity: 'pinned-integrity', patchSha256: hash(patch), files: [{ path: 'oracle-gaps/args.mjs', beforeSha256: hash(args), afterSha256: hash(args.replace('false', 'true')) }], packageFiles: pristine.map(([path, sha256]) => ({ path, sha256 })) };
   await put(root, 'package.json', JSON.stringify({ devDependencies: { '@tanstack/oracles': spec.pin } }));
-  await put(root, 'package-lock.json', JSON.stringify({ packages: { 'node_modules/@tanstack/oracles': { resolved: spec.pin, integrity: spec.integrity } } }));
+  await put(root, 'package-lock.json', JSON.stringify({ packages: { 'node_modules/@tanstack/oracles': { version: spec.pin, resolved: spec.resolved, integrity: spec.integrity } } }));
   await put(root, 'scripts/formatting-baseline-runner-manifest.json', JSON.stringify(spec));
   await put(root, 'scripts/formatting-baseline-runner.patch', patch);
   await put(root, 'scripts/oracle-classifications.patch', classifications);

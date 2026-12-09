@@ -171,3 +171,94 @@ oracleProperty({
   },
   calibrations: (['insert', 'update', 'delete'] as const).map((event, index) => ({ name: `${event} silently loses tracking`, law: 'private tracked write is atomic', history: { enumerated: index }, driver: (plan: Event, observe: (checkpoint: string, value: unknown) => void) => driveAtomic(plan, observe, true) })),
 });
+
+/** The same cached-versus-fresh relation spans upgrade. The driver retains a
+ * real predecessor D1 publication batch after loading its snapshots. The model
+ * computes the new page from the uncached ranking after the source change. */
+const upgradeFenceLaw = 'upgrading preserves fresh ranked identities';
+
+async function preparePredecessorPublication() {
+  const db = env.DB;
+  const state = (await db.prepare(`SELECT c.epoch, COALESCE(r.inputs, 0) AS inputs
+    FROM change_state c LEFT JOIN reading_order_state r ON r.id=c.id WHERE c.id=1`)
+    .first<{ epoch: string; inputs: number }>())!;
+  const history = await loadReaderHistory(db);
+  const rows = readerPositions(history.items).map((key, position) => {
+    const { source, sub, id } = history.identities.get(key)!;
+    return [source, sub, id, position];
+  });
+  // This is the publication transaction in 3e018c4, with one small chunk.
+  const current = `EXISTS (SELECT 1 FROM change_state c
+    LEFT JOIN reading_order_state r ON r.id=c.id
+    WHERE c.id=1 AND c.epoch=? AND COALESCE(r.inputs,0)=?)`;
+  const publish = (sql: string, ...values: unknown[]) => db.prepare(sql).bind(...values, state.epoch, state.inputs);
+  const generation = JSON.stringify([state.epoch, state.inputs]);
+  return [
+    publish(`DELETE FROM reading_order WHERE ${current}`),
+    publish(`INSERT INTO reading_order(source,sub,id,position)
+      SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]')
+      FROM json_each(?) WHERE ${current}`, JSON.stringify(rows)),
+    publish(`INSERT INTO reading_order_state(id,generation) SELECT 1,? WHERE ${current}
+      ON CONFLICT(id) DO UPDATE SET generation=excluded.generation`, generation),
+  ];
+}
+
+// Null keeps the counter row and stages a publication with unchanged inputs.
+// A timestamp stages a backfill after preparation with no counter row.
+type RollingPlan = { count: number; room: number | null; timing: 'late' | 'early' };
+const rollingHistories = [2, 4].flatMap(count => [-1, 0.5, null].flatMap(room =>
+  (['late', 'early'] as const).map(timing => ({ count, room, timing }))));
+
+async function driveRollingUpgrade(plan: RollingPlan, observe: (checkpoint: string, value: unknown) => void, keepFence = true) {
+  await withOracleStorage(async () => {
+    await previousDependencies();
+    const add = (id: string, hour: number) => env.DB.batch([
+      env.DB.prepare("INSERT INTO items(id,kind,status,created,updated,content_md) VALUES(?,'fragment','private',?,?,'private')").bind(id, at(hour), at(hour)),
+      env.DB.prepare("INSERT INTO private_versions(item_id,version,content_md,content_html,published_at) VALUES(?,1,'private','<p>Private</p>',?)").bind(id, at(hour)),
+    ]);
+    for (let i = 0; i < plan.count; i++) await add(`rolling-${i}`, i);
+    if (plan.room !== null) await env.DB.prepare('DELETE FROM reading_order_state').run();
+    const pending = await preparePredecessorPublication();
+    if (plan.room !== null) await add('rolling-backfill', plan.room);
+    const publish = async () => {
+      const writes = await env.DB.batch(pending);
+      observe('predecessor receipt written', writes.at(-1)!.meta.changes === 1);
+    };
+    if (plan.timing === 'early') await publish();
+    const upgrade = migrations().filter(m => m.name.startsWith('0067_reader_held_inputs') ||
+      (keepFence && m.name.startsWith('0069_reader_publication_fence')));
+    await env.DB.batch(upgrade.flatMap(m => m.queries.map(sql => env.DB.prepare(sql))));
+    if (plan.timing === 'late') await publish();
+    const view = await readingData(env.DB, { limit: 100 }, 'all', undefined, false, undefined, undefined, [], false, 'pace-layered');
+    const history = await loadReaderHistory(env.DB);
+    const wanted = readerPositions(history.items).map(key => `own:${history.identities.get(key)!.id}`);
+    observe('page', { received: view.items.map(row => row.key), wanted });
+  });
+}
+
+oracleProperty({
+  id: 'reader-rolling-upgrade-publication',
+  owns: ['src/feeds/reader-order-cache.ts#ensureReaderOrder', 'src/reading-data.ts#readingData'],
+  law: {
+    statement: 'For every tested mixed-version upgrade schedule, the upgrade prevents an earlier publisher from certifying its snapshot after the migration, and completed Reading pages agree with the uncached ranking.',
+    authority: 'docs/pace-layered-feed.md and #170 cache correctness; migration 0067 retires older proofs while scripts/upgrade.ts leaves the old Worker live.',
+    limits: 'A bounded comparison in local D1 with the predecessor SQL, a retained counter or an older backfill while the counter is missing, and publication on either side of the migration. The uncached loader and ranker are trusted.',
+  },
+  histories: rollingHistories,
+  model: plan => plan.timing === 'early',
+  driver: driveRollingUpgrade,
+  check: (_plan, trace, canPublish) => {
+    const page = trace.find(event => event.checkpoint === 'page')?.value as { received: string[]; wanted: string[] } | undefined;
+    return differs('page exists', upgradeFenceLaw, Boolean(page), true)
+      ?? differs('page', upgradeFenceLaw, page?.received, page?.wanted)
+      ?? differs('predecessor receipt written', upgradeFenceLaw, trace.find(event => event.checkpoint === 'predecessor receipt written')?.value, canPublish)
+      ?? pass;
+  },
+  calibrations: [
+    { name: 'late predecessor with an absent counter', law: upgradeFenceLaw, history: { enumerated: 0 },
+      driver: (plan, observe) => driveRollingUpgrade(plan, observe, false) },
+    { name: 'late predecessor with an existing counter', law: upgradeFenceLaw,
+      history: { enumerated: rollingHistories.findIndex(plan => plan.room === null && plan.timing === 'late') },
+      driver: (plan, observe) => driveRollingUpgrade(plan, observe, false) },
+  ],
+});

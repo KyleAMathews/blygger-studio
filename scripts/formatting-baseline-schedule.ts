@@ -1,63 +1,61 @@
-import { readdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 type Partition = { id: string; files: string[] };
 // Shard counts affect assignment. Each registration keeps its name and seed.
 const timings: Record<string, { seconds: number; shards?: number }> = {
-  mixed: { seconds: 540, shards: 11 },
-  receivers: { seconds: 325, shards: 4 },
-  interactions: { seconds: 320, shards: 3 },
-  session: { seconds: 310, shards: 3 },
-  workflows: { seconds: 310, shards: 3 },
-  'held-newline': { seconds: 400, shards: 3 },
-  'newline-history': { seconds: 490, shards: 2 },
-  navigation: { seconds: 210, shards: 3 },
-  'bracket-receiver': { seconds: 235 },
-  'code-block': { seconds: 185 },
+  mixed: { seconds: 410, shards: 15 },
+  receivers: { seconds: 355, shards: 4 },
+  interactions: { seconds: 360, shards: 3 },
+  session: { seconds: 295, shards: 3 },
+  workflows: { seconds: 430, shards: 3 },
+  'held-newline': { seconds: 465, shards: 3 },
+  'newline-history': { seconds: 420, shards: 2 },
+  navigation: { seconds: 200, shards: 3 },
+  'bracket-receiver': { seconds: 205 },
+  'code-block': { seconds: 235 },
   draft: { seconds: 35 },
-  'escape-layers': { seconds: 255 },
-  inline: { seconds: 135 },
-  keyboard: { seconds: 260 },
+  'escape-layers': { seconds: 315 },
+  inline: { seconds: 120 },
+  keyboard: { seconds: 235 },
   'line-break': { seconds: 105 },
   links: { seconds: 135 },
-  list: { seconds: 215 },
+  list: { seconds: 220 },
   'valid-input': { seconds: 60 },
 };
-// Each row is one runner with two CPU lanes. Five hosted timing profiles
-// balance the long groups and leave two short groups to free runners early.
-const compactLanes = [
-  [['held-newline-1', 'workflows-2'], ['session-1', 'escape-layers']],
-  [['mixed-2', 'line-break'], ['newline-history-1', 'links']],
-  [['keyboard', 'session-2'], ['held-newline-3', 'list']],
-  [['navigation-1', 'receivers-2'], ['mixed-7', 'valid-input']],
-  [['receivers-4', 'navigation-2'], ['session-3', 'bracket-receiver']],
-  [['mixed-6'], ['mixed-1']],
-  [['navigation-3', 'workflows-3'], ['receivers-1', 'code-block']],
-  [['mixed-3'], ['mixed-4']],
-  [['mixed-8'], ['mixed-11']],
-  [['mixed-5'], ['mixed-10']],
-  [['held-newline-2', 'inline'], ['mixed-9']],
-  [['newline-history-2'], ['interactions-2', 'draft']],
-  [['workflows-1'], ['interactions-3']],
-  [['receivers-3'], ['interactions-1']],
-] as const;
+// The fixed histories make some partitions of the same suite cost more.
+// Use both-pass receipts from Check runs 47938988633 and 47942034494.
+const partitionTimings: Record<string, number> = {
+  'mixed-2': 330,
+  'mixed-3': 330,
+  'mixed-4': 300,
+  'mixed-5': 325,
+  'workflows-1': 525,
+  'held-newline-3': 305,
+};
 export const fileId = (file: string) => file.replace(/^test-ui\/editor-/, '').replace(/\.oracle\.test\.ts$/, '');
 export const shardCount = (file: string) => timings[fileId(file)]?.shards ?? 1;
-const partitionSeconds = (part: Partition) => timings[fileId(part.files[0]!)]?.seconds ?? 300;
+const partitionSeconds = (part: Partition) => partitionTimings[part.id] ?? timings[fileId(part.files[0]!)]?.seconds ?? 300;
 const matrixJob = (first: readonly string[], companion: readonly string[] = []) => ({
   id: first[0]!, companion: companion[0] ?? '', followup: first[1] ?? '', companionFollowup: companion[1] ?? '',
 });
 
 export function groupBaselinePartitions(parts: readonly Partition[], compact = false) {
   if (compact) {
-    const scheduled = new Set<string>(compactLanes.flat(2));
-    if (scheduled.size === parts.length && parts.every(part => scheduled.has(part.id))) {
-      return compactLanes.map(([first, companion]) => matrixJob(first, companion));
-    }
+    // Generate the compact matrix with formatting-baseline-optimize.py.
+    const schedule = resolve(dirname(fileURLToPath(import.meta.url)), 'formatting-baseline-compact.json');
+    const groups = JSON.parse(readFileSync(schedule, 'utf8')) as ReturnType<typeof matrixJob>[];
+    const assigned = groups.flatMap(group => Object.values(group)).filter(Boolean);
+    const expected = new Set(parts.map(part => part.id));
+    // Use the measured layout only for its complete roster. A new or removed
+    // partition falls through to the same packing used for other inventories.
+    if (assigned.length === parts.length && new Set(assigned).size === parts.length &&
+        assigned.every(id => expected.has(id))) return groups;
   }
-  // Pack any new partition roster by estimated duration.
-  const runners = Math.max(1, Math.round(parts.length * (compact ? 2 / 7 : 3 / 8)));
+  // Pack by duration and queue the longest groups first. A daily Check uses
+  // fewer two-lane runners than a release fallback.
+  const runners = Math.max(1, compact ? Math.ceil(parts.length / 3) : Math.round(parts.length * 3 / 8));
   const lanes = Array.from({ length: runners * 2 }, () => ({ parts: [] as string[], seconds: 0 }));
   for (const part of [...parts].sort((left, right) => partitionSeconds(right) - partitionSeconds(left))) {
     const lane = lanes.filter(current => current.parts.length < 2)
@@ -70,14 +68,6 @@ export function groupBaselinePartitions(parts: readonly Partition[], compact = f
   const groups = [];
   for (let index = 0; index < active.length; index += 2) {
     groups.push(matrixJob(active[index]!.parts, active[index + 1]?.parts));
-  }
-  // In runs 45443078812 and 45453300660, interactions-1 and inline
-  // together took about two minutes longer than their mixed-11 companion.
-  const mixed = groups.find(group => group.id === 'mixed-11' && group.companion === 'interactions-1');
-  const newline = groups.find(group => group.id === 'newline-history-2' && group.companion === 'workflows-1');
-  if (!compact && mixed?.companionFollowup === 'inline' && newline?.followup === '') {
-    newline.followup = mixed.companionFollowup;
-    mixed.companionFollowup = '';
   }
   return groups;
 }

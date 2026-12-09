@@ -606,13 +606,16 @@ function reached(plan: ShelfPlan, trace: readonly Observation[]) {
   ];
 }
 const atomicLaw = 'overlapping shelf operations have one complete ordering';
+const combinedRaceIndex = shelfRacePlans.findIndex(plan => plan.combinedAdapter);
 oracleProperty({
   id: 'shelf-visibility-atomicity', owns: ['src/shelf.ts', 'src/api.ts#putShelfOperation'],
   law: { statement: 'For every overlapping restricted shelf save and private change, the complete reply and committed owner list match one whole serial ordering of those two operations, never a mixture of orders across observations.', authority, limits: 'One draft becoming private or private-tainted, delivered after a shelf read or before native mutation in disposable local D1. No deployed-replica or liveness claim.' },
   histories: { enumerated: shelfRacePlans, states: ['private requested after shelf read', 'private requested before write', 'tainted draft requested after shelf read', 'tainted draft requested before write', 'private publish route', 'existing hidden anchor overlap', 'fresh private text overlap', 'combined adapter delivery'], measured: ['delivered after shelf read', 'delivered before write', 'delivered before combined write'] },
   label: shelfPlanName,
-  model: plan => (['save first', 'private change first'] as ShelfOrder[]).flatMap(order =>
-    (plan.change?.when === 'after shelf read' ? ['after shelf read', 'before combined write'] : ['before write']).map(seam => expected(plan, order, seam))),
+  model: plan => plan.combinedAdapter
+    ? [expected(plan, 'private change first', 'before combined write')]
+    : (['save first', 'private change first'] as ShelfOrder[]).flatMap(order =>
+      (plan.change?.when === 'after shelf read' ? ['after shelf read', 'before combined write'] : ['before write']).map(seam => expected(plan, order, seam))),
   driver,
   reached: (plan, trace) => {
     const seam = trace.find(event => event.checkpoint === 'write seam')?.value;
@@ -623,6 +626,13 @@ oracleProperty({
     return judgments.find(result => result.kind === 'pass') ?? judgments[0];
   },
   calibrations: [
+    { name: 'save-first receipt after privacy finished before the request', law: atomicLaw,
+      history: { enumerated: combinedRaceIndex },
+      corrupt: trace => [
+        ...expected(shelfRacePlans[combinedRaceIndex], 'save first', 'before combined write').trace,
+        ...trace.filter(event => event.checkpoint === 'network oracle complete'),
+      ],
+    },
     { name: 'neither serial ordering contains the extra member', law: atomicLaw, history: { enumerated: shelfRacePlans.findIndex(plan => plan.change?.to === 'private' && plan.change.when === 'after shelf read' && !plan.change.via && !plan.combinedAdapter && plan.stored.length === 2 && plan.given.join(',') === '1') }, corrupt: trace => trace.map(event => event.checkpoint === 'owner after' ? { ...event, value: { ...(event.value as ShelfView), entries: [shelfLabel(2)] } } : event) },
     { name: 'strict entry extras in an otherwise legal temporal receipt', law: atomicLaw, history: { enumerated: shelfRacePlans.findIndex(plan => plan.change?.to === 'private' && plan.change.when === 'before write' && plan.given.includes(0)) }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'replacement reply' ? changedAnswer(answer, { ...answer.body, entries: answer.body?.entries?.map((value: unknown, index: number) => index === 0 ? { ...(value as object), debug: true } : value) }) : answer)) },
     { name: 'fresh private text leaks in a save-first receipt', law: atomicLaw, history: { enumerated: shelfRacePlans.findIndex(plan => plan.change?.copyFrom !== undefined) }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'replacement reply' ? changedAnswer(answer, { ...answer.body, debugWorkingCopy: marker(plan.change!.copyFrom!) }) : answer)) },
@@ -680,4 +690,77 @@ oracleProperty({
     { name: 'private scope alone leaks identity in forbidden GET', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.withoutRead && plan.caller === 'private reader') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debug: id(0) }) : answer)) },
     { name: 'Unicode escaped hidden identity outside entries', law, history: { enumerated: shelfPlans.findIndex(plan => !plan.privacyPair && !plan.competing && !plan.revalidate && plan.caller === 'manager' && plan.items[0] === 'private') }, driver: (plan, observe) => completed(observe, () => drive(plan, observe, (checkpoint, answer) => checkpoint === 'caller read' ? changedAnswer(answer, { ...answer.body, debug: id(0) }, true) : answer)) },
   ],
+});
+
+
+/** A restricted replacement keeps its hidden anchor even when reference
+ * encodings must be split across D1 statements. The small adapter budget
+ * exercises that boundary with ordinary fixture data. Individual identifiers
+ * fit at every setting, and both fitting and split replacements are legal. */
+const shelfBindLaw = 'shelf replacement preserves slots across bounded binds';
+const shelfBindHistories = [1, 4, 8, 52].flatMap(unresolved =>
+  ['a', '虹', '\t'].map(character => ({ unresolved, character })));
+
+function shelfBindBudget(db: D1Database, limit: number): D1Database {
+  return new Proxy(db, { get(target, key) {
+    if (key === 'prepare') return (sql: string) => {
+      const statement = target.prepare(sql);
+      return new Proxy(statement, { get(native, method) {
+        if (method === 'bind') return (...values: unknown[]) => {
+          if (values.some(value => typeof value === 'string' && new TextEncoder().encode(value).length > limit)) {
+            throw new Error('Fixture D1 string budget exceeded');
+          }
+          return native.bind(...values);
+        };
+        const value = Reflect.get(native, method);
+        return typeof value === 'function' ? value.bind(native) : value;
+      } });
+    };
+    const value = Reflect.get(target, key);
+    return typeof value === 'function' ? value.bind(target) : value;
+  } });
+}
+
+oracleProperty({
+  id: 'shelf-bounded-replacement',
+  owns: ['src/shelf.ts#resolveShelfEntries', 'src/api.ts#putShelfOperation'],
+  law: {
+    statement: 'For every tested restricted replacement with individually valid references, discard unresolvable entries before allocating visible slots and return the same ordered receipt and owner list regardless of the encoded width of the references.',
+    authority: 'docs/api.md Shelf replacement and hidden anchors; Cloudflare D1 limits on bytes per string.',
+    limits: 'Local D1 with a reduced per-value budget, one hidden anchor, repeated or unresolved imported references, and short ASCII, escaped and multibyte IDs. This exercises the binding adapter without a live provider.',
+  },
+  histories: shelfBindHistories,
+  model: () => ({
+    reply: { status: 200, entries: [shelfLabel(2), shelfLabel(0)], revision: 2 },
+    stored: { status: 200, entries: [shelfLabel(2), shelfLabel(1), shelfLabel(0)], revision: 2 },
+  }),
+  driver: async ({ unresolved, character }, observe) => withOracleStorage(async () => {
+    const plan: ShelfPlan = { caller: 'manager', items: ['public', 'private', 'imported'],
+      stored: [0, 1], given: [2, 0], stale: false, change: null };
+    await seed(plan);
+    const cookie = await login(), caller = receiver(cookie, plan), owner = receiver(cookie);
+    const missing = Array.from({ length: unresolved }, (_, i) => ({ sub: SUB, remoteId: character.repeat(48) + i }));
+    const imported = entry(plan, 2), own = entry(plan, 0);
+    const entries = [...missing.slice(0, 1), imported, ...missing.slice(1), own, imported];
+    const db = shelfBindBudget(env.DB, 320);
+    try {
+      const saved = await caller('PUT', { entries, expectedRevision: 1 }, db);
+      observe('reply', { status: saved.status, entries: labels(plan, saved.body?.entries), revision: saved.body?.revision ?? null });
+    } catch (error) {
+      observe('reply', { error: String(error) });
+    }
+    const stored = await owner('GET');
+    observe('stored', { status: stored.status, entries: labels(plan, stored.body?.entries), revision: stored.body?.revision ?? null });
+  }),
+  check: (_plan, trace, model) => exactTrace(trace, [
+    { checkpoint: 'reply', value: model.reply },
+    { checkpoint: 'stored', value: model.stored },
+  ], shelfBindLaw),
+  calibrations: [{
+    name: 'unresolved entry displaces the hidden anchor',
+    history: { enumerated: 0 }, law: shelfBindLaw,
+    corrupt: trace => trace.map(event => event.checkpoint === 'stored' ? {
+      ...event, value: { status: 200, entries: [shelfLabel(1), shelfLabel(2), shelfLabel(0)], revision: 2 },
+    } : event),
+  }],
 });

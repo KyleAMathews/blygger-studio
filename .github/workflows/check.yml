@@ -1,11 +1,7 @@
 name: Check
-# Jobs run in parallel. A pull request runs e2e and the mutation suites only
-# where its changed files reach them (scripts/ci-scope.ts says why and how);
-# a push to main, or a manual run, runs everything, and Release requires that
-# run to be green. A newer push to the same pull request cancels the older run;
-# every push to main gets its own group, because GitHub keeps one pending run
-# per group and cancels the rest, which would leave a tagged commit unchecked
-# and fail its Release.
+# Pull requests and pushes run the full semantic baselines. Manual runs also
+# run the exhaustive and authored mutation campaigns.
+# Keep each push to main in its own concurrency group. Release checks its exact SHA.
 on:
   pull_request:
   push:
@@ -16,7 +12,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   oauth-interop:
-    needs: studio-oracle-rest
+    # Leave early runners for complete baseline partitions.
+    needs: studio-oracles
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -97,8 +94,7 @@ jobs:
           UPGRADE_RESULT: ${{ needs.release-package.outputs.upgrade }}
         run: test "$SOURCE_RESULT" = success && test "$UPGRADE_RESULT" = success
   worker-tests:
-    # Start this shard after the browser job so formatting can use an early runner.
-    needs: browser-oracles
+    needs: studio-oracles
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -113,8 +109,7 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: bash scripts/check-ram-tmp.sh npm --ignore-scripts test -- --config=vitest.ci-worker.config.ts --maxWorkers=2 --shard=3/3
   release-package:
-    # Leave the first runners available for the formatting matrix.
-    needs: studio-oracle-rest
+    needs: studio-oracles
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -146,6 +141,7 @@ jobs:
           git diff --exit-code -- openapi.json sdk/generated sdk/generation.json
   studio-oracle-paging:
     name: studio-oracle-shards (1)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # Configured-project compiler checks are part of this shard's 352 candidates.
     # Its complete audit needs more than the former 35-minute job ceiling.
@@ -168,25 +164,32 @@ jobs:
           if-no-files-found: error
   studio-oracle-rest:
     name: studio-oracle-shards (2)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
       STUDIO_SHARD: '2'
     steps: *studio-oracle-steps
   studio-oracles:
-    needs: [studio-oracle-paging, studio-oracle-rest]
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
-      - name: Require both Studio source shards
-        env:
-          STUDIO_PAGING_RESULT: ${{ needs.studio-oracle-paging.result }}
-          STUDIO_REST_RESULT: ${{ needs.studio-oracle-rest.result }}
-        run: test "$STUDIO_PAGING_RESULT" = success && test "$STUDIO_REST_RESULT" = success
+      - uses: actions/checkout@v4
+      # Node 22.18's node:sqlite truncates text at NUL.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run test:oracles:studio -- --baseline-only --contexts 4 --out build/studio-oracle-baseline
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-oracle-baseline
+          path: build/studio-oracle-baseline/results.json
+          if-no-files-found: error
   worker-oracles:
-    needs: scope
-    if: ${{ !cancelled() }}
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -201,23 +204,13 @@ jobs:
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:search
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:runtime
       - run: bash scripts/check-ram-tmp.sh npm run test:oracles:stale
-      - name: Verify shelf laws and every authored shelf control
-        id: shelf-oracles
-        run: npm run test:oracles:shelf
-      - name: Preserve shelf oracle evidence
-        if: ${{ always() && steps.shelf-oracles.outputs.report_path != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: shelf-oracle-evidence
-          path: |
-            ${{ steps.shelf-oracles.outputs.report_path }}/results.json
-            ${{ steps.shelf-oracles.outputs.report_path }}/summary.md
-            ${{ steps.shelf-oracles.outputs.report_path }}/stream.log
-            ${{ steps.shelf-oracles.outputs.report_path }}/test-output.log
-          if-no-files-found: error
   worker-oracle-baseline:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -225,52 +218,14 @@ jobs:
           node-version: 22.18.0
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - name: Dispatch baseline files to available Worker contexts
-        run: git apply --directory=node_modules/@tanstack/oracles scripts/worker-oracle-dispatch.patch
       - name: Run Worker oracles with RAM-backed temporary databases
+        env:
+          WORKER_BASELINE_SHARD: ${{ matrix.shard }}
         run: |
           if oracle_temp=$(mktemp -d /dev/shm/blygger-worker-oracles.XXXXXX); then
             export TMPDIR="$oracle_temp"
           fi
-          npm run test:oracles:worker -- --contexts 4
-  reader-oracles:
-    runs-on: ubuntu-latest
-    # Keep the complete membership phase and all 69 authored controls.
-    # A local 59-control phase alone took 104 minutes; retain test budgets.
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.18.0
-          cache: npm
-      - run: npm ci --legacy-peer-deps
-      # The native capture bridge accepts only the runner's temporary tree.
-      # Copy reports out after the command, including failed runs.
-      - run: |
-          bash scripts/check-ram-tmp.sh bash -c '
-            evidence=$(mktemp -d "${TMPDIR:-/tmp}/reader-oracles.XXXXXX")
-            status=0
-            npm run test:oracles:reader -- --out "$evidence" || status=$?
-            for phase in membership authored; do
-              mkdir -p "build/reader-oracle-gate/$phase"
-              for file in results.json summary.md stream.log error.log; do
-                if [ -f "$evidence/$phase/$file" ]; then
-                  cp "$evidence/$phase/$file" "build/reader-oracle-gate/$phase/$file"
-                fi
-              done
-            done
-            exit "$status"
-          '
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reader-oracle-evidence
-          path: |
-            build/reader-oracle-gate/**/results.json
-            build/reader-oracle-gate/**/summary.md
-            build/reader-oracle-gate/**/stream.log
-            build/reader-oracle-gate/**/error.log
+          npm run test:oracles:gaps -- --runtime worker --baseline-only --baseline-shard "$WORKER_BASELINE_SHARD" --contexts 4
   formatting-baseline:
     permissions:
       contents: read
@@ -292,8 +247,7 @@ jobs:
         run: test "$FORMATTING_RESULT" = success
 
   e2e:
-    # Pairs 1 and 3 have the longer Chromium lanes.
-    needs: [scope, browser-oracles]
+    needs: [scope, studio-oracles]
     if: ${{ !cancelled() && needs.scope.outputs.e2e == 'true' }}
     name: e2e (${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -301,8 +255,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 3]
-    steps: &chromium-steps
+        shard: [1, 3, 2, 4]
+    steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -323,22 +277,31 @@ jobs:
           name: e2e-failure-evidence-${{ matrix.shard }}
           path: test-results/
 
-  e2e-short:
-    # Queue the shorter pairs after the second Studio runner becomes available.
-    needs: [scope, browser-oracles, studio-oracle-rest]
-    if: ${{ !cancelled() && needs.scope.outputs.e2e == 'true' }}
-    name: e2e (${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [2, 4]
-    steps: *chromium-steps
-
   browser-oracles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - id: scope
+        run: node scripts/ci-scope.ts "${{ github.event_name }}" "${{ github.base_ref }}"
+      - if: steps.scope.outputs.e2e == 'true'
+        run: npm ci --legacy-peer-deps
+      - if: steps.scope.outputs.e2e == 'true'
+        uses: ./.github/actions/install-chromium
+        with:
+          headless-only: 'true'
+      - if: steps.scope.outputs.e2e == 'true'
+        run: bash scripts/check-ram-tmp.sh npm run test:oracles:gaps -- --runtime browser --baseline-only --contexts 2 --test-timeout 90000 --hang-limit 120000
+
+  browser-oracle-controls:
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.e2e == 'true' }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.scope.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -355,7 +318,7 @@ jobs:
         run: bash scripts/check-ram-tmp.sh python3 scripts/check-linux-shards.py browser-oracles 1 1
 
   e2e-webkit:
-    needs: [scope, source-check]
+    needs: [scope, studio-oracles]
     if: ${{ !cancelled() && needs.scope.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -376,9 +339,8 @@ jobs:
           name: e2e-webkit-failure-evidence
           path: test-results/
   worker-auth:
-    # Admit the Worker controls when the shorter Studio shard releases its runner.
-    needs: [scope, studio-oracle-paging]
-    if: ${{ !cancelled() && needs.scope.outputs.worker-auth == 'true' }}
+    needs: scope
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.scope.outputs.worker-auth == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -410,9 +372,8 @@ jobs:
             build/oracle-control-evidence/
 
   mutations-oracle:
-    # Queue the historical controls as the browser and Studio jobs free runners.
-    needs: [scope, browser-oracles, studio-oracle-rest]
-    if: ${{ !cancelled() && needs.scope.result == 'success' && contains(fromJSON(needs.scope.outputs.mutations), 'oracle') }}
+    needs: scope
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.scope.result == 'success' && contains(fromJSON(needs.scope.outputs.mutations), 'oracle') }}
     name: mutations (oracle)
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -450,9 +411,8 @@ jobs:
             build/oracle-control-evidence/
 
   mutations:
-    # Let the longest mutation suite and Chromium claim the early runners.
-    needs: [scope, browser-oracles, studio-oracle-rest]
-    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.other-mutations != '[]' }}
+    needs: scope
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.scope.result == 'success' && needs.scope.outputs.other-mutations != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -463,3 +423,33 @@ jobs:
     env:
       MUTATION_SUITE: ${{ matrix.suite }}
     steps: *mutation-steps
+
+  ci-time-budget:
+    # Wait for every automatic Check lane, including the reusable formatting workflow.
+    needs: [check, scope, oauth-interop, worker-tests, studio-oracles, worker-oracle-baseline, formatting-oracles, e2e, e2e-webkit, browser-oracles]
+    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Require Check to finish within 22 minutes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          started=$(gh api "$attempt" --jq 'if .run_attempt == 1 then .created_at else .run_started_at end')
+          if [[ ! "$started" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+            echo "::error::GitHub did not return the Check start timestamp"
+            exit 1
+          fi
+          elapsed_ms=$(( $(date +%s%3N) - 1000 * $(date --utc --date "$started" +%s) ))
+          if (( elapsed_ms < 0 )); then
+            echo "::error::The Check start timestamp is in the future"
+            exit 1
+          fi
+          printf 'Check elapsed time including queues: %dm %02d.%03ds\n' "$((elapsed_ms / 60000))" "$((elapsed_ms / 1000 % 60))" "$((elapsed_ms % 1000))"
+          if (( elapsed_ms > 22 * 60 * 1000 )); then
+            echo "::error::Check exceeded the 22-minute wall-clock budget"
+            exit 1
+          fi

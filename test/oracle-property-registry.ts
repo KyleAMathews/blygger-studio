@@ -4,6 +4,7 @@
 export const workerOracleProperties = [
   "affected-cursor-interactions",
   "affected-cursor-thumbs",
+  "thumb-origin-label-generation",
   "affected-cursor-search",
   "affected-cursor-imported-reading",
   "affected-cursor-hopper-catalog",
@@ -15,6 +16,7 @@ export const workerOracleProperties = [
   "reader-removal-scale",
   "large-key-cursor-receiving",
   "reader-private-generation",
+  "reader-rolling-upgrade-publication",
   "reader-private-state-atomic",
   "reading-owner-derived-work",
   "reader-cache-validity",
@@ -83,6 +85,7 @@ export const workerOracleProperties = [
   "private-scope-publish-block",
   "private-scope-shelf",
   "shelf-visibility-atomicity",
+  "shelf-bounded-replacement",
   "agentic-digest",
   "agentic-mentions",
   "agentic-new-blygs",

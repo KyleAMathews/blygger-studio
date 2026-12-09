@@ -303,6 +303,7 @@ oracleProperty({
     const writes = Math.min(plan.crossings, projections), revision = plan.related ? writes : 0;
     const page = expires ? expired : { ...success(plan.value + revision, plan.continuation ? [2] : [1], 1, !plan.continuation), items: (plan.continuation ? [2] : [1]).map(id => ({ id, value: plan.value + revision, projected: true })) };
     return { prime: plan.continuation ? success(plan.value, [1], 1, true) : null,
+      expiresWithoutRetry: plan.continuation && expires,
       // A proof is optional after any full-state crossing: the conditional
       // operation can perform a fresh read instead. Every supplied proof must
       // still name the completed state, including unrelated-domain writes.
@@ -316,7 +317,7 @@ oracleProperty({
       // Start behind the source so even a stable first page needs preparation.
       // Only the source changes during projection; a retry must derive again.
       peer.execute('UPDATE cursor_codec_fixture SET value=value-1');
-      let cursor: string | undefined, projections = 0;
+      let cursor: string | undefined, projections = 0, lastProjectionStart = 0;
       const descriptor = { ...source, order: [{ column: 'id', direction: 'asc' as const }],
         prepare: async () => { peer.execute('UPDATE cursor_codec_fixture SET value=(SELECT value FROM cursor_codec_source WHERE cursor_codec_source.id=cursor_codec_fixture.id)'); } };
       if (plan.continuation) {
@@ -328,6 +329,7 @@ oracleProperty({
       let result: Captured;
       try { result = { ok: true, value: await cursorPage<Row>(peer.db, { limit: 1, cursor }, { ...descriptor, project: rows => {
         projections++;
+        lastProjectionStart = peer.queries.length;
         if (projections <= plan.crossings) {
           peer.change(plan.related ? 'items' : 'settings');
           if (plan.related) peer.execute('UPDATE cursor_codec_source SET value=value+1');
@@ -337,6 +339,7 @@ oracleProperty({
       catch (error) { result = { ok: false, error }; }
       const receipt = snapshot?.after;
       observe('complete', { page: summarize(result), projections, receipt: receipt ? { epoch: receipt.epoch, items: receipt.domains.items, settings: receipt.domains.settings } : null });
+      observe('generation reads after projection', peer.queries.slice(lastProjectionStart).filter(sql => /\bFROM\s+change_state\b/i.test(sql)).length);
       if (!plan.crossings) observe('reach', 'stable');
       if (plan.related && plan.crossings === 1 && !plan.continuation) observe('reach', 'first-page-retry');
       if (plan.related && plan.crossings === 2 && !plan.continuation) observe('reach', 'repeated-expiry');
@@ -351,6 +354,13 @@ oracleProperty({
       const omitted = expected.mayOmitReceipt && entry.value && typeof entry.value === 'object' && 'receipt' in entry.value && entry.value.receipt === null;
       const owed = entry.checkpoint === 'prime' ? expected.prime : omitted ? { ...expected.complete, receipt: null } : expected.complete;
       const mismatch = differs(entry.checkpoint, 'stable projected cursor generation', entry.value, owed); if (mismatch) return mismatch;
+    }
+    if (expected.expiresWithoutRetry) {
+      // The closing generation read establishes expiry. Another read here
+      // would start a retry even if it also returned cursor-expired.
+      const reads = trace.find(entry => entry.checkpoint === 'generation reads after projection')?.value;
+      const mismatch = differs('expired continuation does not retry', 'stable projected cursor generation', typeof reads === 'number' && reads <= 1, true);
+      if (mismatch) return mismatch;
     }
     return differs('completed projection', 'stable projected cursor generation', trace.filter(entry => entry.checkpoint === 'prime' || entry.checkpoint === 'complete').map(entry => entry.checkpoint), expected.prime ? ['prime', 'complete'] : ['complete']) ?? pass;
   },

@@ -89,6 +89,14 @@ export const workflowReachCases = [
   { name: 'clipboard fallback tracker target', history: { ...base, operations: [
     op({ raw: { raw: 'plain words' }, typed: reachTarget }),
   ] } },
+  { name: 'clipboard toolbar after dismissing the item picker', history: {
+    ...base, mobile: true, surface: 'editor' as const, after: ' [[a12',
+    operations: [op({ kind: 'inspect', at: 'end' }), op({ at: 'all', raw: reachTarget })],
+  } },
+  { name: 'native paste after dismissing the item picker', history: {
+    ...base, mobile: true, after: ' [[a12',
+    operations: [op({ kind: 'inspect', at: 'end' }), op({ kind: 'nativePaste', at: 'end', raw: reachTarget })],
+  } },
 ];
 
 // Select UTF-16 offsets only at code point boundaries. No host-produced caret

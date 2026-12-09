@@ -439,7 +439,7 @@ oracleProperty({
   id: 'polling-cache-imported-dependencies', owns: ['src/changes.ts'],
   law: { statement: 'For every imported HTML repair visible in Reading and hopper memberships, both fresh DTOs change and both invalidation domains advance.', authority: 'docs/d1-polling-cache-design.md P2/R1 dependency relation and original fresh DTO second formulation', limits: 'Original imported HTML fixture and two real HTTP receivers, not independent rendering semantics.' },
   histories: [{ source: 'dependency-source', hopper: 'dependency-hopper', remote: 'r', initial: '<p>Before</p>', replacement: '<p>After</p>' }],
-  model: plan => ({ changed: plan.initial !== plan.replacement, domains: ['reading', 'hoppers'] }),
+  model: (plan: { source: string; hopper: string; remote: string; initial: string; replacement: string }) => ({ changed: plan.initial !== plan.replacement, domains: ['reading', 'hoppers'] }),
   driver: async (plan, observe) => stored(observe, async () => {
     const cookie = await login();
     await env.DB.batch([
