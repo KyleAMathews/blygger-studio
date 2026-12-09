@@ -39,7 +39,7 @@ any grant the owner approved recently) used to reach consent with no password,
 because the bridge accepted that session before the I02 check applied. It now
 asks for the password like any other cross-site arrival (Kyle Mathews' review).
 
-No migration. Contract and SDK unchanged.
+**Migrations:** none. Contract and SDK unchanged.
 
 ## 0.78.0 — Formatting, sized images, and better link previews
 
