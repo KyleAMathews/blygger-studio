@@ -20,6 +20,17 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+**CI: the Check time budget no longer counts runner queues** (#229). The
+`ci-time-budget` job measured Check from the run's creation, so Checks that
+started together (a Renovate batch, a merge and a follow-up push) queued for
+runners and failed the 22-minute budget with every test green. It now sums job
+run times along the slowest `needs` chain, read from the workflow files, and
+leaves queue time out: PR 227's 27m 56s contended run measures 13m 45s, its
+rerun alone 15m 00s. The script refuses what it cannot measure, such as a lane
+no run job matches, so a renamed job fails the step instead of counting as
+zero, and every failure is an `::error::` annotation. CI only: no change to the
+client, contract or SDK. **Migrations:** none.
+
 ## 0.78.1 — OAuth from another site while signed in
 
 **A signed-in owner sent to authorize by a client on another site got a 500.**
