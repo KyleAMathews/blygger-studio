@@ -4,6 +4,7 @@ import type { AiModels, Settings } from '../../sdk/dist/browser.js';
 import { BlyggerApi, unwrap } from '../../sdk/dist/browser.js';
 import { settings, client, items } from './data.ts';
 import { uploadMedia } from './server-mutations.ts';
+import { shrinkImage } from './image-shrink.ts';
 import { eq, useLiveQuery } from '@tanstack/react-db';
 import { itemTitle } from './plain-text.ts';
 import {
@@ -56,10 +57,12 @@ const fields = [
   "linksThreads",
   "linksCollections",
   "linksOpml",
+  "linksBlogroll",
   "linksBlyggerOrg",
   "linksBlyggerCom",
   "hopperFeeds",
   "avatarMediaId",
+  "socialAvatar",
   "aiModelTk",
   "aiModelChangelog",
   "aiModelFeed",
@@ -204,6 +207,8 @@ function SettingsForm({ initial }: { initial: Settings }) {
       | "changeCategoryInNote"
       | "linksCollections"
       | "linksOpml"
+      | "linksBlogroll"
+      | "socialAvatar"
       | "linksBlyggerOrg"
       | "linksBlyggerCom"
       | "hopperFeeds"
@@ -305,6 +310,11 @@ function SettingsForm({ initial }: { initial: Settings }) {
             clear avatar
           </Button>
         </div>
+        {toggle(
+          "socialAvatar",
+          'Use the avatar in link previews of posts with no image',
+          <>Off, a post with no image of its own shares as a text card. Either way the avatar shows as a small thumbnail, never the large banner.</>,
+        )}
         <input
           ref={file}
           hidden
@@ -317,7 +327,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
             setBusy(true);
             setError(undefined);
             try {
-              const media = await uploadMedia({ file: selected });
+              const media = await uploadMedia({ file: await shrinkImage(selected) });
               change("avatarMediaId", media.id);
               setAvatar(media.url);
             } catch (failure) {
@@ -858,6 +868,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
         </div>
         {toggle("linksCollections", 'Your public collections')}
         {toggle("linksOpml", 'Your blogroll as an OPML file, when it lists anyone')}
+        {toggle("linksBlogroll", 'Each blog in your blogroll as its own link')}
         {toggle("linksBlyggerOrg", 'Made with Blygger (blygger.org)')}
         {toggle("linksBlyggerCom", 'Find more blygs (blygger.com)')}
       </section>
@@ -923,18 +934,24 @@ function SettingsForm({ initial }: { initial: Settings }) {
           form={form}
           change={change}
         />
-        {form.aiModelClassify
-          ? toggle(
-              "changeCategoryInNote",
-              'Start the change note with the label',
-              <>
-                An empty note becomes the label (<code>minor</code>); a note
-                becomes <code>minor: your note</code>, unless it already starts
-                with a label. The publish dialog shows the note as it will
-                publish.
-              </>,
-            )
-          : null}
+        {toggle(
+          "changeCategoryInNote",
+          'Start the change note with the label',
+          form.aiModelClassify ? (
+            <>
+              An empty note becomes the label (<code>minor</code>); a note
+              becomes <code>minor: your note</code>, unless it already starts
+              with a label. The publish dialog shows the note as it will
+              publish.
+            </>
+          ) : (
+            <>
+              With no classifier model, a drafted change note judges the change
+              itself and starts with the label (<code>minor: what changed</code>).
+              Notes you write are left alone.
+            </>
+          ),
+        )}
       </section>
       <section className="card" id="ai-helpers">
         <h3 className="card-h">text helpers</h3>

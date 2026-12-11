@@ -48,7 +48,7 @@ const authority = 'src/ui/format-shortcuts.ts entry-point comments; test-ui/form
 oracleProperty({
   id: 'editor-key-classification', owns: ['src/ui/format-shortcuts.ts#formatKey', 'src/ui/format-shortcuts.ts#structureKey'],
   law: { statement: 'For every key string, platform and modifier combination, return exactly the documented formatting/structural command or null, without throwing.', authority, limits: 'Arbitrary UTF-16 key strings up to 32 units; all 16 modifier masks on both platform classes.' },
-  histories: { arbitrary: keyArbitrary, runs: 100, fixedSeeds: [20261118], states: ['documented', 'unknown'], constructed: keyCases.map((h, i) => ({ name: `chord${i}`, enters: [chord(h).format || chord(h).structure ? 'documented' : 'unknown'], build: () => h })) },
+  histories: { arbitrary: keyArbitrary, runs: 100, fixedSeeds: [20261118], states: ['documented', 'unknown'], bases: 1, constructed: keyCases.map((h, i) => ({ name: `chord${i}`, enters: [chord(h).format || chord(h).structure ? 'documented' : 'unknown'], build: () => h })) },
   resolve: h => h, model: chord, reached: h => [chord(h).format || chord(h).structure ? 'documented' : 'unknown'],
   driver: async (h, observe) => {
     const event = { key: h.key, ...mods(h.mask) };
@@ -65,7 +65,7 @@ oracleProperty({
 oracleProperty({
   id: 'editor-apply-edit', owns: ['src/ui/format-shortcuts.ts#applyEdit'],
   law: { statement: 'For every valid edit, apply its replacement through a native undo command or bubbling-input fallback, focus without scrolling, restore its selection, and emit selectionchange without throwing.', authority, limits: '32 UTF-16 units per field, valid ordered replacement/final ranges. Real Chromium command outcomes or forced refusal; native undo and React receipt are checked by the app oracle. Exact replacement is also required at intra-grapheme offsets.' },
-  histories: { arbitrary: editArbitrary, runs: 100, fixedSeeds: [20261118], states: [...new Set(Object.values(editCases).flatMap(editStates))], constructed: Object.entries(editCases).map(([name, h]) => ({ name, enters: editStates(h), build: () => h })) },
+  histories: { arbitrary: editArbitrary, runs: 100, fixedSeeds: [20261118], states: [...new Set(Object.values(editCases).flatMap(editStates))], bases: 1, constructed: Object.entries(editCases).map(([name, h]) => ({ name, enters: editStates(h), build: () => h })) },
   resolve: h => {
     const prefix = h.prefix.replace(/\r\n?/g, '\n'), selected = h.selected.replace(/\r\n?/g, '\n'), suffix = h.suffix.replace(/\r\n?/g, '\n');
     const initial = prefix + selected + suffix, length = prefix.length + h.insert.length + suffix.length;
@@ -82,7 +82,7 @@ oracleProperty({
 oracleProperty({
   id: 'editor-key-handler', work: { ratio: 1 }, owns: ['src/ui/format-shortcuts.ts#onFormatKey'],
   law: { statement: 'For every key event, leave read-only, composing, already-handled or unrecognized events untouched; prevent default exactly when an edit is accepted and deliver the matching command with its intended selection without throwing.', authority, limits: 'Four content templates with varying bodies and independent selection endpoints reach every dispatch route; keyboard classification independently covers arbitrary key strings. Chromium DOM delivery; actual app receipt is checked by the session oracle, while real IME composition remains outside this domain.' },
-  histories: { arbitrary: handlerArbitrary, runs: 100, fixedSeeds: [20261118], states: [...new Set(Object.values(handlerCases).flatMap(h => handlerStates(handlerPlan(h))))], constructed: Object.entries(handlerCases).map(([name, h]) => ({ name, enters: handlerStates(handlerPlan(h)), build: () => h })) },
+  histories: { arbitrary: handlerArbitrary, runs: 100, fixedSeeds: [20261118], states: [...new Set(Object.values(handlerCases).flatMap(h => handlerStates(handlerPlan(h))))], bases: 1, constructed: Object.entries(handlerCases).map(([name, h]) => ({ name, enters: handlerStates(handlerPlan(h)), build: () => h })) },
   resolve: handlerPlan,
   model: p => {
     const edit = handlerEdit(p);

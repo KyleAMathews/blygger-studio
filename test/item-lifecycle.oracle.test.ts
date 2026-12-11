@@ -81,7 +81,8 @@ async function driver({ kind, actions }: Plan, observe: (checkpoint: string, val
       if (action.op === 'edit') await unwrap(BlyggerApi.updateItem({ client, path: { id }, body: { contentMd: action.value, expectedRevision: state.revision } }));
       if (action.op === 'edit' && action.generate !== undefined) {
         // The real generation step with a provider fixture, as the route runs it.
-        const result = await runGenerateScope({ ...env, AI_PROVIDER_KEY: 'k' }, (await getItem(env.DB, id))!, 0, fixture(action.generate));
+        // Histories share the fixture's counter. Work-admission oracles check quota limits.
+        const result = await runGenerateScope({ ...env, AI_PROVIDER_KEY: 'k', AI_DAILY_CALL_LIMIT: '1000000' }, (await getItem(env.DB, id))!, 0, fixture(action.generate));
         if (!result.ok) throw new Error(`generate failed: ${JSON.stringify(result.body)}`);
       }
       if (action.op === 'publish') await unwrap(BlyggerApi.publishItem({ client, path: { id }, body: { expectedRevision: state.revision } }));

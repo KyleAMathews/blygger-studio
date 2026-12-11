@@ -58,7 +58,7 @@ oracleProperty({
   law: {
     statement: 'For every provider-supplied change-state row, readChanges rejects missing, nonnumeric, negative, fractional, nonfinite or unsafe domain counters; valid nonnegative safe-integer counters retain the complete epoch/domain identity.',
     authority: 'Decision by Kyle Mathews (GitHub KyleAMathews), 2026-11-19: preserve rejection of invalid counters without specifying error text or timing; docs/api.md legacy ChangeState contract.',
-    limits: '180 bounded provider inputs across all twelve domains, with valid epochs, representative nonnumeric values and numeric boundary classes. No claim about live corruption, all object prototypes, readFeedRevision or epoch error behavior.',
+    limits: '270 bounded provider inputs across all eighteen domains, with valid epochs, representative nonnumeric values and numeric boundary classes. No claim about live corruption, all object prototypes, readFeedRevision or epoch error behavior.',
   },
   histories: { enumerated: histories, states: ['lower-bound', 'upper-bound', 'missing', 'nonnumeric', 'negative', 'fractional', 'nonfinite', 'unsafe'] },
   label: plan => plan.name,

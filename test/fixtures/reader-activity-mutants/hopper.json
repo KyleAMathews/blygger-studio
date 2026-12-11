@@ -1,0 +1,18 @@
+[
+  {
+    "id": "hopper-cursor-restores-reading-dependency",
+    "source": "src/read-api.ts",
+    "find": "name: 'hopper-memberships', filters: [input.path.id, seesPrivate(context.access)], domains: ['hoppers', 'subscriptions'],",
+    "replace": "name: 'hopper-memberships', filters: [input.path.id, seesPrivate(context.access)], domains: ['hoppers', 'reading', 'subscriptions'],",
+    "intent": "Expire a membership cursor after private history or unreturned import metadata changes.",
+    "author": "Codex review R12 control"
+  },
+  {
+    "id": "hopper-cursor-loses-returned-dependencies",
+    "source": "src/read-api.ts",
+    "find": "name: 'hopper-memberships', filters: [input.path.id, seesPrivate(context.access)], domains: ['hoppers', 'subscriptions'],",
+    "replace": "name: 'hopper-memberships', filters: [input.path.id, seesPrivate(context.access)], domains: ['subscriptions'],",
+    "intent": "Retain a membership continuation across changed returned member content or own visibility.",
+    "author": "Codex review R12-R13 control"
+  }
+]

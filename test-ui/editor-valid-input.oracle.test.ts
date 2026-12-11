@@ -36,7 +36,7 @@ const at = (trace: readonly Observation[], name: string) => trace.find(o => o.ch
 oracleProperty({
   id: 'editor-structure-valid-input', owns: ['src/ui/format-shortcuts.ts#breakEdit', 'src/ui/format-shortcuts.ts#indentEdit'],
   law: { statement: 'For every string and valid ordered UTF-16 selection offsets, structural formatting returns a usable edit or an allowed list decline without throwing.', authority: 'src/ui/format-shortcuts.ts public function types; decision by Kyle Mathews (GitHub KyleAMathews), 2026-11-18: valid-input/no-throw formatting laws.', limits: '32 UTF-16 units per partition, in-range integer offsets. List null is valid; arbitrary-source rendering is not judged here.' },
-  histories: { arbitrary, runs: 100, fixedSeeds: [20261118], states: [...new Set(Object.values(cases).flatMap(states))], constructed: Object.entries(cases).map(([name, h]) => ({ name, enters: states(h), build: () => h })) },
+  histories: { arbitrary, runs: 100, fixedSeeds: [20261118], states: [...new Set(Object.values(cases).flatMap(states))], bases: 1, constructed: Object.entries(cases).map(([name, h]) => ({ name, enters: states(h), build: () => h })) },
   resolve: h => ({ h, text: h.prefix + h.picked + h.suffix, from: h.prefix.length, to: h.prefix.length + h.picked.length }),
   model: () => ({ usable: true, errors: [] }), reached: p => states(p.h),
   driver: async (p, observe) => {

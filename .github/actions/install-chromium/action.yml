@@ -1,5 +1,5 @@
 name: Install Chromium and system dependencies
-description: Prefer the public Ubuntu archive over the runner's regional EC2 mirror.
+description: Prefer the public Ubuntu archive over the runner's cloud mirrors.
 inputs:
   headless-only:
     description: Install only Chromium Headless Shell and its dependencies.
@@ -12,8 +12,8 @@ runs:
         HEADLESS_ONLY: ${{ inputs.headless-only }}
       run: |
         mirrors=/etc/apt/apt-mirrors.txt
-        ec2_primary='^(https?://[[:alnum:]-]+\.ec2\.archive\.ubuntu\.com/ubuntu/?)[[:blank:]]+priority:1$'
-        if [[ -f "$mirrors" ]] && grep -Eq "$ec2_primary" "$mirrors"; then
+        cloud_mirror='^(https?://(azure|[[:alnum:]-]+\.ec2)\.archive\.ubuntu\.com/ubuntu/?)[[:blank:]]+priority:1$'
+        if [[ -f "$mirrors" ]] && grep -Eq "$cloud_mirror" "$mirrors"; then
           original=$(mktemp)
           cp "$mirrors" "$original"
           restore_mirrors() {
@@ -21,8 +21,8 @@ runs:
             rm -f "$original"
           }
           trap restore_mirrors EXIT
-          # Keep the EC2 mirror as a fallback after the two public archives.
-          sudo sed -E -i "s|$ec2_primary|\\1\tpriority:4|" "$mirrors"
+          # Keep the cloud mirrors as fallbacks after the two public archives.
+          sudo sed -E -i "s@$cloud_mirror@\\1\tpriority:4@" "$mirrors"
         fi
         if [[ "$HEADLESS_ONLY" == true ]]; then
           npx playwright install-deps chromium &

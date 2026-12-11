@@ -33,6 +33,7 @@
  *   public pages would be its own presentation setting, not a flag here.
  */
 import { OWN_SUBSCRIPTION } from './own-subscription.ts';
+import { tupleRead } from './d1-tuples.ts';
 
 import { SHELF_MAX } from './shelf-limits.ts';
 export { SHELF_MAX };
@@ -41,16 +42,14 @@ export interface ShelfEntry { sub: string; remoteId: string }
 export interface Shelf { entries: ShelfEntry[]; revision: number }
 
 const REVISION = 'COALESCE((SELECT revision FROM shelf_revision WHERE id = 1), 0)';
-// Whether (subscription_id, remote_id) — bound as ?1, ?2 — names an item that resolves.
-const RESOLVES = `((?1 = '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM items WHERE id = ?2 AND status != 'withdrawn'))
-  OR (?1 != '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM imported_items WHERE subscription_id = ?1 AND remote_id = ?2
-    AND (state = 'current' OR pinned_version_retained IS NOT NULL))))`;
+// One resolution rule for reading, premerge slot allocation and atomic writes.
+const resolvesSql = (sub: string, id: string) => `(((${sub}) = '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM items i WHERE i.id = (${id}) AND i.status != 'withdrawn'))
+  OR ((${sub}) != '${OWN_SUBSCRIPTION}' AND EXISTS(SELECT 1 FROM imported_items m JOIN subscriptions u ON u.id = m.subscription_id WHERE m.subscription_id = (${sub}) AND m.remote_id = (${id})
+    AND (m.state = 'current' OR m.pinned_version_retained IS NOT NULL))))`;
 
 const readStatements = (db: D1Database) => [
   db.prepare(`SELECT s.subscription_id, s.remote_id FROM shelf s
-    LEFT JOIN items i ON s.subscription_id = '${OWN_SUBSCRIPTION}' AND i.id = s.remote_id
-    LEFT JOIN imported_items m ON s.subscription_id != '${OWN_SUBSCRIPTION}' AND m.subscription_id = s.subscription_id AND m.remote_id = s.remote_id
-    WHERE (i.id IS NOT NULL AND i.status != 'withdrawn') OR (m.remote_id IS NOT NULL AND (m.state = 'current' OR m.pinned_version_retained IS NOT NULL))
+    WHERE ${resolvesSql('s.subscription_id', 's.remote_id')}
     ORDER BY s.position, s.subscription_id, s.remote_id`),
   db.prepare(`SELECT ${REVISION} AS revision`),
 ];
@@ -69,13 +68,27 @@ export function unique(entries: readonly ShelfEntry[]): ShelfEntry[] {
   return [...new Map(entries.map(entry => [JSON.stringify([entry.sub, entry.remoteId]), entry])).values()];
 }
 
+/** Resolving references in caller order, before they receive visible slots. */
+export async function resolveShelfEntries(db: D1Database, entries: readonly ShelfEntry[]): Promise<ShelfEntry[]> {
+  // Bind each identity separately. Encoded batches can exceed D1's
+  // per-string limit even though every individual identifier fits.
+  const { results } = await tupleRead<{ subscription_id: string; remote_id: string }>(
+    db, entries.map(({ sub, remoteId }) => [sub, remoteId] as const),
+    values => `WITH requested(subscription_id, remote_id) AS ${values}
+      SELECT subscription_id, remote_id FROM requested
+      WHERE ${resolvesSql('requested.subscription_id', 'requested.remote_id')}`,
+  );
+  const resolved = new Set(results.map(row => JSON.stringify([row.subscription_id, row.remote_id])));
+  return entries.filter(({ sub, remoteId }) => resolved.has(JSON.stringify([sub, remoteId])));
+}
+
 /** Replace the list in one transaction. Undefined when expectedRevision is stale. */
 export async function replaceShelf(db: D1Database, entries: readonly ShelfEntry[], expectedRevision: number): Promise<Shelf | undefined> {
   const guard = ` AND ${REVISION} = ?3`;
   const statements = [
     db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision),
     ...unique(entries).slice(0, SHELF_MAX).map(({ sub, remoteId }, position) => db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)
-      SELECT ?1, ?2, ?4 WHERE ${RESOLVES}${guard}`).bind(sub, remoteId, expectedRevision, position)),
+      SELECT ?1, ?2, ?4 WHERE ${resolvesSql('?1', '?2')}${guard}`).bind(sub, remoteId, expectedRevision, position)),
     db.prepare(`INSERT INTO shelf_revision(id, revision) SELECT 1, ${REVISION} + 1 WHERE 1 AND ${REVISION} = ?
       ON CONFLICT(id) DO UPDATE SET revision = excluded.revision`).bind(expectedRevision),
   ];

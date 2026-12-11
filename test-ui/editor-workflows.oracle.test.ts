@@ -32,6 +32,8 @@
  * normalization remains an input premise for other text. Clipboard actions also
  * retain the original all-matches control uniqueness observation, including hidden
  * duplicates, while activating the visible control. This is limited to that action.
+ * Reach follows the URL a link action consumes. Inactive targets and native
+ * default paste do not claim tracker cleanup.
  *
  * Limits: Chromium OS clipboard, five actions,64-path-symbol URLs and bounded
  * plain labels. Source/caret receipt does not replace the separate semantic
@@ -39,7 +41,7 @@
  * paste undo are not established. Existing unrelated authoring tests remain.
  */
 import { differs, oracleProperty, pass } from '@tanstack/oracles';
-import { workflowArbitrary, workflowCases, workflowHostPremises, workflowModel, workflowPlan, workflowStates } from './editor-oracles/workflow-model-oracle.ts';
+import { workflowArbitrary, workflowCases, workflowHostPremises, workflowModel, workflowPlan, workflowReachCases, workflowStates } from './editor-oracles/workflow-model-oracle.ts';
 import { workflowDriver } from './editor-oracles/workflow-driver-oracle.ts';
 import { traceValue } from './editor-oracles/document-oracle.ts';
 const law = 'completed-link workflow receipt';
@@ -47,7 +49,7 @@ oracleProperty({
   id: 'editor-browser-workflows',
   owns: ['src/ui/links.ts#insertLink', 'src/ui/links.ts#linkToast', 'src/ui/authoring.tsx#linkInto', 'src/ui/authoring.tsx#pourOver', 'src/ui/authoring.tsx#useTextTools', 'src/ui/sheets.tsx#toast'],
   law: { statement: 'For every completed-link workflow, the real editor receives escaped source, tracker feedback and caret at each action; sheets preserve captured ranges, canceled/invalid insertions preserve source, and paste interception respects selected URLs versus native defaults and nonimage files.', authority: 'e2e/compose-pwa.spec.ts clipboard/paste histories at28b0c8d642a87e5810ad6eabd95c2d1714c53396; Decision by Kyle Mathews (GitHub KyleAMathews),2026-11-18: all existing clipboard/sheet/paste and keyboard activation oracle work.', limits: 'Chromium OS clipboard and controlled denial; five actions; helper URL/label bounds. Nonimage file event only; does not establish image-upload/OS permission UI, paste undo or arbitrary rendered Markdown labels. Full transition owes source; selection after navigation is unconstrained.' },
-  histories: { arbitrary: workflowArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(workflowCases).flatMap(h => workflowStates(workflowPlan(h))))], constructed: Object.entries(workflowCases).map(([name, h]) => ({ name, enters: workflowStates(workflowPlan(h)), build: () => h })) },
+  histories: { arbitrary: workflowArbitrary, runs: 25, fixedSeeds: [20261118, -1055638432], states: [...new Set(Object.values(workflowCases).flatMap(h => workflowStates(workflowPlan(h))))], bases: 1, constructed: Object.entries(workflowCases).map(([name, h]) => ({ name, enters: workflowStates(workflowPlan(h)), build: () => h })), fixed: workflowReachCases },
   resolve: workflowPlan, model: workflowModel, reached: workflowStates, driver: workflowDriver,
   check: (p, trace, expected) => {
     for (const [index, step] of expected.entries()) {

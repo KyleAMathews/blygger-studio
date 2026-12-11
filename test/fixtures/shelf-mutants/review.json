@@ -1,0 +1,74 @@
+[
+  {
+    "id": "review-reclassify-when-hidden-anchors",
+    "source": "src/api.ts",
+    "find": "if (stored) return success(visibleShelf(stored, hidden));",
+    "replace": "if (stored) return success(hidden.size ? await shelfAs(context, stored) : visibleShelf(stored, hidden));",
+    "intent": "Reclassify a successful receipt when a captured hidden anchor exists, mixing the captured membership with later visibility.",
+    "author": "Independent temporal review of PR214"
+  },
+  {
+    "id": "shelf-dedupes-imports-by-subscription",
+    "source": "src/shelf.ts",
+    "find": "JSON.stringify([entry.sub, entry.remoteId])",
+    "replace": "JSON.stringify([entry.sub, entry.sub === OWN_SUBSCRIPTION ? entry.remoteId : ''])",
+    "intent": "Collapse distinct imported items under one subscription while preserving own IDs and cross-origin identity witnesses.",
+    "author": "Independent domain review DR01"
+  },
+  {
+    "id": "review-public-tainted-copy-top-level-leak",
+    "source": "src/api.ts",
+    "find": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+    "replace": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugWorkingCopies: (await context.env.DB.prepare(\"SELECT content_md FROM items WHERE status = 'public' AND private_taint = 1\").all()).results })",
+    "intent": "Serialize hidden public-item working-copy text in a shelf GET diagnostic field; projection must retain private textual leaks.",
+    "author": "independent reviewer self-generated after inspecting check"
+  },
+  {
+    "id": "review-stored-unresolved-read",
+    "source": "src/shelf.ts",
+    "find": "WHERE ${resolvesSql('s.subscription_id', 's.remote_id')}",
+    "replace": "WHERE 1",
+    "intent": "Expose dormant stored references while leaving insertion and normalization eligibility intact.",
+    "author": "Focused oracle-review evaluation"
+  },
+  {
+    "id": "review-retains-dormant-on-replacement",
+    "source": "src/shelf.ts",
+    "find": "db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision)",
+    "replace": "db.prepare(`DELETE FROM shelf WHERE ${resolvesSql('shelf.subscription_id', 'shelf.remote_id')} AND ${REVISION} = ?`).bind(expectedRevision)",
+    "intent": "Delete only currently resolving membership so a successful replacement silently retains dormant rows that can resurrect.",
+    "author": "Focused oracle-review evaluation"
+  },
+  {
+    "id": "review-stale-purges-dormant",
+    "source": "src/shelf.ts",
+    "find": "db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision)",
+    "replace": "db.prepare(`DELETE FROM shelf WHERE ${REVISION} = ? OR NOT ${resolvesSql('shelf.subscription_id', 'shelf.remote_id')}`).bind(expectedRevision)",
+    "intent": "A stale conditional replacement deletes dormant members while leaving all currently visible membership unchanged.",
+    "author": "Focused oracle-review evaluation"
+  },
+  {
+    "id": "review-temporal-entry-extras",
+    "source": "src/api.ts",
+    "find": "if (stored) return success(visibleShelf(stored, hidden));",
+    "replace": "if (stored) { const projected = visibleShelf(stored, hidden); const nowHidden = await hiddenOwnIds(context.env.DB, context.access, stored.entries.filter(e => e.sub === OWN_SUBSCRIPTION).map(e => e.remoteId)); return success(!hidden.size && nowHidden.size ? { ...projected, entries: projected.entries.map(e => ({ ...e, debug: true })) } : projected); }",
+    "intent": "Add harmless strict-entry extras only when a save-first receipt legitimately contains a newly-private identity.",
+    "author": "Focused oracle-review evaluation"
+  },
+  {
+    "id": "review-public-taint-mark-leak",
+    "source": "src/api.ts",
+    "find": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+    "replace": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugPrivateTaint: (await context.env.DB.prepare(\"SELECT MAX(private_taint) AS taint FROM items WHERE status = 'public'\").first<{ taint: number }>())?.taint ?? 0 })",
+    "intent": "Expose the raw private-taint signal without exposing text, with a zero-mask positive neighbor.",
+    "author": "Focused oracle-review evaluation"
+  },
+  {
+    "id": "review-manage-only-draft-text",
+    "source": "src/api.ts",
+    "find": "if (stored) return success(visibleShelf(stored, hidden));",
+    "replace": "if (stored) { const projected = visibleShelf(stored, hidden); return success(context.access && !context.access.scope.includes('owner:read') ? { ...projected, debugDrafts: (await context.env.DB.prepare(\"SELECT content_md FROM items WHERE status = 'draft' AND private_taint = 0\").all()).results } : projected); }",
+    "intent": "Leak ordinary draft text only to a valid manage-only caller, whose shelf receipt identities remain authorized.",
+    "author": "Focused oracle-review evaluation"
+  }
+]

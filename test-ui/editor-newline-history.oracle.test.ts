@@ -58,6 +58,7 @@ oracleProperty({
     limits: 'Bounded mixed-model alphabet; selected nonempty body followed by LF with optional context, one native replacement and optional continued typing. Browser-native Undo/Redo, grouping and command recovery are outside this promise. App-applied formatting history remains separately covered. No physical IME/iPad or arbitrary hidden-region claim.' },
   histories: { arbitrary: newlineHistoryArbitrary, runs: 25, fixedSeeds: [20261118],
     states: [...new Set(Object.values(newlineHistoryCases).flatMap(h => newlineHistoryStates(newlineHistoryPlan(h))))],
+    bases: 1,
     constructed: Object.entries(newlineHistoryCases).map(([name, h]) => ({ name, enters: newlineHistoryStates(newlineHistoryPlan(h)), build: () => h })) },
   resolve: newlineHistoryPlan, model: newlineHistoryModel, reached: newlineHistoryStates, driver: newlineHistoryDriver,
   check: (p, trace, expected) => {

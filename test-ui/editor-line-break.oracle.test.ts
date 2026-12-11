@@ -103,7 +103,7 @@ oracleProperty({
   law: { statement: 'For every generated opening-info context, backticks in a backtick fence info string leave prose and require a hard break; valid backtick and tilde openers keep an ordinary newline, preserving source outside the range and the final caret.',
     authority: 'CommonMark0.31.2 section4.5 fenced code blocks; Decision by Kyle Mathews (GitHub KyleAMathews),2026-11-18: follow CommonMark for inline backtick spans versus fenced blocks, add the oracle and fix.',
     limits: 'One prefix opener, base width3–12 with up to12 contiguous extension ticks, indentation0–3, info tick count0–12, opener end or subsequent ordinary body; selection/suffix up to16UTF-16 units. The primary property separately constructs bounded quote/list containers; this opening-info property retains its root-prefix envelope.' },
-  histories: { arbitrary: infoArbitrary, runs: 100, fixedSeeds: [20261118], states: [...new Set(Object.values(infoCases).flatMap(h => infoStates(infoPlan(h))))], constructed: Object.entries(infoCases).map(([name, h]) => ({ name, enters: infoStates(infoPlan(h)), build: () => h })) },
+  histories: { arbitrary: infoArbitrary, runs: 100, fixedSeeds: [20261118], states: [...new Set(Object.values(infoCases).flatMap(h => infoStates(infoPlan(h))))], bases: 1, constructed: Object.entries(infoCases).map(([name, h]) => ({ name, enters: infoStates(infoPlan(h)), build: () => h })) },
   resolve: infoPlan, model: infoModel, reached: infoStates, driver: async (p, observe) => {
     const response = await browserCall('breakEdit', [p.text, p.from, p.to]);
     if (response.error) { observe('error', response.error); return; }
@@ -126,6 +126,7 @@ oracleProperty({
   histories: {
     arbitrary: verseArbitrary, runs: 100, fixedSeeds: [20261118],
     states: ['oneBreak', 'repeatedBreaks'],
+    bases: 1,
     constructed: [
       { name: 'one break', enters: ['oneBreak'], build: () => ['one', 'two'] },
       // Original renderer witness, format-shortcuts.test.ts:158: one<br>two<br>three.

@@ -149,6 +149,8 @@ test("stale quotes are listed, explained, and refreshed as one republish", async
   await expect(page.locator(".stale-notice")).toHaveCount(0);
   await page.locator(".tabbar").getByRole("link", { name: "updates" }).click();
   await expect(page.locator(".updates-note")).toContainText("descending order of staleness");
+  // Counts first, from the same response as the list (0.77.0).
+  await expect(page.locator(".updates-summary")).toContainText("refreshable");
   const entry = page.locator(".updates-list li").filter({ hasText: title });
   await expect(entry).toContainText("1 version behind · 1 stale quote");
   await entry.getByRole("link").click();

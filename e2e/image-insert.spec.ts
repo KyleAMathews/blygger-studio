@@ -73,3 +73,44 @@ test("a pasted image is uploaded and inserted at the caret", async ({ page }) =>
   expect((await uploaded).status()).toBe(201);
   await expect(box).toHaveValue(new RegExp(`^before\\n\\n${IMG}\\n\\nafter$`));
 });
+
+// ROADMAP row 10: a large photo goes up smaller, its longest side 2400 pixels,
+// and a small one goes up byte for byte.
+test("a large image is resized in the browser before upload", async ({ page }) => {
+  await login(page);
+  const box = page.locator("#composer-text");
+  await box.fill("");
+  await caretAt(page, "#composer-text", 0);
+  const paste = (width: number, height: number, name: string) =>
+    box.evaluate(async (el, [w, h, n]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w as number;
+      canvas.height = h as number;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#3a6";
+      ctx.fillRect(0, 0, w as number, h as number);
+      const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), "image/jpeg", 0.9));
+      const data = new DataTransfer();
+      data.items.add(new File([blob], n as string, { type: "image/jpeg" }));
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, [width, height, name] as const);
+  const natural = async () => {
+    const url = /!\[\]\(([^)]+\.jpg)\)/.exec(await box.inputValue())![1];
+    const size = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    }, url);
+    await box.fill("");
+    return size;
+  };
+
+  await paste(4000, 3000, "big.jpg");
+  await expect(box).toHaveValue(/\.jpg\)/);
+  expect(await natural()).toEqual([2400, 1800]);
+
+  await paste(800, 600, "small.jpg");
+  await expect(box).toHaveValue(/\.jpg\)/);
+  expect(await natural()).toEqual([800, 600]);
+});

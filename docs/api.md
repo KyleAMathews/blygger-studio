@@ -274,6 +274,16 @@ A bare id would not tell two origins apart.
   after dropping and deduplicating, so a client can reconcile without a second
   `GET`.
 
+A token without `owner:private` replaces only the portion it can see; existing
+hidden entries keep their places. An overlapping save and private change may
+take either complete ordering. The successful reply uses the same visibility
+decision as the replacement, so an entry visible to that save may appear in its
+receipt even if it becomes private before the receipt arrives. A later read
+applies the visibility at that read.
+The [decision record](shelf-decisions.md) preserves the authorities for these
+rules. Unresolvable caller references are dropped before assigning the visible
+slots around retained hidden entries; they cannot move those entries.
+
 Rules:
 
 - Any of this blyg's own items can be shelved, drafts included, and so can
@@ -290,7 +300,9 @@ Rules:
   item that turns into a tombstone and comes back.
 - Discarding a draft takes it off the shelf. So does an imported item that is
   no longer held, and unsubscribing removes every entry of that subscription.
-- At most 50 entries per `PUT`. A longer list, a malformed entry (`sub` or
+- At most 1,000 entries per `PUT`. Hidden entries retained by a restricted
+  token's replacement count toward the stored ceiling; merged overflow drops
+  entries from the end of the caller's list. A longer request, a malformed entry (`sub` or
   `remoteId` missing, empty or not a string, or an unknown field), unknown
   fields in the body, or a missing or negative `expectedRevision` returns 400
   `invalid-input`.
@@ -733,7 +745,12 @@ version) or only at the source's origin. Only the direct relation counts: a
 quote of a thread is not stale because that thread's own quotes moved.
 
 - `GET /freshness` lists every published thread with a stale quote or one that
-  would block a republish. It reads only D1.
+  would block a republish (`items`, stalest first), with `summary`: every quote
+  in a public thread's live version counted by status (`current`,
+  `refreshable`, `retained`, `passageMissing`, `unresolvable`), the totals, and
+  `affected`, the length of the list. It reads only D1, and examines only the
+  threads whose stored quotes would not re-bake at their baked version (0.76.1),
+  so no count is `behind`.
 - `GET /items/{id}/freshness` reports each quote in the published version:
   `baked` (the version in the thread), `held` (what a republish would bake now),
   `live` (what the origin serves, from `{origin}items/{id}.json`), and a

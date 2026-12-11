@@ -2,6 +2,7 @@
  * controls keep a clean baseline; compound controls are explicit manual RED
  * experiments because the preview's authored format can patch only one file.
  */
+import { applyOracleClassifications } from './apply-oracle-classifications.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -89,6 +90,7 @@ export function oracleControlTestPattern(control: Pick<OracleMutationControl, 'p
   return control.replay ? '^(?=[\\s\\S]*(?:' + control.pattern + '))' + literal(control.replay.property) + '(?: | > )' : control.pattern;
 }
 export function verifyOracleMutation(root: string, sandbox: string, control: OracleMutationControl, artifact: string) {
+  applyOracleClassifications(root);
   const runtime = control.test.startsWith('test-ui/') ? 'studio' : 'worker';
   const prefix = runtime === 'studio' ? 'STUDIO_ORACLE' : 'WORKER_ORACLE';
   const base = runtime === 'studio' ? 'vitest.oracles.config.ts' : 'vitest.worker-oracles.config.ts';
@@ -113,9 +115,13 @@ export function verifyOracleMutation(root: string, sandbox: string, control: Ora
     const pattern = oracleControlTestPattern(control, receipt);
     writeFileSync(config, `import base from ${JSON.stringify(join(sandbox, base))};\nexport default { ...base, test: { ...base.test, include: [${JSON.stringify(control.test)}], exclude: [], maxWorkers: 2, testNamePattern: ${JSON.stringify(pattern)}, setupFiles: [...[base.test?.setupFiles ?? []].flat(), ${JSON.stringify(capture)}] } };\n`);
     const out = realpathSync(mkdtempSync(join(workspace, mode + '-')));
-    const args = [join(root, 'node_modules/@tanstack/oracles/oracle-gaps/index.mjs'), '--package', sandbox, '--source', sources.join(','), '--config', config,
-      '--env-prefix', prefix, '--seed', receipt?.seed ?? String(control.replay?.seed ?? 20261001), '--contexts', '2', '--out', out,
-      ...(mode === 'authored' ? ['--mutants', mutants, '--only', 'authored:' + id] : [])];
+    // The compound sources are already patched in this disposable tree.
+    // Run their receiving test directly so no second mutation is applied.
+    const args = mode === 'manual-red'
+      ? [join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--config', config, control.test]
+      : [join(root, 'node_modules/@tanstack/oracles/oracle-gaps/index.mjs'), '--package', sandbox, '--source', sources.join(','), '--config', config,
+        '--env-prefix', prefix, '--seed', receipt?.seed ?? String(control.replay?.seed ?? 20261001), '--contexts', '2', '--out', out,
+        '--mutants', mutants, '--only', 'authored:' + id];
     const child = spawnSync(process.execPath, args, { cwd: sandbox, encoding: 'utf8', timeout: 180_000,
       env: { ...process.env, BLYG_ORACLE_FILES: control.test, WRANGLER_LOG_PATH: join(out, 'wrangler.log'),
         [prefix + '_PROPERTY']: receipt?.property, [prefix + '_PATH']: receipt?.path, [prefix + '_UNIT']: receipt?.unit } });
@@ -125,27 +131,27 @@ export function verifyOracleMutation(root: string, sandbox: string, control: Ora
     for (const file of ['error.log', 'summary.md', 'stream.log']) if (existsSync(join(out, file))) copyFileSync(join(out, file), evidence + '-' + file);
     assert.equal(child.error, undefined, `${control.name}: gap runner error\n${log}`);
     assert.equal(child.signal, null, `${control.name}: gap runner terminated\n${log}`);
+    if (mode === 'manual-red') {
+      assert.equal(child.status, 1, `${control.name}: compound receiving test did not fail\n${log}`);
+      const failures = nativeOracleFailures(log);
+      assertVerdict(failures, control);
+      return failures;
+    }
     assert.ok(existsSync(join(out, 'results.json')), `${control.name}: gap run omitted its report\n${log}`);
     const report = JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')) as GapReport;
     copyFileSync(join(out, 'results.json'), evidence + '.json');
     const output = existsSync(join(out, 'test-output.log')) ? readFileSync(join(out, 'test-output.log'), 'utf8') : '';
     writeFileSync(evidence + '-native.log', output);
-    if (mode === 'manual-red') {
-      assert.ok(report.baseline.some(file => file.file.endsWith(control.test) && file.failed > 0), `${control.name}: compound control did not make its receiving baseline RED\n${log}`);
-    } else {
-      assert.equal(child.status, 0, `${control.name}: gap runner failed\n${log}`);
-      assert.equal(report.provisional, false, `${control.name}: provisional report cannot establish a clean baseline`);
-      assert.ok(report.baseline.every(file => file.failed === 0 && !file.failure), `${control.name}: clean baseline failed`);
-      assert.ok(report.baseline.some(file => file.file.endsWith(control.test) && file.passed > 0), `${control.name}: target baseline ran no tests`);
-      assert.equal(report.nondeterministic.length, 0, `${control.name}: unstable clean baseline`);
-      const selected = report.results.filter(row => row.outcome !== 'unowned');
-      assert.ok(selected.length > 0 && selected.every(row => row.outcome === 'killed'), `${control.name}: ${mode} left an open gap; see ${evidence}.json`);
-      if (mode === 'authored') {
-        const mutant = report.results.find(row => row.id === 'authored:' + id);
-        assert.equal(mutant?.outcome, 'killed', `${control.name}: authored control was not killed`);
-        assert.ok(mutant.laws?.includes(control.law), `${control.name}: authored kill missed ${control.law}`);
-      }
-    }
+    assert.equal(child.status, 0, `${control.name}: gap runner failed\n${log}`);
+    assert.equal(report.provisional, false, `${control.name}: provisional report cannot establish a clean baseline`);
+    assert.ok(report.baseline.every(file => file.failed === 0 && !file.failure), `${control.name}: clean baseline failed`);
+    assert.ok(report.baseline.some(file => file.file.endsWith(control.test) && file.passed > 0), `${control.name}: target baseline ran no tests`);
+    assert.equal(report.nondeterministic.length, 0, `${control.name}: unstable clean baseline`);
+    const selected = report.results.filter(row => row.outcome !== 'unowned');
+    assert.ok(selected.length > 0 && selected.every(row => row.outcome === 'killed'), `${control.name}: authored run left an open gap; see ${evidence}.json`);
+    const mutant = report.results.find(row => row.id === 'authored:' + id);
+    assert.equal(mutant?.outcome, 'killed', `${control.name}: authored control was not killed`);
+    assert.ok(mutant.laws?.includes(control.law), `${control.name}: authored kill missed ${control.law}`);
     const failures = nativeOracleFailures(output);
     assertVerdict(failures, control);
     return failures;

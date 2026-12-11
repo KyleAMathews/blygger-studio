@@ -2,6 +2,7 @@
  * controls, one per defect class the oracle was written to catch. Node operator
  * switches do not reach Chromium, so each control is rebuilt into the served
  * SPA; this command reports that finite set, not a full source audit. */
+import { applyOracleClassifications } from './apply-oracle-classifications.ts';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +11,7 @@ import { prepareFormattingBaselineRunner } from './formatting-baseline-runner.ts
 import { requireFormattingCheckPurpose } from './formatting-baseline-evidence.ts';
 const args = process.argv.slice(2);
 const baseline = args.includes('--baseline-only');
+if (!baseline) applyOracleClassifications();
 if (baseline && args.some(arg => /^--(?:only|sample|diff-base)(?:=|$)/.test(arg))) throw new Error('Publish baseline must run every registration without mutation selection');
 if (baseline && ['PROPERTY', 'PATH', 'UNIT', 'CALIBRATION', 'RUNS_MULTIPLIER', 'REPLAY_WITNESS', 'REPLAY_WITNESS_MODE'].some(name => process.env['BROWSER_ORACLE_' + name] !== undefined)) throw new Error('Complete publish baselines cannot inherit replay or calibration selections');
 function take(name: string) {

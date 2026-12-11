@@ -45,7 +45,7 @@ beforeEach(async () => {
   // and reset only tables owned by this oracle, before running a new history.
   for (const sql of triggerDefinitions) await env.DB.prepare(sql.replace('CREATE TRIGGER ', 'CREATE TRIGGER IF NOT EXISTS ')).run();
   await env.DB.prepare('INSERT OR IGNORE INTO change_state(id) VALUES(1)').run();
-  await env.DB.prepare("UPDATE change_state SET epoch=lower(hex(randomblob(16))),items=0,reading=0,subscriptions=0,hoppers=0,signals=0,settings=0,feed=0,mentions=0,responses=0,interactions=0,browse=0,shelf=0 WHERE id=1").run();
+  await env.DB.prepare("UPDATE change_state SET epoch=lower(hex(randomblob(16))),items=0,reading=0,subscriptions=0,hoppers=0,signals=0,settings=0,feed=0,mentions=0,responses=0,interactions=0,browse=0,shelf=0,marks=0,imports=0,hopper_catalog=0,imported_memberships=0,imported_signals=0,thumb_labels=0 WHERE id=1").run();
   await env.DB.batch(['versions','media','items','settings','hopper_items','signals','read_state','imported_items','subscriptions','hoppers','mentions_in','mentions_out','interactions','browse_log','shelf','shelf_revision','item_syndication'].map(table => env.DB.prepare(`DELETE FROM ${table}`)));
   await clearArtifacts();
 });
@@ -314,8 +314,8 @@ function sourceDomains(action: SourceAction): string[] {
     case 'draft-change': case 'autosave': return ['items'];
     case 'subscribe': case 'rename-source': return ['subscriptions', 'reading', 'hoppers', 'feed'].sort();
     case 'poll-diagnostics': case 'etag-set': case 'etag-clear': return ['subscriptions'];
-    case 'import-old': case 'retype-import': case 'delete-import': return ['reading', 'feed'].sort();
-    case 'repair-import-html': return ['reading'];
+    case 'import-old': case 'retype-import': case 'delete-import': return ['reading', 'feed', 'imports'].sort();
+    case 'repair-import-html': return ['imports', 'reading'];
     case 'update-checked': return ['settings'];
     case 'setting-rename-away': case 'setting-rename-back': return ['settings', 'feed'].sort();
     case 'withdraw': return ['items', 'reading', 'feed'].sort();
@@ -439,7 +439,7 @@ oracleProperty({
   id: 'polling-cache-imported-dependencies', owns: ['src/changes.ts'],
   law: { statement: 'For every imported HTML repair visible in Reading and hopper memberships, both fresh DTOs change and both invalidation domains advance.', authority: 'docs/d1-polling-cache-design.md P2/R1 dependency relation and original fresh DTO second formulation', limits: 'Original imported HTML fixture and two real HTTP receivers, not independent rendering semantics.' },
   histories: [{ source: 'dependency-source', hopper: 'dependency-hopper', remote: 'r', initial: '<p>Before</p>', replacement: '<p>After</p>' }],
-  model: plan => ({ changed: plan.initial !== plan.replacement, domains: ['reading', 'hoppers'] }),
+  model: (plan: { source: string; hopper: string; remote: string; initial: string; replacement: string }) => ({ changed: plan.initial !== plan.replacement, domains: ['reading', 'hoppers'] }),
   driver: async (plan, observe) => stored(observe, async () => {
     const cookie = await login();
     await env.DB.batch([

@@ -1,0 +1,1702 @@
+{
+  "date": "2026-11-30",
+  "reviewedCommit": "a3e88482179472d6e8cd186a7bd285118a77a598",
+  "scope": {
+    "existingProperties": [
+      "private-scope-shelf",
+      "shelf-visibility-atomicity"
+    ],
+    "newOracleFiles": 0,
+    "newProductLaws": 0,
+    "historyBounds": "One replacement with replay/save-back; dormant resolution-return continuations; two controlled private-change seams. Other simultaneous lifecycle/availability changes, deployed replicas and real delegated-token authentication are not established."
+  },
+  "sourceHashes": {
+    "src/shelf.ts": "be9e780c8c2f5ec7740ff0d58d51730dacc63fb56f631e1b273456c7abc17ec2",
+    "src/api.ts": "4c7f9333145730930d32794c51a94fb7b824ee99e80e308f0526295ccadd6077",
+    "test/shelf.oracle.test.ts": "db336fc836c818bf09a8d6d9ad641fe6f1cd0402339afdd8260339d3f0aa37ac",
+    "test/shelf-oracle-model.ts": "f14cf2d4d217400a85b240c4de35349042b1a0c0de4b0ed1aadf79c62c1e2d1a",
+    "scripts/run-shelf-oracles.ts": "ef0503761d61d2e89664c33fa2fe53f8907baf4ca8ed3a43ccd59351d2f8e986",
+    "test/fixtures/shelf-mutants/review.json": "4b95affe751eaabc3616a6711c25e1c164beaa74ecd9a4644cb4211fc90e0d43",
+    "test/fixtures/shelf-mutants/subscription.json": "111b019782a51f14777fb3f99120ec12d6b0c4ab7965176bdaba9081668b04d3"
+  },
+  "originalSurvivors": {
+    "temporal": {
+      "run": {
+        "id": "830bd16c5be3",
+        "inputs": "1 source files, 1 oracle files, 0 ordinary test files, 1 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+      },
+      "provisional": false,
+      "baseline": [
+        {
+          "file": "test/shelf.oracle.test.ts",
+          "ordinary": false,
+          "passed": 651,
+          "failed": 0,
+          "skipped": 0
+        }
+      ],
+      "nondeterministic": [],
+      "excluded": [],
+      "results": [
+        {
+          "id": "authored:review-reclassify-when-hidden-anchors",
+          "source": "src/api.ts",
+          "line": 1050,
+          "function": "putShelfOperation",
+          "operator": "authored",
+          "original": "if (stored) return success(visibleShelf(stored, hidden));",
+          "replacement": "if (stored) return success(hidden.size ? await shelfAs(context, stored) : visibleShelf(stored, hidden));",
+          "outcome": "survived"
+        }
+      ]
+    },
+    "domain": {
+      "run": {
+        "id": "730881fc5a42",
+        "inputs": "1 source files, 1 oracle files, 0 ordinary test files, 1 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+      },
+      "provisional": false,
+      "baseline": [
+        {
+          "file": "test/shelf.oracle.test.ts",
+          "ordinary": false,
+          "passed": 651,
+          "failed": 0,
+          "skipped": 0
+        }
+      ],
+      "nondeterministic": [],
+      "excluded": [],
+      "results": [
+        {
+          "id": "authored:shelf-dedupes-imports-by-subscription",
+          "source": "src/shelf.ts",
+          "line": 67,
+          "function": "unique",
+          "operator": "authored",
+          "original": "JSON.stringify([entry.sub, entry.remoteId])",
+          "replacement": "JSON.stringify([entry.sub, entry.sub === OWN_SUBSCRIPTION ? entry.remoteId : ''])",
+          "outcome": "survived"
+        }
+      ]
+    },
+    "observation": {
+      "run": {
+        "id": "bb9786369969",
+        "inputs": "1 source files, 1 oracle files, 0 ordinary test files, 1 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+      },
+      "provisional": false,
+      "baseline": [
+        {
+          "file": "test/shelf.oracle.test.ts",
+          "ordinary": false,
+          "passed": 651,
+          "failed": 0,
+          "skipped": 0
+        }
+      ],
+      "nondeterministic": [],
+      "excluded": [],
+      "results": [
+        {
+          "id": "authored:review-public-tainted-copy-top-level-leak",
+          "source": "src/api.ts",
+          "line": 1030,
+          "function": "getShelfOperation",
+          "operator": "authored",
+          "original": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+          "replacement": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugWorkingCopies: (await context.env.DB.prepare(\"SELECT content_md FROM items WHERE status = 'public' AND private_taint = 1\").all()).results })",
+          "outcome": "survived"
+        }
+      ]
+    }
+  },
+  "unchangedProductionRED": {
+    "run": {
+      "id": "ae47bcddc61f",
+      "inputs": "1 source files, 1 oracle files, 0 ordinary test files, 0 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+    },
+    "provisional": true,
+    "baseline": [
+      {
+        "file": "test/shelf.oracle.test.ts",
+        "ordinary": false,
+        "failure": "private-scope-shelf > owner; public/private/imported; stored 0,1; given 2,0; current; settled; absent subscription: OracleViolation: private-scope-shelf violated at checkpoint \"replacement reply\" (law: shelf replacement preserves the caller-visible portion).",
+        "passed": 916,
+        "failed": 19,
+        "skipped": 0
+      }
+    ],
+    "nondeterministic": [],
+    "excluded": [],
+    "results": [
+      {
+        "id": "shelf.ts:M20",
+        "source": "src/shelf.ts",
+        "line": 72,
+        "function": "resolveShelfEntries",
+        "operator": "return-undefined",
+        "original": "[]",
+        "replacement": "undefined",
+        "outcome": "blocked"
+      }
+    ]
+  },
+  "repairedGREEN": {
+    "run": {
+      "id": "582d396c9e2a",
+      "inputs": "2 source files, 1 oracle files, 0 ordinary test files, 18 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+    },
+    "provisional": false,
+    "baseline": [
+      {
+        "file": "test/shelf.oracle.test.ts",
+        "ordinary": false,
+        "passed": 935,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "nondeterministic": [],
+    "excluded": [],
+    "results": [
+      {
+        "id": "shelf.ts:M1",
+        "source": "src/shelf.ts",
+        "line": 50,
+        "function": "readStatements",
+        "operator": "value-undefined",
+        "original": "db.prepare(`SELECT s.subscription_id, s.remote_id FROM shelf s\n    WHERE ${resolvesSql('s.subscription_id', 's.remote_id')}\n    ORDER BY s.position, s.subscription_id, s.remote_id`)",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M2",
+        "source": "src/shelf.ts",
+        "line": 51,
+        "function": "readStatements",
+        "operator": "value-undefined",
+        "original": "resolvesSql('s.subscription_id', 's.remote_id')",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M3",
+        "source": "src/shelf.ts",
+        "line": 53,
+        "function": "readStatements",
+        "operator": "value-undefined",
+        "original": "db.prepare(`SELECT ${REVISION} AS revision`)",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M20",
+        "source": "src/shelf.ts",
+        "line": 72,
+        "function": "resolveShelfEntries",
+        "operator": "return-undefined",
+        "original": "[]",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given empty; current; private after shelf read"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M28",
+        "source": "src/shelf.ts",
+        "line": 84,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "original": "db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision)",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M29",
+        "source": "src/shelf.ts",
+        "line": 85,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "original": "unique(entries).slice(0, SHELF_MAX).map(({ sub, remoteId }, position) => db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)\n      SELECT ?1, ?2, ?4 WHERE ${resolvesSql('?1', '?2')}${guard}`).bind(sub, remoteId, expectedRevision, position))",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M30",
+        "source": "src/shelf.ts",
+        "line": 85,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "original": "db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)\n      SELECT ?1, ?2, ?4 WHERE ${resolvesSql('?1', '?2')}${guard}`).bind(sub, remoteId, expectedRevision, position)",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M31",
+        "source": "src/shelf.ts",
+        "line": 86,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "original": "resolvesSql('?1', '?2')",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M32",
+        "source": "src/shelf.ts",
+        "line": 87,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "original": "db.prepare(`INSERT INTO shelf_revision(id, revision) SELECT 1, ${REVISION} + 1 WHERE 1 AND ${REVISION} = ?\n      ON CONFLICT(id) DO UPDATE SET revision = excluded.revision`).bind(expectedRevision)",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M33",
+        "source": "src/shelf.ts",
+        "line": 91,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "original": "db.batch([...statements, ...readStatements(db)])",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M34",
+        "source": "src/shelf.ts",
+        "line": 91,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "original": "readStatements(db)",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M35",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "if-true",
+        "original": "results[statements.length - 1].meta.changes",
+        "replacement": "true",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M36",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "if-false",
+        "original": "results[statements.length - 1].meta.changes",
+        "replacement": "false",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M37",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "arithmetic-swap",
+        "original": "-",
+        "replacement": "+",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M38",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "return-undefined",
+        "original": "shelfFrom(results[statements.length], results[statements.length + 1])",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M39",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "value-undefined",
+        "original": "shelfFrom(results[statements.length], results[statements.length + 1])",
+        "replacement": "undefined",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "shelf.ts:M40",
+        "source": "src/shelf.ts",
+        "line": 92,
+        "function": "replaceShelf",
+        "operator": "arithmetic-swap",
+        "original": "+",
+        "replacement": "-",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-refuses-first-save",
+        "source": "src/shelf.ts",
+        "line": 81,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "original": "export async function replaceShelf(db: D1Database, entries: readonly ShelfEntry[], expectedRevision: number): Promise<Shelf | undefined> {",
+        "replacement": "export async function replaceShelf(db: D1Database, entries: readonly ShelfEntry[], expectedRevision: number): Promise<Shelf | undefined> {\n  if (expectedRevision === 0) return undefined;",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; private/public/draft; stored ; given empty; current; settled; initial revision 0"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-reclassifies-success-receipt",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "original": "if (stored) return success(visibleShelf(stored, hidden));",
+        "replacement": "if (stored) return success(await shelfAs(context, stored));",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-success-exposes-hidden-anchors",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "original": "if (stored) return success(visibleShelf(stored, hidden));",
+        "replacement": "if (stored) return success(stored);",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,2,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-confuses-reference-origins",
+        "source": "src/api.ts",
+        "line": 1023,
+        "function": "isOwn",
+        "operator": "authored",
+        "original": "entry.sub === OWN_SUBSCRIPTION && hidden.has(entry.remoteId)",
+        "replacement": "hidden.has(entry.remoteId)",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; private/imported/other origin; stored 0,1,2; given 2,0,1,2; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-admits-withdrawn-reference",
+        "source": "src/shelf.ts",
+        "line": 45,
+        "function": "resolvesSql",
+        "operator": "authored",
+        "original": "AND i.status != 'withdrawn'",
+        "replacement": "AND 1 = 1",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/public; stored 2,0,1; given 3,0; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-drops-retained-tombstone",
+        "source": "src/shelf.ts",
+        "line": 47,
+        "function": "resolvesSql",
+        "operator": "authored",
+        "original": "(m.state = 'current' OR m.pinned_version_retained IS NOT NULL)",
+        "replacement": "(m.state = 'current')",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; retained tombstone/public/private; stored 0,1; given 1,0,1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-reclassify-when-hidden-anchors",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "original": "if (stored) return success(visibleShelf(stored, hidden));",
+        "replacement": "if (stored) return success(hidden.size ? await shelfAs(context, stored) : visibleShelf(stored, hidden));",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,2,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:shelf-dedupes-imports-by-subscription",
+        "source": "src/shelf.ts",
+        "line": 67,
+        "function": "unique",
+        "operator": "authored",
+        "original": "JSON.stringify([entry.sub, entry.remoteId])",
+        "replacement": "JSON.stringify([entry.sub, entry.sub === OWN_SUBSCRIPTION ? entry.remoteId : ''])",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; private/imported/imported/public; stored 1,0,2; given 2,1,2; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-public-tainted-copy-top-level-leak",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "original": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+        "replacement": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugWorkingCopies: (await context.env.DB.prepare(\"SELECT content_md FROM items WHERE status = 'public' AND private_taint = 1\").all()).results })",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; tainted public/public/private; stored 0,1; given 1,0,1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-stored-unresolved-read",
+        "source": "src/shelf.ts",
+        "line": 51,
+        "function": "readStatements",
+        "operator": "authored",
+        "original": "WHERE ${resolvesSql('s.subscription_id', 's.remote_id')}",
+        "replacement": "WHERE 1",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/public; stored 2,0,1; given 3,0; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-retains-dormant-on-replacement",
+        "source": "src/shelf.ts",
+        "line": 84,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "original": "db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision)",
+        "replacement": "db.prepare(`DELETE FROM shelf WHERE ${resolvesSql('shelf.subscription_id', 'shelf.remote_id')} AND ${REVISION} = ?`).bind(expectedRevision)",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/public; stored 2,0,1; given 3,0; current; settled; resolution return after replacement"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-stale-purges-dormant",
+        "source": "src/shelf.ts",
+        "line": 84,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "original": "db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision)",
+        "replacement": "db.prepare(`DELETE FROM shelf WHERE ${REVISION} = ? OR NOT ${resolvesSql('shelf.subscription_id', 'shelf.remote_id')}`).bind(expectedRevision)",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/withdrawn/public; stored 2,0,1; given 3,0; stale; settled; resolution return after replacement"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-temporal-entry-extras",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "original": "if (stored) return success(visibleShelf(stored, hidden));",
+        "replacement": "if (stored) { const projected = visibleShelf(stored, hidden); const nowHidden = await hiddenOwnIds(context.env.DB, context.access, stored.entries.filter(e => e.sub === OWN_SUBSCRIPTION).map(e => e.remoteId)); return success(!hidden.size && nowHidden.size ? { ...projected, entries: projected.entries.map(e => ({ ...e, debug: true })) } : projected); }",
+        "outcome": "killed",
+        "by": [
+          "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+        ],
+        "laws": [
+          "overlapping shelf operations have one complete ordering"
+        ]
+      },
+      {
+        "id": "authored:review-public-taint-mark-leak",
+        "source": "src/api.ts",
+        "line": 1030,
+        "function": "getShelfOperation",
+        "operator": "authored",
+        "original": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+        "replacement": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugPrivateTaint: (await context.env.DB.prepare(\"SELECT MAX(private_taint) AS taint FROM items WHERE status = 'public'\").first<{ taint: number }>())?.taint ?? 0 })",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > reader; tainted public/public/private; stored 0,1; given 1,0,1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:review-manage-only-draft-text",
+        "source": "src/api.ts",
+        "line": 1050,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "original": "if (stored) return success(visibleShelf(stored, hidden));",
+        "replacement": "if (stored) { const projected = visibleShelf(stored, hidden); return success(context.access && !context.access.scope.includes('owner:read') ? { ...projected, debugDrafts: (await context.env.DB.prepare(\"SELECT content_md FROM items WHERE status = 'draft' AND private_taint = 0\").all()).results } : projected); }",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > manager without read; private/public/draft; stored 0,1,2; given 1; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-accepts-orphan-imports",
+        "source": "src/shelf.ts",
+        "line": 46,
+        "function": "resolvesSql",
+        "operator": "authored",
+        "original": "JOIN subscriptions u ON u.id = m.subscription_id",
+        "replacement": "LEFT JOIN subscriptions u ON u.id = m.subscription_id",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; public/private/imported; stored 0,1; given 2,0; current; settled; absent subscription"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-unresolved-entry-takes-hidden-slot",
+        "source": "src/api.ts",
+        "line": 1040,
+        "function": "putShelfOperation",
+        "operator": "authored",
+        "original": "const given = (await resolveShelfEntries(context.env.DB, unique(entries))).filter((e) => !isOwn(hidden)(e));",
+        "replacement": "const given = unique(entries).filter((e) => !isOwn(hidden)(e));",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > manager; public/private/withdrawn/draft; stored 0,1; given 2,0; current; settled"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      },
+      {
+        "id": "authored:shelf-refuses-present-zero-row",
+        "source": "src/shelf.ts",
+        "line": 88,
+        "function": "replaceShelf",
+        "operator": "authored",
+        "original": "ON CONFLICT(id) DO UPDATE SET revision = excluded.revision",
+        "replacement": "ON CONFLICT(id) DO UPDATE SET revision = excluded.revision WHERE shelf_revision.revision > 0",
+        "outcome": "killed",
+        "by": [
+          "private-scope-shelf > owner; private/public/draft; stored ; given empty; current; settled; initial revision 0"
+        ],
+        "laws": [
+          "shelf replacement preserves the caller-visible portion"
+        ]
+      }
+    ]
+  },
+  "preservation": {
+    "oldHistories": 639,
+    "retained": 639,
+    "comparisons": 1278,
+    "settled": 837,
+    "temporal": 79,
+    "uniqueHistoryNames": 916,
+    "staleResolutionReturns": 36,
+    "freshPrivateText": 6,
+    "combinedAdapter": 1
+  },
+  "sqlFormComparison": {
+    "sameSubscriptionFixInBothForms": true,
+    "sameNormalizationFixInBothForms": true,
+    "legacy": {
+      "run": {
+        "id": "16d1cb3f8cfa",
+        "inputs": "1 source files, 1 oracle files, 0 ordinary test files, 0 authored mutants, seed 20261001, pool threads; a partial run (--only or --sample)"
+      },
+      "provisional": false,
+      "baseline": [
+        {
+          "file": "test/shelf.oracle.test.ts",
+          "ordinary": false,
+          "passed": 935,
+          "failed": 0,
+          "skipped": 0
+        }
+      ],
+      "nondeterministic": [],
+      "excluded": [],
+      "results": [
+        {
+          "id": "shelf.ts:M1",
+          "source": "src/shelf.ts",
+          "line": 53,
+          "function": "readStatements",
+          "operator": "value-undefined",
+          "original": "db.prepare(`SELECT s.subscription_id, s.remote_id FROM shelf s\n    LEFT JOIN items i ON s.subscription_id = '${OWN_SUBSCRIPTION}' AND i.id = s.remote_id\n    LEFT JOIN imported_items m ON s.subscription_id != '${OWN_SUBSCRIPTION}' AND m.subscription_id = s.subscription_id AND m.remote_id = s.remote_id\n    LEFT JOIN subscriptions u ON s.subscription_id != '${OWN_SUBSCRIPTION}' AND u.id = s.subscription_id\n    WHERE (i.id IS NOT NULL AND i.status != 'withdrawn') OR (m.remote_id IS NOT NULL AND u.id IS NOT NULL AND (m.state = 'current' OR m.pinned_version_retained IS NOT NULL))\n    ORDER BY s.position, s.subscription_id, s.remote_id`)",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M2",
+          "source": "src/shelf.ts",
+          "line": 59,
+          "function": "readStatements",
+          "operator": "value-undefined",
+          "original": "db.prepare(`SELECT ${REVISION} AS revision`)",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M19",
+          "source": "src/shelf.ts",
+          "line": 78,
+          "function": "resolveShelfEntries",
+          "operator": "return-undefined",
+          "original": "[]",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given empty; current; private after shelf read"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M27",
+          "source": "src/shelf.ts",
+          "line": 90,
+          "function": "replaceShelf",
+          "operator": "value-undefined",
+          "original": "db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision)",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M28",
+          "source": "src/shelf.ts",
+          "line": 91,
+          "function": "replaceShelf",
+          "operator": "value-undefined",
+          "original": "unique(entries).slice(0, SHELF_MAX).map(({ sub, remoteId }, position) => db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)\n      SELECT ?1, ?2, ?4 WHERE ${LEGACY_RESOLVES}${guard}`).bind(sub, remoteId, expectedRevision, position))",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M29",
+          "source": "src/shelf.ts",
+          "line": 91,
+          "function": "replaceShelf",
+          "operator": "value-undefined",
+          "original": "db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)\n      SELECT ?1, ?2, ?4 WHERE ${LEGACY_RESOLVES}${guard}`).bind(sub, remoteId, expectedRevision, position)",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M30",
+          "source": "src/shelf.ts",
+          "line": 93,
+          "function": "replaceShelf",
+          "operator": "value-undefined",
+          "original": "db.prepare(`INSERT INTO shelf_revision(id, revision) SELECT 1, ${REVISION} + 1 WHERE 1 AND ${REVISION} = ?\n      ON CONFLICT(id) DO UPDATE SET revision = excluded.revision`).bind(expectedRevision)",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M31",
+          "source": "src/shelf.ts",
+          "line": 97,
+          "function": "replaceShelf",
+          "operator": "value-undefined",
+          "original": "db.batch([...statements, ...readStatements(db)])",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M32",
+          "source": "src/shelf.ts",
+          "line": 97,
+          "function": "replaceShelf",
+          "operator": "value-undefined",
+          "original": "readStatements(db)",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M33",
+          "source": "src/shelf.ts",
+          "line": 98,
+          "function": "replaceShelf",
+          "operator": "if-true",
+          "original": "results[statements.length - 1].meta.changes",
+          "replacement": "true",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M34",
+          "source": "src/shelf.ts",
+          "line": 98,
+          "function": "replaceShelf",
+          "operator": "if-false",
+          "original": "results[statements.length - 1].meta.changes",
+          "replacement": "false",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M35",
+          "source": "src/shelf.ts",
+          "line": 98,
+          "function": "replaceShelf",
+          "operator": "arithmetic-swap",
+          "original": "-",
+          "replacement": "+",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M36",
+          "source": "src/shelf.ts",
+          "line": 98,
+          "function": "replaceShelf",
+          "operator": "return-undefined",
+          "original": "shelfFrom(results[statements.length], results[statements.length + 1])",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M37",
+          "source": "src/shelf.ts",
+          "line": 98,
+          "function": "replaceShelf",
+          "operator": "value-undefined",
+          "original": "shelfFrom(results[statements.length], results[statements.length + 1])",
+          "replacement": "undefined",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        },
+        {
+          "id": "shelf.ts:M38",
+          "source": "src/shelf.ts",
+          "line": 98,
+          "function": "replaceShelf",
+          "operator": "arithmetic-swap",
+          "original": "+",
+          "replacement": "-",
+          "outcome": "killed",
+          "by": [
+            "shelf-visibility-atomicity > manager; draft/public/private; stored 0,1; given 1,0; current; private before write"
+          ],
+          "laws": [
+            "overlapping shelf operations have one complete ordering"
+          ]
+        }
+      ]
+    },
+    "sharedSites": [
+      {
+        "semanticSite": "readStatements:entry-query",
+        "legacyId": "shelf.ts:M1",
+        "currentId": "shelf.ts:M1",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "readStatements:value-undefined:db.prepare(`SELECT ${REVISION} AS revision`)",
+        "legacyId": "shelf.ts:M2",
+        "currentId": "shelf.ts:M3",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "resolveShelfEntries:return-undefined:[]",
+        "legacyId": "shelf.ts:M19",
+        "currentId": "shelf.ts:M20",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:value-undefined:db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision)",
+        "legacyId": "shelf.ts:M27",
+        "currentId": "shelf.ts:M28",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:value-undefined:unique(entries).slice(0, SHELF_MAX).map(({ sub, remoteId }, position) => db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)\n      SELECT ?1, ?2, ?4 WHERE ${ELIGIBILITY}${guard}`).bind(sub, remoteId, expectedRevision, position))",
+        "legacyId": "shelf.ts:M28",
+        "currentId": "shelf.ts:M29",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:value-undefined:db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)\n      SELECT ?1, ?2, ?4 WHERE ${ELIGIBILITY}${guard}`).bind(sub, remoteId, expectedRevision, position)",
+        "legacyId": "shelf.ts:M29",
+        "currentId": "shelf.ts:M30",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:value-undefined:db.prepare(`INSERT INTO shelf_revision(id, revision) SELECT 1, ${REVISION} + 1 WHERE 1 AND ${REVISION} = ?\n      ON CONFLICT(id) DO UPDATE SET revision = excluded.revision`).bind(expectedRevision)",
+        "legacyId": "shelf.ts:M30",
+        "currentId": "shelf.ts:M32",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:value-undefined:db.batch([...statements, ...readStatements(db)])",
+        "legacyId": "shelf.ts:M31",
+        "currentId": "shelf.ts:M33",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:value-undefined:readStatements(db)",
+        "legacyId": "shelf.ts:M32",
+        "currentId": "shelf.ts:M34",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:if-true:results[statements.length - 1].meta.changes",
+        "legacyId": "shelf.ts:M33",
+        "currentId": "shelf.ts:M35",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:if-false:results[statements.length - 1].meta.changes",
+        "legacyId": "shelf.ts:M34",
+        "currentId": "shelf.ts:M36",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:arithmetic-swap:-",
+        "legacyId": "shelf.ts:M35",
+        "currentId": "shelf.ts:M37",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:return-undefined:shelfFrom(results[statements.length], results[statements.length + 1])",
+        "legacyId": "shelf.ts:M36",
+        "currentId": "shelf.ts:M38",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:value-undefined:shelfFrom(results[statements.length], results[statements.length + 1])",
+        "legacyId": "shelf.ts:M37",
+        "currentId": "shelf.ts:M39",
+        "legacy": "killed",
+        "current": "killed"
+      },
+      {
+        "semanticSite": "replaceShelf:arithmetic-swap:+",
+        "legacyId": "shelf.ts:M38",
+        "currentId": "shelf.ts:M40",
+        "legacy": "killed",
+        "current": "killed"
+      }
+    ],
+    "newSites": [
+      {
+        "id": "shelf.ts:M2",
+        "function": "readStatements",
+        "original": "resolvesSql('s.subscription_id', 's.remote_id')",
+        "outcome": "killed"
+      },
+      {
+        "id": "shelf.ts:M31",
+        "function": "replaceShelf",
+        "original": "resolvesSql('?1', '?2')",
+        "outcome": "killed"
+      }
+    ],
+    "restoration": {
+      "canonicalHash": "be9e780c8c2f5ec7740ff0d58d51730dacc63fb56f631e1b273456c7abc17ec2",
+      "restoredHash": "be9e780c8c2f5ec7740ff0d58d51730dacc63fb56f631e1b273456c7abc17ec2",
+      "restored": true
+    }
+  },
+  "checkerProbes": [
+    {
+      "name": "pre-change visible text",
+      "want": "pass",
+      "actual": "pass",
+      "pass": true
+    },
+    {
+      "name": "save-first visible text",
+      "want": "pass",
+      "actual": "pass",
+      "pass": true
+    },
+    {
+      "name": "private-first hidden text",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "replacement reply"
+    },
+    {
+      "name": "later replay hidden text",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "stale replay"
+    },
+    {
+      "name": "fresh private source text",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "replacement reply"
+    },
+    {
+      "name": "positive taint mark",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "replacement reply"
+    },
+    {
+      "name": "positive debug taint alias",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "replacement reply"
+    },
+    {
+      "name": "manage-only ordinary draft",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "replacement reply"
+    },
+    {
+      "name": "private manager without read",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "replacement reply"
+    },
+    {
+      "name": "private-only forbidden GET identity",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "caller read"
+    },
+    {
+      "name": "escaped hidden identity key",
+      "want": "violation",
+      "actual": "violation",
+      "pass": true,
+      "checkpoint": "caller read"
+    },
+    {
+      "name": "masked zero taint mark",
+      "want": "pass",
+      "actual": "pass",
+      "pass": true
+    }
+  ],
+  "observerPreservation": {
+    "pairedObservationsEqual": 521,
+    "fixtureMarkerMapping": "same logical marker index; new tokens have a terminator so index1 cannot prefix index10",
+    "large": {
+      "items": 2000,
+      "returned": 991,
+      "old": {
+        "idTextSplits": 2000,
+        "markerTextScans": 2000,
+        "fixtureArraySearches": 9920
+      },
+      "optimized": {
+        "idTextSplits": 10,
+        "markerTextScans": 1,
+        "fixtureArraySearches": 0
+      }
+    }
+  },
+  "localCost": {
+    "finding": "DR06-R2",
+    "recorded_utc": "2026-11-30T23:52:28.579518+00:00",
+    "reviewed_source_commit": "a3e88482179472d6e8cd186a7bd285118a77a598",
+    "wrangler_version": "4.169.0",
+    "mode": "synthetic local D1 only",
+    "fixture": {
+      "items": 1,
+      "subscriptions": 1,
+      "imported_items": 100,
+      "subscription_primary_key": "id",
+      "import_primary_key": [
+        "subscription_id",
+        "remote_id"
+      ]
+    },
+    "pairs": [
+      {
+        "case": "one own reference",
+        "old_returned_rows": 1,
+        "joined_returned_rows": 1,
+        "ordered_results_equal": true,
+        "old_meta": {
+          "duration": 0
+        },
+        "joined_meta": {
+          "duration": 0
+        }
+      },
+      {
+        "case": "one imported reference",
+        "old_returned_rows": 1,
+        "joined_returned_rows": 1,
+        "ordered_results_equal": true,
+        "old_meta": {
+          "duration": 0
+        },
+        "joined_meta": {
+          "duration": 0
+        }
+      },
+      {
+        "case": "100 imported references",
+        "old_returned_rows": 100,
+        "joined_returned_rows": 100,
+        "ordered_results_equal": true,
+        "old_meta": {
+          "duration": 1
+        },
+        "joined_meta": {
+          "duration": 0
+        }
+      }
+    ],
+    "metadata_keys": [
+      "duration"
+    ],
+    "rows_read_available": false,
+    "old_plan": [
+      {
+        "id": 3,
+        "parent": 0,
+        "notused": 0,
+        "detail": "SCAN e VIRTUAL TABLE INDEX 1:"
+      },
+      {
+        "id": 12,
+        "parent": 0,
+        "notused": 0,
+        "detail": "CORRELATED SCALAR SUBQUERY 1"
+      },
+      {
+        "id": 17,
+        "parent": 12,
+        "notused": 39,
+        "detail": "SEARCH i USING INDEX sqlite_autoindex_items_1 (id=?)"
+      },
+      {
+        "id": 35,
+        "parent": 0,
+        "notused": 0,
+        "detail": "CORRELATED SCALAR SUBQUERY 2"
+      },
+      {
+        "id": 40,
+        "parent": 35,
+        "notused": 39,
+        "detail": "SEARCH m USING INDEX sqlite_autoindex_imported_items_1 (subscription_id=? AND remote_id=?)"
+      },
+      {
+        "id": 68,
+        "parent": 0,
+        "notused": 0,
+        "detail": "USE TEMP B-TREE FOR ORDER BY"
+      }
+    ],
+    "joined_plan": [
+      {
+        "id": 3,
+        "parent": 0,
+        "notused": 0,
+        "detail": "SCAN e VIRTUAL TABLE INDEX 1:"
+      },
+      {
+        "id": 12,
+        "parent": 0,
+        "notused": 0,
+        "detail": "CORRELATED SCALAR SUBQUERY 1"
+      },
+      {
+        "id": 17,
+        "parent": 12,
+        "notused": 39,
+        "detail": "SEARCH i USING INDEX sqlite_autoindex_items_1 (id=?)"
+      },
+      {
+        "id": 35,
+        "parent": 0,
+        "notused": 0,
+        "detail": "CORRELATED SCALAR SUBQUERY 2"
+      },
+      {
+        "id": 41,
+        "parent": 35,
+        "notused": 45,
+        "detail": "SEARCH u USING COVERING INDEX sqlite_autoindex_subscriptions_1 (id=?)"
+      },
+      {
+        "id": 52,
+        "parent": 35,
+        "notused": 47,
+        "detail": "SEARCH m USING INDEX sqlite_autoindex_imported_items_1 (subscription_id=? AND remote_id=?)"
+      },
+      {
+        "id": 79,
+        "parent": 0,
+        "notused": 0,
+        "detail": "USE TEMP B-TREE FOR ORDER BY"
+      }
+    ],
+    "query_file_sha256": "774765b4e276781a3ca292480602dd8c8e3e31fa7e2a05f4dd187a9e71ca93c3",
+    "limits": [
+      "Local Wrangler returns duration only, without rows_read/rows_written.",
+      "Returned row counts are results, not billed/read counters.",
+      "Tiny quantized durations are not a performance benchmark.",
+      "Fixture omits unrelated production columns, triggers and indexes. Relevant lookup primary keys match production.",
+      "Same-subscription imports only; no deployed D1 measurement, replica, cache or billing claim.",
+      "Standalone resolution SELECT models premerge normalization SQL; complete API transactions and repeated checkpoints were not measured.",
+      "No production data, credentials, login, deployment, remote insights or dev server. An ephemeral local Worker listener required narrowly scoped escalation."
+    ]
+  },
+  "openEvidence": {
+    "id": "DR06-R2",
+    "disposition": "confirmed-open",
+    "gap": "Exact deployed D1 rows_read cost is not measured. Local query plans show an indexed lookup but returned rows and timings are not billed read counts.",
+    "owner": "PR maintainer",
+    "resumeCondition": "Authorized deployed D1-insights measurement of the added eligibility lookup",
+    "risk": "The added lookup cost is not quantified against the daily D1 read budget."
+  },
+  "lossAudit": {
+    "totals": {
+      "fixed-now": 26,
+      "duplicate": 6,
+      "accepted-design": 1,
+      "stale": 7,
+      "confirmed-open": 1
+    },
+    "items": [
+      {
+        "id": "DR01",
+        "disposition": "fixed-now",
+        "rawClaim": "At most one held imported identity per subscription; dedupe keyed only by subscription could drop a second distinct post without current oracle detection.",
+        "durableValue": "Case family identified independently"
+      },
+      {
+        "id": "TR01",
+        "disposition": "fixed-now",
+        "rawClaim": "Every race has no pre-existing hidden stored anchor; receipt reclassification conditional on captured hidden.size>0 may pass current races.",
+        "durableValue": "Case family identified independently"
+      },
+      {
+        "id": "OR01",
+        "disposition": "fixed-now",
+        "rawClaim": "Protected-mentions projection ignores public tainted working-copy text/private_taint leaked in extra response fields.",
+        "durableValue": "Case family identified independently"
+      },
+      {
+        "id": "TR02",
+        "disposition": "fixed-now",
+        "rawClaim": "Combined fallback can report after-read reach from requested timing rather than delivered seam.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "DR02",
+        "disposition": "fixed-now",
+        "rawClaim": "Stored unresolved own/imported members absent from GET/anchor grammar.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "DR03",
+        "disposition": "fixed-now",
+        "rawClaim": "No resolution-revival continuation distinguishes permanent PUT purge from merely hidden dormant rows.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "DR04",
+        "disposition": "fixed-now",
+        "rawClaim": "Manage without read legally admits PUT but has no successful shelf business history; neighbor only checks guard admission.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "DR05",
+        "disposition": "fixed-now",
+        "rawClaim": "Selected capacity/unresolved/revision interactions remain unjudged; no blanket Cartesian-product demand or alleged bug.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "DR06",
+        "disposition": "fixed-now",
+        "rawClaim": "Missing subscription is bundled with missing imported row; real poll may recreate orphan import and shelf resolves it without subscription lookup.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "OR02",
+        "disposition": "fixed-now",
+        "rawClaim": "Save-first mention saturation and labels projection hide extra keys inside strict ShelfEntry receipt. Duplicate IDs alone not proven privacy violation.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "OR03",
+        "disposition": "fixed-now",
+        "rawClaim": "Decoded hidden identity represented as JSON Unicode escapes is ignored outside entries.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "OR04",
+        "disposition": "duplicate",
+        "duplicateOf": "DR02",
+        "rawClaim": "Read resolution filter has no stored-unresolved witness; shared classifier kills do not establish read filter sensitivity.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "OR05",
+        "disposition": "fixed-now",
+        "rawClaim": "Shared SQL predicate/read refactor lacks same strengthened oracle old/new production shared-key evidence; model output preservation is different.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "OR06",
+        "disposition": "fixed-now",
+        "rawClaim": "Corrupt-trace calibrations fabricate protectedMentions and do not exercise extraction or serialization.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "OR02-content",
+        "disposition": "fixed-now",
+        "rawClaim": "Fresh private content during overlap would require a content-change dimension; existing transition only changes status/taint. No new policy inferred from duplicate identity/prechange text.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "TR-NF",
+        "disposition": "accepted-design",
+        "rawClaim": "Existing whole-trace allowed set, current success capture, fresh stale replay and local native seams appear consistent; no current product bug claimed.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "DR-NF",
+        "disposition": "stale",
+        "rawClaim": "Rank model is structurally independent; indices represent injective qualified identities; raw cap versus dedupe and prior unresolved prefix repair have useful sensitivity.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "OR-NF",
+        "disposition": "stale",
+        "rawClaim": "Real route witnesses, exactTrace and strict gate are present; no current product leak claimed; delegated-token authentication and deployed replicas remain explicit limits.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "OR-SETUP",
+        "disposition": "stale",
+        "rawClaim": "Initial extra-argument refusal, unowned module-position mutant and sandbox Worker startup are setup/unreached outcomes, not kills or survivors.",
+        "durableValue": "Retain unique source detail even where overlapping"
+      },
+      {
+        "id": "TFR01",
+        "disposition": "fixed-now",
+        "rawClaim": "Strict-entry calibration injects identity/private marker as well as extra key, so private-copy detector could reject it even without entryShape enforcement.",
+        "durableValue": "Each control must distinguish its target guarantee"
+      },
+      {
+        "id": "DR03-F1",
+        "disposition": "fixed-now",
+        "rawClaim": "Resolution-return histories cover403refusal but not409stale denial; stale storage can purge dormant rows unseen.",
+        "durableValue": "Preserve legality, conditional refusal and independent sensitivity"
+      },
+      {
+        "id": "OR01-F1",
+        "disposition": "fixed-now",
+        "rawClaim": "Canonical private_taint1 flag alone remains invisible despite MASKED.private_taint=0 privacy authority.",
+        "durableValue": "Preserve legality, conditional refusal and independent sensitivity"
+      },
+      {
+        "id": "OR02-F1",
+        "disposition": "duplicate",
+        "duplicateOf": "TFR01",
+        "rawClaim": "Shape calibration also leaks marker text; duplicate of TFR01/TR03 but distinct raw source preserved.",
+        "durableValue": "Preserve legality, conditional refusal and independent sensitivity"
+      },
+      {
+        "id": "OR02-F2",
+        "disposition": "fixed-now",
+        "rawClaim": "Classifying future-private marker as always secret rejects pre-change visible text in open top-level metadata, narrowing save-first freedom.",
+        "durableValue": "Preserve legality, conditional refusal and independent sensitivity"
+      },
+      {
+        "id": "TR01-R1",
+        "disposition": "duplicate",
+        "duplicateOf": "TR01",
+        "rawClaim": "Source extension retains all18originalracehistories and adds54anchoredones; nativekillstillrequired.",
+        "durableValue": "Preserve legality, conditional refusal and independent sensitivity"
+      },
+      {
+        "id": "TR02-R1",
+        "disposition": "duplicate",
+        "duplicateOf": "TR02",
+        "rawClaim": "Requested/delivered labels repaired; actualcombinedadapterprobe remains pending.",
+        "durableValue": "Preserve legality, conditional refusal and independent sensitivity"
+      },
+      {
+        "id": "TR03",
+        "disposition": "duplicate",
+        "duplicateOf": "TFR01",
+        "rawClaim": "Harmless extra-field calibration needed; duplicate of TFR01 with original reviewer wording retained.",
+        "durableValue": "Preserve legality, conditional refusal and independent sensitivity"
+      },
+      {
+        "id": "DR06-NF1",
+        "disposition": "stale",
+        "rawClaim": "Fixture hash and pending-poll setup independently checked against source; producer cancellation freedom retained.",
+        "durableValue": "Preserve legality, conditional refusal and independent sensitivity"
+      },
+      {
+        "id": "OR07",
+        "disposition": "fixed-now",
+        "rawClaim": "Manage-only caller may be allowed ordinary draft text as PUT metadata, and private manager without read bypasses all content marker recording.",
+        "durableValue": "Visibility and read authority are independent dimensions"
+      },
+      {
+        "id": "RF01",
+        "disposition": "fixed-now",
+        "rawClaim": "Private scope without read/manage bypasses hidden ID observation even on forbidden GET; an error debug hidden identity may pass despite no resource read authority.",
+        "durableValue": "Private scope alone is not a resource read grant"
+      },
+      {
+        "id": "DR06-R1",
+        "disposition": "duplicate",
+        "duplicateOf": "DR06",
+        "rawClaim": "Independent source review accepts one shared imported EXISTS inner JOIN to subscriptions; retains current/retained states, paused/degraded subscriptions, kinds and own refs. LEFT JOIN control restores exact defect.",
+        "durableValue": "Same choke point and explicit row-cost evidence"
+      },
+      {
+        "id": "DR06-R2",
+        "disposition": "confirmed-open",
+        "rawClaim": "Subscription guard adds indexed lookups at eligibility checkpoints; exact D1 rows_read unmeasured at review, local cost probe pending.",
+        "durableValue": "Same choke point and explicit row-cost evidence"
+      },
+      {
+        "id": "E-REG",
+        "disposition": "fixed-now",
+        "rawClaim": "pnpm test -- --maxWorkers forwarded an extra separator and broadened filters; ordinary run stopped by recorded Vitest PID36981 and rerun via pnpm exec vitest with exact five files, using completed build.",
+        "durableValue": "pnpm exec passes CLI arguments directly; avoid npm-style separator"
+      },
+      {
+        "id": "RF02",
+        "disposition": "fixed-now",
+        "rawClaim": "Observer computes raw hidden-ID splits for every public item and searches all fixture imports for every JSON object, causing large histories to repeat text scans. Working-copy marker prefixes also overlap (marker1 prefixes marker10).",
+        "durableValue": "Cheap verification and unambiguous confidential/public fixture values"
+      },
+      {
+        "id": "TR-SETUP",
+        "disposition": "stale",
+        "rawClaim": "Temporal sandbox Worker startup and supplementary out-of-package config were refused; neither counts as kill or RED.",
+        "durableValue": "Never count refusal/startup as kill"
+      },
+      {
+        "id": "DR-SETUP",
+        "disposition": "stale",
+        "rawClaim": "Domain orphan receiving probe config was refused; root later used the same real producer in the primary oracle, yielding native RED.",
+        "durableValue": "Never count refusal/startup as kill"
+      },
+      {
+        "id": "D1-SETUP",
+        "disposition": "stale",
+        "rawClaim": "Synthetic local cost CLI listener initially EPERM; narrow escalation enabled local-only query-plan run, no deployed row counters exposed.",
+        "durableValue": "Never count refusal/startup as kill"
+      },
+      {
+        "id": "RF03",
+        "disposition": "fixed-now",
+        "rawClaim": "Six large capacity histories collapse to three names because label omits dormant kind; native baseline935 but capture metadata unique932.",
+        "durableValue": "Named replay and mutation attribution must identify every constructed history"
+      },
+      {
+        "id": "RF04",
+        "disposition": "fixed-now",
+        "rawClaim": "Critical temporal mutations cannot fail until837settled cases complete; new distinguishing settled cases are also late. This amplifies expensive mutation verification despite bounded histories.",
+        "durableValue": "Design for CI through execution order, not reduced coverage or weakened judgments"
+      },
+      {
+        "id": "RF05",
+        "disposition": "fixed-now",
+        "rawClaim": "shared origin IDs predicate used presence of remoteIds, now also present on noncolliding same-sub/capacity fixtures; member flags used item0 rather than stored membership.",
+        "durableValue": "Reach names must state the relationship actually entered"
+      },
+      {
+        "id": "DR-ACCT01",
+        "disposition": "fixed-now",
+        "rawClaim": "Initial and follow-up finding chronology was conflated in the account.",
+        "durableValue": "Distinguish initial oracle-first planning from later discovered enforcement gaps."
+      }
+    ]
+  },
+  "gatePostcheck": {
+    "mode": "Postcheck probe with controlled child copying actual 18 native killed results; not a native oracle run",
+    "results": [
+      {
+        "name": "valid",
+        "expectedExit": 0,
+        "actualExit": 0,
+        "pass": true
+      },
+      {
+        "name": "missing",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "duplicate",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "unexpected",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "unowned",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "crashed",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "malformed",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      },
+      {
+        "name": "arguments",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "pass": true
+      }
+    ]
+  }
+}

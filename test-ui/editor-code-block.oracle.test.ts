@@ -161,6 +161,7 @@ oracleProperty({
   histories: {
     arbitrary: fc.record({ before: fc.string({ unit, maxLength: 32 }), picked: fc.string({ unit, maxLength: 96 }), after: fc.string({ unit, maxLength: 32 }) }),
     runs: 100, fixedSeeds: [20261118], states: ['caret', 'selected', 'documentStart', 'controlContext'],
+    bases: 1,
     constructed: [
       { name: 'plain', enters: ['selected'], build: () => ({ before: 'p', picked: 'x', after: 'q' }) },
       { name: 'empty', enters: ['caret', 'documentStart'], build: () => ({ before: '', picked: '', after: '' }) },

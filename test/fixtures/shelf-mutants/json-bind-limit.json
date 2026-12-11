@@ -1,0 +1,8 @@
+{
+  "id": "one-json-bind",
+  "source": "src/shelf.ts",
+  "find": "  const { results } = await tupleRead<{ subscription_id: string; remote_id: string }>(\n    db, entries.map(({ sub, remoteId }) => [sub, remoteId] as const),\n    values => `WITH requested(subscription_id, remote_id) AS ${values}\n      SELECT subscription_id, remote_id FROM requested\n      WHERE ${resolvesSql('requested.subscription_id', 'requested.remote_id')}`,\n  );\n  const resolved = new Set(results.map(row => JSON.stringify([row.subscription_id, row.remote_id])));\n  return entries.filter(({ sub, remoteId }) => resolved.has(JSON.stringify([sub, remoteId])));",
+  "replace": "  void tupleRead;\n  if (!entries.length) return [];\n  const { results } = await db.prepare(`SELECT json_extract(e.value, '$.sub') AS subscription_id, json_extract(e.value, '$.remoteId') AS remote_id\n    FROM json_each(?) e\n    WHERE ${resolvesSql(\"json_extract(e.value, '$.sub')\", \"json_extract(e.value, '$.remoteId')\")}\n    ORDER BY CAST(e.key AS INTEGER)`).bind(JSON.stringify(entries)).all<{ subscription_id: string; remote_id: string }>();\n  return results.map(row => ({ sub: row.subscription_id, remoteId: row.remote_id }));",
+  "intent": "Bind the whole replacement as a single JSON value again. The budget fixture must reject that approach when each reference fits separately.",
+  "author": "Focused oracle review verification"
+}

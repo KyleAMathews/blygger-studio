@@ -1,4 +1,4 @@
-/** Test-only adapter for @tanstack/oracles preview 97a4e7a.
+/** Test-only adapter for @tanstack/oracles 0.0.1.
  * Workerd has a virtual filesystem and immutable builtin module namespaces.
  * Keep the framework's instrumentation, assertions, verdicts and routes intact;
  * send its capture writes to the host through a local Miniflare service binding.
@@ -59,17 +59,22 @@ export function cloudflareOracleTest(options: Parameters<typeof cloudflareTest>[
   return plugin;
 }
 
-const captureDigest = '90edec7319bada85bdbcb7933a859bb7034623bb61f6daf375f0bc54af0d473a';
+const captureDigest = '2e9c1f0bde008b622566d39a5c9812a4b1dab165afe009d59022c4a5b4c8b5b4';
+const baselineCaptureDigest = 'cff4ee03837ac9aab3df77e511e2c9ffd39cc4fceaee9cb3dcd1767c104b2307';
 export function cloudflareOracleCapture(): Plugin {
   return {
     name: 'blygger-cloudflare-oracle-capture', enforce: 'pre',
     transform(code, id) {
       if (!id.endsWith('/capture-setup.mjs')) return;
-      if (createHash('sha256').update(code).digest('hex') !== captureDigest) throw new Error('The oracle capture harness changed. Revalidate the Cloudflare adapter before using this framework version.');
+      const digest = createHash('sha256').update(code).digest('hex');
+      if (digest !== captureDigest && digest !== baselineCaptureDigest) throw new Error('The oracle capture harness changed. Revalidate the Cloudflare adapter before using this framework version.');
       return code
         // Workerd builtin namespaces cannot be updated as Node CommonJS modules.
         .replaceAll('syncBuiltinESMExports()', 'void 0')
-        .replaceAll('process.getActiveResourcesInfo()', '["CloudflareWorkerIO"]')
+        // Node's async resource lists cannot see Workerd RPC. A copy can
+        // still hit its backstop, but it cannot be judged idle from that list.
+        .replace(/const testsIo = \(\) =>[\s\S]*?\n  \)/, 'const testsIo = () => true')
+        .replace('\n  clocked = false', '\n  clocked = true')
         .replace("import fs, { appendFileSync, readFileSync } from 'node:fs'", `import captureFs, { readFileSync } from 'node:fs'
 const fs = { ...captureFs, promises: { ...captureFs.promises } }
 let captureWrites = Promise.resolve()

@@ -8,7 +8,7 @@ import { testVersionHistory } from './helpers.ts';
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ProviderFetchLike } from "../src/ai/provider.ts";
-import { draftChangeNote, quotesWithheld } from "../src/change-note.ts";
+import { draftChangeNote, leadCategory, quotesWithheld } from "../src/change-note.ts";
 import { putSettings, getItem } from "../src/model.ts";
 
 beforeEach(() => putSettings(env.DB, { ai_model: "claude-opus-5" }));
@@ -102,5 +102,41 @@ describe("emission (§16.6c)", () => {
     await apiJson(cookie, "POST", `/blyg/api/items/${id}/publish`, { noteGenerated: true });
     const doc = await (await getPublic(`/blyg/items/${id}.json`)).json<any>();
     expect(doc.changelog.some((e: { generated?: boolean }) => e.generated)).toBe(false);
+  });
+});
+
+// ROADMAP row 87: with no decision model, the changelog call judges the change
+// and leads the note with the classifier's word.
+describe("the drafted note's own category", () => {
+  async function edited() {
+    const cookie = await login();
+    const id = await createAndPublish(cookie, "First take on the idea.");
+    await apiJson(cookie, "PATCH", `/blyg/api/items/${id}`, { contentMd: "First take on the idea, with an example added." });
+    return (await getItem(env.DB, id))!;
+  }
+
+  it("asks for it with no decision model, and normalizes the lead", async () => {
+    const { fetch, bodies } = provider("Minor:  Added an example.");
+    expect(await draftChangeNote(keyed, await edited(), fetch)).toMatchObject({ ok: true, note: "minor: Added an example." });
+    expect(bodies[0].system).toContain('"typo"');
+    expect(bodies[0].system).toContain('"major"');
+  });
+
+  it("does not ask when a classifier decides, or when the label is off", async () => {
+    for (const settings of [{ ai_model_classify: "@cf/clef" }, { change_category_in_note: "off" }]) {
+      await putSettings(env.DB, settings);
+      const { fetch, bodies } = provider("minor: Added an example.");
+      expect(await draftChangeNote(keyed, await edited(), fetch)).toMatchObject({ ok: true, note: "minor: Added an example." });
+      expect(bodies[0].system).toContain("changelog note");
+      expect(bodies[0].system).not.toContain('"typo"');
+      await putSettings(env.DB, { ai_model_classify: "", change_category_in_note: "on" });
+    }
+  });
+
+  it("reads only the three judged words, followed by a colon", () => {
+    expect(leadCategory("major: Rewrote the ending.")).toEqual({ category: "major", note: "major: Rewrote the ending." });
+    expect(leadCategory("Major sections moved.")).toEqual({ category: null, note: "Major sections moved." });
+    expect(leadCategory("refresh: same words")).toEqual({ category: null, note: "refresh: same words" });
+    expect(leadCategory("typo:")).toEqual({ category: "typo", note: "typo" });
   });
 });

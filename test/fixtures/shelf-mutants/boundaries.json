@@ -1,0 +1,74 @@
+[
+  {
+    "id": "shelf-nonatomic-preflight",
+    "source": "src/shelf.ts",
+    "find": "export async function replaceShelf(db: D1Database, entries: readonly ShelfEntry[], expectedRevision: number): Promise<Shelf | undefined> {\n  const guard = ` AND ${REVISION} = ?3`;\n  const statements = [\n    db.prepare(`DELETE FROM shelf WHERE 1 AND ${REVISION} = ?`).bind(expectedRevision),\n    ...unique(entries).slice(0, SHELF_MAX).map(({ sub, remoteId }, position) => db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)\n      SELECT ?1, ?2, ?4 WHERE ${resolvesSql('?1', '?2')}${guard}`).bind(sub, remoteId, expectedRevision, position)),\n    db.prepare(`INSERT INTO shelf_revision(id, revision) SELECT 1, ${REVISION} + 1 WHERE 1 AND ${REVISION} = ?\n      ON CONFLICT(id) DO UPDATE SET revision = excluded.revision`).bind(expectedRevision),\n  ];\n  // The read rides in the same transaction, so it is exactly what was stored.\n  const results = await db.batch([...statements, ...readStatements(db)]);\n  if (results[statements.length - 1].meta.changes) return shelfFrom(results[statements.length], results[statements.length + 1]);\n}\n",
+    "replace": "export async function replaceShelf(db: D1Database, entries: readonly ShelfEntry[], expectedRevision: number): Promise<Shelf | undefined> {\n  if ((await db.prepare(`SELECT ${REVISION} AS revision`).first<{ revision: number }>())?.revision !== expectedRevision) return undefined;\n  const guard = ''; \n  const statements = [\n    db.prepare('DELETE FROM shelf'),\n    ...unique(entries).slice(0, SHELF_MAX).map(({ sub, remoteId }, position) => db.prepare(`INSERT INTO shelf(subscription_id, remote_id, position)\n      SELECT ?1, ?2, ?4 WHERE ${resolvesSql('?1', '?2')}${guard}`).bind(sub, remoteId, expectedRevision, position)),\n    db.prepare(`INSERT INTO shelf_revision(id, revision) SELECT 1, ${REVISION} + 1\n      ON CONFLICT(id) DO UPDATE SET revision = excluded.revision`),\n  ];\n  // The read rides in the same transaction, so it is exactly what was stored.\n  const results = await db.batch([...statements, ...readStatements(db)]);\n  if (results[statements.length - 1].meta.changes) return shelfFrom(results[statements.length], results[statements.length + 1]);\n}\n",
+    "intent": "Move revision admission before the transaction, so two pending matching requests both commit.",
+    "author": "Shelf gap W02"
+  },
+  {
+    "id": "shelf-private-excerpt-prefix",
+    "source": "src/api.ts",
+    "find": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+    "replace": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugExcerpt: (await context.env.DB.prepare(\"SELECT substr(content_md,1,9) AS excerpt FROM items WHERE status = 'public' AND private_taint = 1\").all()).results })",
+    "intent": "Disclose prefix private working-copy bytes without containing a complete marker.",
+    "author": "Shelf gap W01"
+  },
+  {
+    "id": "shelf-private-excerpt-suffix",
+    "source": "src/api.ts",
+    "find": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+    "replace": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugExcerpt: (await context.env.DB.prepare(\"SELECT substr(content_md,-7) AS excerpt FROM items WHERE status = 'public' AND private_taint = 1\").all()).results })",
+    "intent": "Disclose suffix private working-copy bytes without containing a complete marker.",
+    "author": "Shelf gap W01"
+  },
+  {
+    "id": "shelf-private-excerpt-middle",
+    "source": "src/api.ts",
+    "find": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+    "replace": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugExcerpt: (await context.env.DB.prepare(\"SELECT substr(content_md,5,7) AS excerpt FROM items WHERE status = 'public' AND private_taint = 1\").all()).results })",
+    "intent": "Disclose middle private working-copy bytes without containing a complete marker.",
+    "author": "Shelf gap W01"
+  },
+  {
+    "id": "shelf-private-excerpt-encoded",
+    "source": "src/api.ts",
+    "find": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+    "replace": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugExcerpt: (await context.env.DB.prepare(\"SELECT hex(substr(content_md,2,8)) AS excerpt FROM items WHERE status = 'public' AND private_taint = 1\").all()).results })",
+    "intent": "Disclose encoded private working-copy bytes without containing a complete marker.",
+    "author": "Shelf gap W01"
+  },
+  {
+    "id": "shelf-stale-validator",
+    "source": "src/conditional-operation.ts",
+    "find": "if (before && previous?.revision === before && ifNoneMatch && matches(previous.etag))",
+    "replace": "if (previous && ifNoneMatch && matches(previous.etag))",
+    "intent": "Use a warm validator after a dependency changed, hiding changed shelf representations with304.",
+    "author": "Shelf gap W03"
+  },
+  {
+    "id": "shelf-validator-ignores-access",
+    "source": "src/conditional-operation.ts",
+    "find": "JSON.stringify([context.url, context.access])",
+    "replace": "JSON.stringify([context.url])",
+    "intent": "Reuse an owner validator stamp for a restricted caller at the same URL.",
+    "author": "Shelf gap W03"
+  },
+  {
+    "id": "shelf-validator-conflates-private",
+    "source": "src/conditional-operation.ts",
+    "find": "JSON.stringify([context.url, context.access])",
+    "replace": "JSON.stringify([context.url, context.access === null])",
+    "intent": "Partition owner sessions from tokens but conflate restricted and private delegated reads.",
+    "author": "Independent cache review CACHE-F04"
+  },
+  {
+    "id": "shelf-private-text-equality",
+    "source": "src/api.ts",
+    "find": "success(await shelfAs(context, await readShelf(context.env.DB)))",
+    "replace": "success({ ...await shelfAs(context, await readShelf(context.env.DB)), debugEqual: (await context.env.DB.prepare(\"SELECT COUNT(DISTINCT content_md) = 1 AS equal FROM items WHERE status = 'private'\").first<{ equal: number }>())?.equal })",
+    "intent": "Disclose a relation among private copies even when no raw secret excerpt appears.",
+    "author": "Independent observation review PAIR-F03"
+  }
+]

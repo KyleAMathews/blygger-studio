@@ -39,7 +39,7 @@ export interface BaselinePlan {
   schema: 'blygger-formatting-baseline-plan-v4';
   commit: string; runId: string; attempt: string; root: string; deadline: number;
   hostPolicy: typeof baselineHostPolicy; host: HostIdentity; hostAfter: HostIdentity;
-  sources: string[]; receiver: 1; contexts: 2; seed: string; seedSource: 'fresh'; testTimeout: 60000; firstLimit: 60000;
+  sources: string[]; receiver: 1; contexts: 2; seed: string; seedSource: 'fresh'; testTimeout: 60000; hangLimit: 60000;
   inventory: Inventory; inputs: Input[]; inputsSha256: string;
   parts: Partition[];
   rosters: Record<string, string[]>;
@@ -161,7 +161,7 @@ export function validatePlan(plan: BaselinePlan, inventory: Inventory) {
   checked(typeof plan.root === 'string' && plan.root.startsWith('/') && Number.isSafeInteger(plan.deadline) && plan.deadline >= 0, 'Invalid baseline plan root/deadline');
   same(plan.sources, baselineSources, 'Changed source order');
   checked(typeof plan.seed === 'string' && /^-?(0|[1-9]\d*)$/.test(plan.seed) && String(Number(plan.seed)) === plan.seed && Number.isInteger(Number(plan.seed)) && Number(plan.seed) >= -2147483648 && Number(plan.seed) <= 2147483647 && plan.seedSource === 'fresh', 'Invalid baseline campaign seed');
-  same([plan.receiver, plan.contexts, plan.testTimeout, plan.firstLimit], [1, 2, 60000, 60000], 'Changed baseline execution contract');
+  same([plan.receiver, plan.contexts, plan.testTimeout, plan.hangLimit], [1, 2, 60000, 60000], 'Changed baseline execution contract');
   same(plan.inventory, inventory, 'Stale baseline inventory');
   checked(plan.inputs?.length > 0 && digest(JSON.stringify(plan.inputs)) === plan.inputsSha256, 'Invalid baseline input manifest');
   unique(plan.inputs.map(row => row.path), 'Duplicate input path');
@@ -333,7 +333,7 @@ export function validatePartitionArtifacts(plan: BaselinePlan, scope: BaselineSc
   requireExecutedFormattingOracles(values.report);
   const reported = values.report.options;
   same(values.topology.runner.seedSelection, { value: plan.seed, source: 'plan' }, 'Partition topology seed differs');
-  same([reported.sources, reported.seed, reported.contexts, reported.testTimeout, reported.firstLimit, reported.config, reported.pkg], [plan.sources, plan.seed, 2, 60000, 60000, 'vitest.oracle.config.ts', plan.root], 'Partition execution options differ');
+  same([reported.sources, reported.seed, reported.contexts, reported.testTimeout, reported.hangLimit, reported.config, reported.pkg], [plan.sources, plan.seed, 2, 60000, 60000, 'vitest.oracle.config.ts', plan.root], 'Partition execution options differ');
   checked(reported.envPrefix === 'ORACLE' && reported.daemon === false && reported.ordinary === false && reported.only === undefined && reported.sample === undefined && reported.diffBase === undefined && reported.ownerOrder === undefined, 'Partition inherited narrowing/daemon/ordinary controls');
   checked(/^[a-f0-9]{12}$/.test(values.report.run?.id) && typeof values.report.run?.inputs === 'string', 'Missing core run identity');
   same(values.report.evidence, { reused: 0, computed: scope.files.length * 2, cut: 0, idle: 0, spin: 0, rerun: 0, unchanged: 0, budget: 0 }, 'Incomplete/reused/cut baseline execution');
@@ -379,7 +379,7 @@ export function makePlan(root: string, deadline = 0): BaselinePlan {
     }));
   });
   const plan: BaselinePlan = { schema: 'blygger-formatting-baseline-plan-v4', commit: process.env.GITHUB_SHA ?? '', runId: process.env.GITHUB_RUN_ID ?? '', attempt: process.env.GITHUB_RUN_ATTEMPT ?? '', root: realpathSync(root), deadline,
-    hostPolicy: baselineHostPolicy, host, hostAfter: hostIdentity(), sources: [...baselineSources], receiver: 1, contexts: 2, seed: randomBytes(4).readInt32LE().toString(), seedSource: 'fresh', testTimeout: 60000, firstLimit: 60000, inventory, inputs, inputsSha256: digest(JSON.stringify(inputs)),
+    hostPolicy: baselineHostPolicy, host, hostAfter: hostIdentity(), sources: [...baselineSources], receiver: 1, contexts: 2, seed: randomBytes(4).readInt32LE().toString(), seedSource: 'fresh', testTimeout: 60000, hangLimit: 60000, inventory, inputs, inputsSha256: digest(JSON.stringify(inputs)),
     parts, rosters };
   validatePlan(plan, inventory);
   same(baselineInputs(root), inputs, 'Test collection changed the baseline input tree');

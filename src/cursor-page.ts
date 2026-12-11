@@ -4,6 +4,7 @@ import type { ChangeDomain, ChangeState } from './change-state.ts';
 export const CURSOR_MAX = 8192;
 type Key = string | number | null;
 type Generation = { epoch: string; revisions: number[] };
+type Cursor = { source: string; generation: Generation; after: Key[] | null; skip: number };
 export type CursorQuery = { cursor?: string; limit?: string | number };
 export type Page = { limit: number; nextCursor: string | null };
 export interface CursorOrder { column: string; direction: 'asc' | 'desc' }
@@ -29,14 +30,16 @@ const invalid = () => new CursorPageError('invalid-input', 'invalid-input', 'Inv
 const expired = () => new CursorPageError('conflict', 'cursor-expired', 'Collection changed; restart from its first page');
 const generation = (changes: ChangeState, domains: readonly ChangeDomain[]): Generation => ({ epoch: changes.epoch, revisions: domains.map(domain => changes.domains[domain]) });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-function encode(value: unknown): string {
+function encode(value: unknown): string | null {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  // Do not allocate an oversized base64 string just to discover it cannot fit.
+  if (bytes.length > Math.floor(CURSOR_MAX * 3 / 4)) return null;
   let binary = '';
-  for (const byte of new TextEncoder().encode(JSON.stringify(value))) binary += String.fromCharCode(byte);
+  for (const byte of bytes) binary += String.fromCharCode(byte);
   const result = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  if (result.length > CURSOR_MAX) throw new Error('Collection key exceeds cursor bound');
   return result;
 }
-function decode(raw: string): { version: 1; source: string; generation: Generation; after: Key[] } {
+function decode(raw: string): Cursor {
   if (!raw || raw.length > CURSOR_MAX || !/^[A-Za-z0-9_-]+$/.test(raw)) throw invalid();
   let value;
   try {
@@ -44,9 +47,15 @@ function decode(raw: string): { version: 1; source: string; generation: Generati
     // Cloudflare's type requires ignoreBOM, although the native option is optional.
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true } as ConstructorParameters<typeof TextDecoder>[1]).decode(Uint8Array.from(binary, char => char.charCodeAt(0))));
   } catch { throw invalid(); }
-  if (value?.version !== 1 || typeof value.source !== 'string' || !value.generation || typeof value.generation.epoch !== 'string' ||
+  const compact = Array.isArray(value);
+  if (compact ? value.length !== 6 || value[0] !== 2 : value?.version !== 1) throw invalid();
+  value = compact
+    ? { source: value[1], generation: { epoch: value[2], revisions: value[3] }, after: value[4], skip: value[5] }
+    : { ...value, skip: 0 };
+  if (typeof value.source !== 'string' || !value.generation || typeof value.generation.epoch !== 'string' ||
       !Array.isArray(value.generation.revisions) || !value.generation.revisions.every((v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0) ||
-      !Array.isArray(value.after) || !value.after.every((v: unknown) => v === null || typeof v === 'string' || typeof v === 'number' && Number.isFinite(v))) throw invalid();
+      !(compact && value.after === null || Array.isArray(value.after) && value.after.every((v: unknown) => v === null || typeof v === 'string' || typeof v === 'number' && Number.isFinite(v))) ||
+      !Number.isSafeInteger(value.skip) || value.skip < 0) throw invalid();
   return value;
 }
 async function sourceKey(source: Pick<CursorSource<unknown>, 'name' | 'filters' | 'order' | 'domains'>): Promise<string> {
@@ -91,12 +100,13 @@ export async function cursorPage<Row extends object, Result = Row>(
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new CursorPageError('invalid-input', 'invalid-input', 'limit must be an integer from 1 to 100');
   if (!source.order.length) throw new Error('Cursor source requires a unique total order');
   const identity = await sourceKey(source), cursor = query.cursor === undefined ? null : decode(query.cursor);
-  if (cursor && (cursor.source !== identity || cursor.after.length !== source.order.length)) throw invalid();
+  if (cursor && (cursor.source !== identity || cursor.after !== null && cursor.after.length !== source.order.length)) throw invalid();
   const attempt = async (initial?: ChangeState) => {
     const before = generation(initial ?? await readChanges(db), source.domains);
     if (cursor && !same(cursor.generation, before)) throw expired();
     await source.prepare?.();
-    const ranges = cursor ? afterRanges(source.order, cursor.after) : null;
+    const ranges = cursor?.after ? afterRanges(source.order, cursor.after) : null;
+    const skip = cursor?.skip ?? 0;
     const order = source.order.map(entry => `${column(entry.column)} ${entry.direction.toUpperCase()}`).join(', ');
     // Keep source bindings once, and let each disjoint range use its index.
     // Materializing the CTE would force a scan of the full source on every page.
@@ -110,8 +120,8 @@ export async function cursorPage<Row extends object, Result = Row>(
         ? ranges.map(range => `SELECT * FROM cursor_source WHERE ${range.sql}`).join(' UNION ALL ')
         : 'SELECT * FROM cursor_source WHERE 0'} ORDER BY ${order} LIMIT ?`
       : `SELECT * FROM (${source.sql}) cursor_source${predicate} ORDER BY ${order} LIMIT ?`;
-    const rows = (await db.prepare(sql)
-      .bind(...(source.binds ?? []), ...(ranges?.flatMap(range => range.binds) ?? []), limit + 1).all<Row>()).results;
+    const rows = (await db.prepare(sql + (skip ? ' OFFSET ?' : ''))
+      .bind(...(source.binds ?? []), ...(ranges?.flatMap(range => range.binds) ?? []), limit + 1, ...(skip ? [skip] : [])).all<Row>()).results;
     const selected = rows.slice(0, limit);
     // Projection may drain or reorder its argument; retain the selected sequence.
     const items = source.project ? await source.project([...selected]) : selected as unknown as Result[];
@@ -126,7 +136,19 @@ export async function cursorPage<Row extends object, Result = Row>(
       if (value !== null && typeof value !== 'string' && (typeof value !== 'number' || !Number.isFinite(value))) throw new Error('Invalid collection cursor key');
       return value;
     });
-    const page = { limit, nextCursor: rows.length > limit ? encode({ version: 1, source: identity, generation: before, after: keys }) : null };
+    let nextCursor: string | null = null;
+    if (rows.length > limit) {
+      nextCursor = encode({ version: 1, source: identity, generation: before, after: keys });
+      // A long sort tuple need not be copied into the continuation. Retain the
+      // last bounded keyset boundary and count rows consumed beyond it. Source,
+      // filters and generation remain bound, so that interval cannot move.
+      // This compact header is smaller than v1 even with a safe-integer skip.
+      // Once a tuple fits, v1 above resumes ordinary keyset seeks. Only a run of
+      // oversized tuples pays for skipping earlier rows in that same interval.
+      nextCursor ??= encode([2, identity, before.epoch, before.revisions, cursor?.after ?? null, skip + selected.length]);
+      if (nextCursor === null) throw new Error('Collection key exceeds cursor bound');
+    }
+    const page = { limit, nextCursor };
     if (snapshot) snapshot.after = complete;
     return { items, page };
   };

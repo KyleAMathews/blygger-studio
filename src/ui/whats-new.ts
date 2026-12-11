@@ -30,6 +30,31 @@ export const SINCE: Record<string, string> = {
 /** Per release, newest first: what changed for the owner, in a line each. */
 export const HIGHLIGHTS: { version: string; items: string[] }[] = [
   {
+    version: '0.78.0',
+    items: [
+      'The editor\'s Aa button opens a row of formatting: bold, italic, link, strike, superscript, subscript, highlight, task lists, tables and image size.',
+      'New in markdown: x^2^, H~2~O, ==highlight==, task lists (- [ ] and - [x]) and image sizes ({width=33%} after an image).',
+      'Discard draft and discard changes now sit beside save draft, not only in the ⋯ menu.',
+      'Link previews carry more of your text. In Settings you can stop posts with no image from using your avatar, and list your blogroll by name in the links section.',
+      'Large photos are resized in your browser before they upload.',
+      'A drafted change note now starts with typo, minor or major, even without a change classifier.',
+      'Subscribing to a blyg you already follow at another address is refused, and existing pairs are flagged.',
+      'Unsubscribing now moves a source to a trash at the end of Sources for 30 days, keeping your hopper picks, thumbs and read marks. Restore it, or subscribe again, to get them back.',
+    ],
+  },
+  {
+    version: '0.77.0',
+    items: [
+      'The Updates tab loads quickly again and opens with counts of your quotes by status, then the threads that need editing before they can be republished, then the ones that are simply stale.',
+    ],
+  },
+  {
+    version: '0.76.0',
+    items: [
+      'A fenced block labelled with a type (like `claim`) holding one JSON object now shows as a card on your public pages.',
+    ],
+  },
+  {
     version: '0.75.0',
     items: [
       "The built-in digest adds mentions from blygs you don't follow, and newly active blygs to discover, found once a day.",

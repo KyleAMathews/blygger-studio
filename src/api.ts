@@ -3,7 +3,7 @@ import { retainedMediaSql } from './media-retention.ts';
 import { httpsUrl, listSyndication, refuseSyndication, replaceSyndication, type SyndicationEntry } from './syndication.ts';
 import { assertCurrentRevision, assertItemRevision, ItemRevisionConflict } from './item-revision.ts';
 import { consumeHandles, contactResource, createContact, deleteContact, getContact, handleTaken, HANDLE, listContacts, resolveContact, updateContact } from './contacts.ts';
-import { readShelf, replaceShelf, unique, type Shelf, type ShelfEntry } from './shelf.ts';
+import { readShelf, replaceShelf, resolveShelfEntries, unique, type Shelf, type ShelfEntry } from './shelf.ts';
 import { OWN_SUBSCRIPTION } from './own-subscription.ts';
 import { normalizeWords, readDictionary, replaceSource, SOURCE_PATTERN, SOURCES_MAX, TOTAL_WORDS_MAX, wordProblem } from './dictionary.ts';
 import { success, created, failure, modelFailure, type OperationContext, type OperationInput } from './operation-types.ts';
@@ -66,7 +66,7 @@ import { CommentPublishError, withoutComments } from './comments.ts';
 import { runGenerateScope } from "./tk-generate.ts";
 import type { ItemRow, SubscriptionRow } from "./types.ts";
 import { CHANGELOG_DISPLAYS } from "./types.ts";
-import { BLOCKING, staleThreads, threadFreshness } from "./freshness.ts";
+import { BLOCKING, staleReport, threadFreshness } from "./freshness.ts";
 import { draftChangeNote } from "./change-note.ts";
 import { classifyChange, settleChangeClass } from "./change-class.ts";
 import type { ChangeCategory } from "./change-category.ts";
@@ -553,7 +553,7 @@ const summarizeCatchUpOperation = async (context: OperationContext, input: Opera
 // --- Snapshot freshness (decision #33's direct check; #38: detect always,
 // refresh only on a decision, never silently) ---
 
-const listStaleThreadsOperation = async (context: OperationContext, input: OperationInput) => success({ items: await staleThreads(context.env.DB) });
+const listStaleThreadsOperation = async (context: OperationContext, input: OperationInput) => success(await staleReport(context.env.DB));
 
 const getItemFreshnessOperation = async (context: OperationContext, input: OperationInput) => {
   const item = await getItem(context.env.DB, input.path.id);
@@ -841,7 +841,7 @@ const updateSettingsOperation = async (context: OperationContext, input: Operati
   for (const key of SETTINGS_KEYS) {
     if (typeof body[key] === "string") patch[key] = body[key] as string;
   }
-  for (const key of ["accept_mentions", "update_check", "show_responses_default", "highlight_generated_default", "auto_change_notes", "change_category_in_note", "update_notice_ack", "links_collections", "links_opml", "links_blygger_org", "links_blygger_com", "hopper_feeds", "bg_model_imported", "bg_flag_disagreement", "agentic_hidden"] as const) {
+  for (const key of ["accept_mentions", "update_check", "show_responses_default", "highlight_generated_default", "auto_change_notes", "change_category_in_note", "update_notice_ack", "links_collections", "links_opml", "links_blogroll", "social_avatar", "links_blygger_org", "links_blygger_com", "hopper_feeds", "bg_model_imported", "bg_flag_disagreement", "agentic_hidden"] as const) {
     if (typeof body[key] === "boolean") patch[key] = body[key] ? "on" : "off";
   }
   // Decision models answer questions and write no text (src/ai/models.ts): the
@@ -1020,21 +1020,24 @@ const deleteContactOperation = async (context: OperationContext, input: Operatio
 // The shelf (#135): see src/shelf.ts for the rules both operations share.
 // Without owner:private the notebook's entries are not there (studio#178 R10): reads leave
 // them out, a named one is dropped as an unknown one is, and a replace keeps them in place.
-const isOwn = (hidden: Set<string>) => (entry: ShelfEntry) => entry.sub === OWN_SUBSCRIPTION && hidden.has(entry.remoteId);
+const isOwn = (hidden: ReadonlySet<string>) => (entry: ShelfEntry) => entry.sub === OWN_SUBSCRIPTION && hidden.has(entry.remoteId);
+const visibleShelf = (shelf: Shelf, hidden: ReadonlySet<string>): Shelf =>
+  hidden.size ? { ...shelf, entries: shelf.entries.filter((e) => !isOwn(hidden)(e)) } : shelf;
 async function shelfAs(context: OperationContext, shelf: Shelf): Promise<Shelf> {
   const hidden = await hiddenOwnIds(context.env.DB, context.access, shelf.entries.filter((e) => e.sub === OWN_SUBSCRIPTION).map((e) => e.remoteId));
-  return hidden.size ? { ...shelf, entries: shelf.entries.filter((e) => !isOwn(hidden)(e)) } : shelf;
+  return visibleShelf(shelf, hidden);
 }
 const getShelfOperation = async (context: OperationContext) => success(await shelfAs(context, await readShelf(context.env.DB)));
 const putShelfOperation = async (context: OperationContext, input: OperationInput) => {
   const body = input.body as { entries: ShelfEntry[]; expectedRevision: number };
   let entries = body.entries;
+  let hidden = new Set<string>();
   if (!seesPrivate(context.access)) {
     const current = await readShelf(context.env.DB);
-    const hidden = await hiddenOwnIds(context.env.DB, context.access, [...current.entries, ...entries].filter((e) => e.sub === OWN_SUBSCRIPTION).map((e) => e.remoteId));
+    hidden = await hiddenOwnIds(context.env.DB, context.access, [...current.entries, ...entries].filter((e) => e.sub === OWN_SUBSCRIPTION).map((e) => e.remoteId));
     if (hidden.size) {
       // Repeats go first, so one takes no place from a hidden entry.
-      const given = unique(entries).filter((e) => !isOwn(hidden)(e));
+      const given = (await resolveShelfEntries(context.env.DB, unique(entries))).filter((e) => !isOwn(hidden)(e));
       // Each hidden entry keeps its position; the token's list fills the rest, in its order.
       entries = [];
       current.entries.forEach((e, i) => { while (entries.length < i && given.length) entries.push(given.shift()!); if (isOwn(hidden)(e)) entries.push(e); });
@@ -1042,7 +1045,9 @@ const putShelfOperation = async (context: OperationContext, input: OperationInpu
     }
   }
   const stored = await replaceShelf(context.env.DB, entries, body.expectedRevision);
-  if (stored) return success(await shelfAs(context, stored));
+  // The receipt uses the visibility that governed this merge. A later private
+  // change may order after the save; re-reading it here would mix two orders.
+  if (stored) return success(visibleShelf(stored, hidden));
   // The current list rides in the error so a client can merge and retry.
   return failure('conflict', { error: 'shelf revision conflict; reload and try again', code: 'revision-conflict', current: await shelfAs(context, await readShelf(context.env.DB)) });
 };

@@ -20,6 +20,211 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+**CI: the Check time budget no longer counts runner queues** (#229). The
+`ci-time-budget` job measured Check from the run's creation, so Checks that
+started together (a Renovate batch, a merge and a follow-up push) queued for
+runners and failed the 22-minute budget with every test green. It now sums job
+run times along the slowest `needs` chain, read from the workflow files, and
+leaves queue time out: PR 227's 27m 56s contended run measures 13m 45s, its
+rerun alone 15m 00s. The script refuses what it cannot measure, such as a lane
+no run job matches, so a renamed job fails the step instead of counting as
+zero, and every failure is an `::error::` annotation. CI only: no change to the
+client, contract or SDK. **Migrations:** none.
+
+## 0.78.1 — OAuth from another site while signed in
+
+**A signed-in owner sent to authorize by a client on another site got a 500.**
+Every OAuth client hands the owner over by a navigation from its own site, so
+the browser marks the request `Sec-Fetch-Site: cross-site`, and the owner
+bridge refuses cross-site requests by design (`docs/auth-security-evaluation.md`
+I02). Signed-out owners never saw it, because the login page's same-origin POST
+is what bridges. Now a cross-site arrival is sent, with no cookies, to the
+provider's signed login continuation: the owner types the password and reaches
+consent. I02 is unchanged, and the grant's 30 days start at that fresh sign-in.
+The same holds for an arrival carrying an `Origin` other than the studio's own,
+`null` included. Found by the coauthor agent's first grant on a live node.
+
+**Behaviour change: a recent grant no longer skips the password from another
+site.** A cross-site arrival that carried a live better-auth session (left by
+any grant the owner approved recently) used to reach consent with no password,
+because the bridge accepted that session before the I02 check applied. It now
+asks for the password like any other cross-site arrival (Kyle Mathews' review).
+
+**Also in this release: CI and the Reading ranking fence** (Kyle Mathews' #223).
+The full shelf and Reading mutation campaigns left the required Check and run
+on demand (`npm run test:oracles:shelf`, `test:oracles:reader`), and Check
+enforces a 22-minute wall-clock budget. Its migration resets the Reading
+ranking's fence when a Worker is replaced mid-publication, so no stale
+positions or cursors survive an upgrade.
+
+**Migrations:** `0069_reader_publication_fence` (data only: advances
+`reading_order_state`'s input fence and bumps the Reading revision; no schema
+change). Contract and SDK unchanged.
+
+## 0.78.0 — Formatting, sized images, and better link previews
+
+**More markdown** (ROADMAP row 179). `x^2^` is a superscript, `H~2~O` a
+subscript (no spaces inside either, so a stray `~5` stays as typed) and
+`==this==` is highlighted, from the markdown-it project's own plugins, pinned.
+**Task lists**: an item that starts `[ ] ` or `[x] ` shows ☐ or ☑. The box is a
+text glyph, not a checkbox, so it survives every sanitizer and reads as a box
+in plain text and in other clients.
+
+**Author-sized images** (spec 0.4 §16.10, decision #75, ROADMAP row 39,
+studio#37): `![alt](url){width=33%}`, `{width=400}` or `{height=200}` right
+after an image bakes `width`/`height` onto the `<img>`. Only those two keys, as
+bare pixels or a percentage; anything else stays literal text. Stylesheets keep
+`height: auto` for proportional scaling but let an author's lone height stand.
+
+**The Aa row.** An *Aa* toggle at the end of the full editor's tool row opens a
+second row: bold, italic, link, strike, superscript, subscript, highlight, task
+list (add, tick, clear), table (a skeleton, or selected tab-separated lines
+converted) and image size (small, medium, full). Each is a text edit, so undo
+takes it back. The row's open state is remembered per device.
+
+**Discard in plain view** (ROADMAP row 51, studio#56): *discard draft* or
+*discard changes* sits beside *save draft* whenever the ⋯ menu offers it.
+
+**Link previews** (ROADMAP row 180). `og:description` carries up to 1,000
+characters of the author's own text, cut at a word; the meta description stays
+at 200 for search. When an item's only preview image is the avatar, the card is
+the small `summary`, never the large banner. New setting `socialAvatar` (on by
+default): off, an item with no image of its own shares as a text card; the home
+page and archive keep the avatar.
+
+**Blogroll by name** (ROADMAP row 68): new setting `linksBlogroll` (off by
+default) lists each blogroll entry as its own link in the links section,
+independent of the OPML link.
+
+**An AI-disclosed post keeps its heading** (ROADMAP row 85): a heading that
+opens a generated block names the post in `[[id]]` links, cards and
+`og:title`, instead of a quoted excerpt.
+
+**Images resized before upload** (ROADMAP row 10). A JPEG, PNG or WebP over
+2400 pixels on its longest side, or over the 5 MB limit, is drawn smaller in
+the browser and encoded again (photos at quality 0.85, PNG kept lossless),
+for editor uploads and the avatar. GIF and SVG go up untouched, and anything
+the resize cannot improve goes up as it was. No dependency.
+
+**Drafted change notes say how much changed** (ROADMAP row 87). On a node with
+no change classifier model, a drafted note now starts with *typo*, *minor* or
+*major*, judged by the classifier's own definitions (`minor: Clarified the
+second paragraph.`). The *Start the change note with the label* setting turns
+it off and now shows without a classifier.
+
+**The same blyg under two addresses** (ROADMAP row 134). Subscribing to an
+address whose archive holds items you already follow from another address (a
+`workers.dev` host beside its custom domain) is refused, naming the existing
+subscription. A daily check flags pairs already here as `same-blyg` in the
+source's details; which to keep is yours.
+
+**Orphan sweep** (ROADMAP row 147, studio#171). The daily tick removes imported
+items, hopper memberships, signals and mentions left behind by subscriptions
+deleted under earlier builds, a few subscriptions at a time.
+
+**Owner cookie scoped to the mount** (ROADMAP row 165, studio#187 part 1). On
+a mounted node `blyg_session` is now set with `Path={mount}` (`Path=/blyg` by
+default), so a studio beside another app on one origin no longer sends its
+owner cookie to that app. Root mounts keep `Path=/`. **Upgrade note:** the
+`Path=/` cookie from earlier builds keeps working until it expires or you sign
+out, which clears both; the deprecated host-root `/api` alias no longer sees
+the new cookie, so a script calling it with a browser cookie should move to
+`{mount}/api` or a bearer token.
+
+**Unsubscribe trash** (ROADMAP row 182). Unsubscribing no longer deletes at
+once: the source moves to a trash at the end of Sources for 30 days, like an
+email trash, keeping your hopper picks, thumbs and read marks. *restore*, or
+subscribing to the same source again, brings them back under the same
+subscription and re-imports its items; *delete now* ends it early, and the
+daily tick deletes what is older. New operations `listSubscriptionTrash`,
+`restoreSubscription` and `purgeSubscriptionTrash`; `deleteSubscription` now
+trashes. The trash is in backups.
+
+**Migrations:** `0070_subscription_trash` (four new tables, nothing existing
+changed; numbered after PR #223's `0069`). Private contract 7.5.0 (two
+settings, three operations), SDK 0.31.0.
+
+## 0.77.0 — The Updates page: counts, needs you, stale now
+
+**The Updates tab is a page now** (ROADMAP row 170, step 2 of blygger-spec
+`docs/quote-refresh-plan.md` §5). It opens with a line of counts: every quote
+in a published thread's live version, by status (current, refreshable, on a
+retained pin, passage removed, source gone). Then **needs you**: threads a
+republish would fail on, each naming why. Then **stale now**: the threads a
+refresh would re-bake, stalest first, as before. Run history and flags come
+with the refresh daemon.
+
+- `GET /freshness` also returns `summary` (`StaleSummary`): the totals, the
+  count of each status, and `affected`, the list's length. It comes from the
+  same candidate reports as `items`, so the two cannot disagree. Owned by the
+  `stale-threads` oracle's laws "the summary counts the full scan" and "needs
+  you and stale now partition the list".
+
+**Migrations:** none. Private contract 7.4.0, SDK 0.30.0.
+
+## 0.76.1 — The Updates tab loads again
+
+**The Updates tab finds stale quotes in one query** (ROADMAP row 170, step 1 of
+blygger-spec `docs/quote-refresh-plan.md`). The tab used to check every quote
+of every published thread on each load: about 34 seconds on a blyg of 329
+threads, long enough to fail. A query over each thread's stored quotes now
+picks out the threads with a quote that would not re-bake at the version it
+baked, and only those get the full check. The list, its order and every
+report are unchanged; `threadFreshness` stays the authority on each thread.
+Owned by the new `stale-threads` oracle, with nine authored controls
+(`npm run test:oracles:stale`).
+
+**Migrations:** none. Contract and SDK unchanged.
+
+## 0.76.0 — Typed data blocks as cards
+
+**Typed data blocks show as cards on public pages** (#213, miguelito4). A fenced
+block whose label names a type and whose body is one JSON object, such as a
+`claim` with a probability and a resolution date, is drawn as a card: the type
+as its label, a headline, up to 12 rows of values, an optional https link, and
+the block itself folded underneath. A block may steer the card with an optional
+`display` object (`title`, `fields`, `link`). Nothing knows any particular type.
+Presentation only: `content_html`, item JSON and `feed.xml` are unchanged, every
+published version gets the card without a re-render, and with scripts off the
+block stays a code block. Values are set as text, never HTML, and sizes are
+capped.
+
+- Code fences stay code: JSON, web, shell and about 120 common programming,
+  config and markup languages are never drawn as cards, even when the body is
+  a bare JSON object.
+- Not yet in the studio's reader or the editor preview (ROADMAP row 174, with
+  opting types in from Settings).
+
+**Migrations:** none. Contract and SDK unchanged.
+
+## 0.75.1 — Update only changed Reading positions
+
+- Saved (the shelf) keeps private items in their places when a restricted token saves it, and the save's reply matches what was stored, even if an item turns private during the save. References to unsubscribed or unavailable items are dropped before positions are assigned (#214). The API documentation now states the 1,000-entry shelf ceiling.
+- Complete Reading walks for long imported IDs with bounded continuations. Scalar lookups respect D1's parameter limit and keep repeated Agentic references from duplicating burst parts.
+
+Reading updates only the saved positions that changed instead of replacing the
+whole order (#190). A rebuild that keeps the same order writes only its receipt.
+Dense positions remain, so an arrival at the front can still move the whole order.
+Large removals and thread-part lookups split oversized identity bindings.
+
+Held-import and private-history dependencies keep the saved order current. Lists
+of interactions, thumbs, imported Reading, hoppers and hopper memberships, plus
+search, use the revisions of the sources they return. Unrelated edits no longer
+expire their continuations.
+
+Cursors from earlier releases for these collections and search return
+`400 invalid-input` after this upgrade because their source identity changed.
+Discard those continuations and restart from the first page. Cursors are not
+durable bookmarks across client upgrades.
+
+The pinned oracle runner distinguishes permitted message wording and source
+programs rejected by the configured TypeScript project from law kills. These
+classifications preserve the API contract's existing freedoms.
+
+**Migrations:** `0067_reader_held_inputs`, `0068_collection_revisions`. The latter
+adds five collection revisions to `change_state`. Apply both after upstream's
+`0066_met_origins`. Private contract 7.3.0 and SDK 0.29.0 are unchanged.
+
 ## 0.75.0 — The digest looks outside what you follow
 
 **The built-in digest looks outside what you follow** (blygger-spec `docs/agentic-digest-plan.md` §8,

@@ -1,0 +1,428 @@
+--- a/oracle-gaps/capture-setup.mjs
++++ b/oracle-gaps/capture-setup.mjs
+@@ -1,3 +1,5 @@
++import { encodeLossless } from './allowed-evidence.mjs'
++import { normaliseAllowedObservation } from './allowed-observations.mjs'
+ // Test-side harness for the gap report.
+ //
+ // It does three jobs inside every test worker:
+@@ -403,11 +405,18 @@
+ // the source of a nondeterministic capture.
+ const debug = process.env.ORACLE_GAPS_DEBUG
+ let digest = createHash(`sha1`)
++let assertedDigest = createHash(`sha256`)
++let assertedSupported = true
+ let count = 0
+ // An oracle property's observations (oracle-property.ts) are hashed on their
+ // own. A mutant that changes one without failing the check is a comparison
+ // gap: the driver records an output that the check does not compare.
+ let observed = createHash(`sha1`)
++let observedEntries = []
++let pendingAllowance
++globalThis.__oracleAllowObservation = (checkpoint, value, declaration) => {
++  pendingAllowance = inTest ? { checkpoint, raw: encodeLossless(value), declaration } : undefined
++}
+ let observations = 0
+
+ // Site hits and `if` outcomes for the running test. Code that runs outside
+@@ -792,9 +801,24 @@
+ // outlives the copies of a batch (check.mjs), so the wrappers are installed
+ // once per worker and call the hooks of the copy now running.
+ globalThis.__oracleGapsHooks = {
+-  matcher(name, assertion) {
++  matcher(name, assertion, args) {
+     try {
+-      const rendered = `${name}(${render(chai.util.flag(assertion, `object`))})\n`
++      const actual = chai.util.flag(assertion, `object`)
++      // Bind every semantic flag, including unknown JSON flags. Only the
++      // actual value (already bound) and Chai stack-function plumbing are omitted.
++      // Unsupported flags, including non-JSON test bindings, fail closed.
++      const flags = {}
++      const descriptors = Object.getOwnPropertyDescriptors(assertion.__flags ?? {})
++      for (const key of Reflect.ownKeys(descriptors)) {
++        const descriptor = descriptors[key]
++        if ([`object`, `ssfi`, `lockSsfi`].includes(key)) continue
++        if (!Object.prototype.hasOwnProperty.call(descriptor, `value`)) assertedSupported = false
++        else Object.defineProperty(flags, key, { value: descriptor.value, enumerable: true })
++      }
++      const exact = encodeLossless([name, actual, args, flags])
++      if (typeof exact !== `string`) assertedSupported = false
++      else assertedDigest.update(exact + `\n`)
++      const rendered = `${name}(${render(actual)})\n`
+       digest.update(rendered)
+       if (debug)
+         appendFileSync(
+@@ -803,6 +827,7 @@
+         )
+       count += 1
+     } catch {
++      assertedSupported = false
+       digest.update(`${name}(unrenderable)\n`)
+     }
+   },
+@@ -815,44 +840,58 @@
+ // the check every matcher calls; neither is a matcher. Whether `withTest`
+ // runs varies between runs, and wrapping `assert` counts each matcher twice.
+ const notMatchers = new Set([`constructor`, `withTest`, `assert`])
++function wrapMatcher(name, matcher) {
++  return function (...args) {
++    const hooks = globalThis.__oracleGapsHooks
++    hooks.matcher(name, this, args)
++    // A soft assertion (`expect.soft`) does not throw: Vitest records its
++    // failure among the test's errors and the test goes on. A failure is
++    // seen as a new assertion error there.
++    const soft = hooks.inTest() && chai.util.flag(this, `soft`)
++    const errorsBefore = hooks.errors().length
++    try {
++      const returned = matcher.apply(this, args)
++      if (
++        soft &&
++        hooks
++          .errors()
++          .slice(errorsBefore)
++          .some((error) => error?.name === `AssertionError`)
++      )
++        hooks.recordAssertion()
++      return returned
++    } catch (error) {
++      // A thrown assertion error is recognized by its type, never by its
++      // message.
++      if (hooks.inTest() && error instanceof chai.AssertionError)
++        hooks.recordAssertion()
++      throw error
++    }
++  }
++}
++
+ const WRAPPED = Symbol.for(`oracle-gaps.wrapped`)
+ if (!proto[WRAPPED]) {
+   proto[WRAPPED] = true
+   for (const name of Object.getOwnPropertyNames(proto)) {
+     if (notMatchers.has(name)) continue
+     const descriptor = Object.getOwnPropertyDescriptor(proto, name)
+-    if (!descriptor || typeof descriptor.value !== `function`) continue
+-    const matcher = descriptor.value
++    if (!descriptor || !descriptor.configurable || name === `_obj`) continue
++    // Chai terminal assertions can be getters (for example, .ok and .true).
++    // Chain modifiers share the same descriptor shape, so capture their flags
++    // and operands too. _obj is only the internal accessor for the operand.
++    const member = typeof descriptor.value === `function` ? `value` : `get`
++    const matcher = descriptor[member]
++    if (typeof matcher !== `function`) continue
+     Object.defineProperty(proto, name, {
+       ...descriptor,
+-      value: function (...args) {
+-        const hooks = globalThis.__oracleGapsHooks
+-        hooks.matcher(name, this)
+-        // A soft assertion (`expect.soft`) does not throw: Vitest records its
+-        // failure among the test's errors and the test goes on. A failure is
+-        // seen as a new assertion error there.
+-        const soft = hooks.inTest() && chai.util.flag(this, `soft`)
+-        const errorsBefore = hooks.errors().length
+-        try {
+-          const returned = matcher.apply(this, args)
+-          if (
+-            soft &&
+-            hooks
+-              .errors()
+-              .slice(errorsBefore)
+-              .some((error) => error?.name === `AssertionError`)
+-          )
+-            hooks.recordAssertion()
+-          return returned
+-        } catch (error) {
+-          // A thrown assertion error is recognized by its type, never by its
+-          // message.
+-          if (hooks.inTest() && error instanceof chai.AssertionError)
+-            hooks.recordAssertion()
+-          throw error
+-        }
+-      },
++      [member]: wrapMatcher(name, matcher),
+     })
++    // Chai's chainable getters call this registered method when invoked.
++    // The getter sees the chaining flags, but its call arguments arrive here.
++    const chainable = proto.__methods?.[name]
++    if (typeof chainable?.method === `function`)
++      chainable.method = wrapMatcher(`${name}()`, chainable.method)
+   }
+ }
+
+@@ -963,7 +1002,13 @@
+ }
+
+ globalThis.__oracleObserve = (checkpoint, value) => {
+-  observed.update(`${checkpoint}(${render(value)})\n`)
++  const raw = render(value)
++  const exact = encodeLossless(value)
++  const allowance = typeof exact === `string` && pendingAllowance?.checkpoint === checkpoint && pendingAllowance.raw === exact
++    ? normaliseAllowedObservation(value, pendingAllowance.declaration) : undefined
++  pendingAllowance = undefined
++  observedEntries.push({ checkpoint, raw, exact, invariant: allowance ? encodeLossless({ value: allowance.value, declaration: allowance.declaration }) : exact, allowance })
++  observed.update(`${checkpoint}(${raw})\n`)
+   observations += 1
+ }
+
+@@ -982,6 +1027,8 @@
+   currentFile = context.task.file?.filepath
+   currentTask = context.task
+   observed = createHash(`sha1`)
++  observedEntries = []
++  pendingAllowance = undefined
+   observations = 0
+   if (stopped || (selected && !selected.has(testKey(context.task))))
+     context.skip()
+@@ -996,6 +1043,8 @@
+       : key,
+   )
+   digest = createHash(`sha1`)
++  assertedDigest = createHash(`sha256`)
++  assertedSupported = true
+   count = 0
+   calls = 0
+   uuids = new Map()
+@@ -1035,6 +1084,10 @@
+     if (unit) killed.add(unit.mutant)
+   }
+   if (!state.capture) return
++  const completeProof = observedEntries.some(entry => entry.allowance) && observedEntries.every(entry => typeof entry.exact === `string` && typeof entry.invariant === `string`)
++  const proofRaw = completeProof ? encodeLossless(observedEntries.map(entry => [entry.checkpoint, entry.exact])) : undefined
++  const assertedExact = completeProof && assertedSupported ? assertedDigest.digest(`hex`) : undefined
++  const proofInvariant = assertedExact ? encodeLossless([observedEntries.map(entry => [entry.checkpoint, entry.invariant]), assertedExact]) : undefined
+   appendFileSync(
+     state.capture,
+     `${JSON.stringify({
+@@ -1042,6 +1095,11 @@
+       hash: digest.digest(`hex`),
+       count,
+       observed: observations > 0 ? observed.digest(`hex`) : undefined,
++      assertedExact,
++      observedExact: proofRaw ? createHash(`sha256`).update(proofRaw).digest(`hex`) : undefined,
++      allowedInvariant: proofInvariant ? createHash(`sha256`).update(proofInvariant).digest(`hex`) : undefined,
++      allowedCount: observedEntries.filter(entry => entry.allowance).length,
++      allowedChoices: observedEntries.filter(entry => entry.allowance).map(({ checkpoint, allowance }) => ({ checkpoint, ...allowance.declaration, choices: allowance.choices })),
+       hits: [...hits],
+       calls,
+       infected: [...infected],
+--- a/oracle-gaps/classify.mjs
++++ b/oracle-gaps/classify.mjs
+@@ -9,6 +9,7 @@
+ // reached, the outcomes each `if` took, the hashes of what it asserted on
+ // and observed, its registered route, and its law verdicts.
+ import { codeSpan } from './stream.mjs'
++import { recogniseAllowedVariation } from './allowed-observations.mjs'
+
+ // Which kind of test produced a failure: the route the framework registered
+ // for it through `__oracleRoute` (capture-setup.mjs), never its name. A kill
+@@ -339,7 +340,11 @@
+     if (
+       !row.background &&
+       !laws.has(key) &&
+-      (again?.hash !== row.hash || again?.observed !== row.observed)
++      (again?.hash !== row.hash ||
++        again?.observed !== row.observed ||
++        again?.allowedInvariant !== row.allowedInvariant ||
++        again?.observedExact !== row.observedExact ||
++        again?.assertedExact !== row.assertedExact)
+     )
+       nondeterministic.add(key)
+   }
+@@ -464,7 +469,9 @@
+     keys.filter(
+       (k) =>
+         rows.get(k)?.hash !== baseline.firstRows.get(k)?.hash ||
+-        rows.get(k)?.observed !== baseline.firstRows.get(k)?.observed,
++        rows.get(k)?.observed !== baseline.firstRows.get(k)?.observed ||
++        rows.get(k)?.observedExact !== baseline.firstRows.get(k)?.observedExact ||
++        rows.get(k)?.assertedExact !== baseline.firstRows.get(k)?.assertedExact,
+     ),
+     baseline,
+   )
+@@ -551,6 +558,8 @@
+   }
+   if (result.outcome !== `survived`) return result
+   result.changedTests = changedIn(rows, compared, baseline)
++  const accepted = !targets.oracleKeys.some(key => baseline.nondeterministic.has(key)) && recogniseAllowedVariation(result.changedTests, rows, baseline)
++  if (accepted) return { ...result, outcome: `allowed`, allowedEvidence: accepted }
+   const roseIn = inReportOrder(
+     compared.filter((k) => rose(k)),
+     baseline,
+@@ -706,6 +715,8 @@
+     ),
+     baseline,
+   )
++  const accepted = ![...rows.keys()].some(key => baseline.leftOut.has(key)) && recogniseAllowedVariation(result.changedTests, rows, baseline)
++  if (accepted) return { ...result, outcome: `allowed`, allowedEvidence: accepted }
+   // An authored mutant's copy counts calls only (check.mjs), so only its
+   // changed observations are measured: the rest is `not-observed`, the patch
+   // changed the code.
+--- a/oracle-gaps/check.mjs
++++ b/oracle-gaps/check.mjs
+@@ -69,6 +69,7 @@
+ } from './stream.mjs'
+ import { analyze, isRunnerCopy } from './analysis.mjs'
+ import { instrument } from './schemata.mjs'
++import { createAsyncMutationTypeValidator } from './mutant-type-worker.mjs'
+ import { Refusal } from './ending.mjs'
+ import {
+   baseOf,
+@@ -208,6 +209,10 @@
+   `daemon.mjs`,
+   `ending.mjs`,
+   `../src/oracle-property.ts`,
++  `allowed-observations.mjs`,
++  `allowed-evidence.mjs`,
++  `mutant-types.mjs`,
++  `mutant-type-worker.mjs`,
+ ].map((file) => join(here, file))
+
+ // Temporary profiling: with ORACLE_GAPS_PROFILE set, each phase and each
+@@ -529,6 +534,8 @@
+   copyFileSync(join(here, `capture-setup.mjs`), harness)
+   // The harness imports the path rule beside it (capture-setup.mjs).
+   copyFileSync(join(here, `paths.mjs`), join(home, `paths.mjs`))
++  copyFileSync(join(here, `allowed-observations.mjs`), join(home, `allowed-observations.mjs`))
++  copyFileSync(join(here, `allowed-evidence.mjs`), join(home, `allowed-evidence.mjs`))
+   // One wrapper config per context, over the package's own config (a path
+   // relative to the package, or undefined for none). Each serves its own
+   // context's patched sources, so authored mutants run in every context at
+@@ -2526,12 +2533,21 @@
+           .outcome === `survived` &&
+         // Its work too, which a work bound judges (classify.mjs): a skipped
+         // test that warmed a cache leaves a later test more to do.
+-        selection.every(
+-          (k) =>
+-            rows.get(k)?.hash === first.rows.get(k)?.hash &&
+-            rows.get(k)?.observed === first.rows.get(k)?.observed &&
+-            rows.get(k)?.calls === first.rows.get(k)?.calls,
+-        )
++        selection.every((key) => {
++          const expected = first.rows.get(key)
++          const actual = rows.get(key)
++          return (
++            actual !== undefined &&
++            actual.hash === expected.hash &&
++            actual.observed === expected.observed &&
++            actual.calls === expected.calls &&
++            // Skipping setup must also preserve the evidence used to certify
++            // allowed variation. The legacy digests omit some of that evidence.
++            actual.assertedExact === expected.assertedExact &&
++            actual.observedExact === expected.observedExact &&
++            actual.allowedInvariant === expected.allowedInvariant
++          )
++        })
+       )
+     }
+     const selectionChecks = new Map()
+@@ -2656,7 +2672,10 @@
+
+     // 3–5. Mutants.
+     const results = []
++    // Use the adopter's configured project, with the uninstrumented overlay.
++    const typeValidator = createAsyncMutationTypeValidator({ projectRoot: pkg })
+     const started = Date.now()
++    try {
+     // Results are appended as they finish, so a stopped survey keeps them.
+     const partial = join(options.out, `results.jsonl`)
+     rmSync(partial, { force: true })
+@@ -2808,14 +2827,17 @@
+     }
+     async function evaluateGroup(group, slot) {
+       const evaluated = Date.now()
+-      const states = group.map((mutant) => {
++      const states = await Promise.all(group.map(async (mutant) => {
+         const owners = ownersOf(mutant)
+         const targets = targetsOf(mutant, baseline, owners, oracleFiles)
+-        const decided = owners.size === 0 || targets.oracleTargets.length === 0
++        const typeValidity = targets.oracleTargets.length > 0
++          ? await typeValidator.validate(mutant) : undefined
++        const decided = typeValidity?.status === `compile-invalid` || owners.size === 0 || targets.oracleTargets.length === 0
+         const unchanged = !decided && changesNothing(mutant, targets)
+         if (unchanged) evidence.unchanged += 1
+         return {
+           mutant,
++          typeValidity,
+           owners,
+           targets,
+           units: unchanged
+@@ -2826,7 +2848,7 @@
+             : [],
+           done: decided || unchanged,
+         }
+-      })
++      }))
+       await runOwners(
+         slot,
+         states,
+@@ -2840,7 +2862,9 @@
+           oracleFiles: st.targets.oracleTargets,
+           ordinaryFiles: st.targets.testTargets,
+           ...blockedOr(
+-            judgeMutant(st.mutant, {
++            st.typeValidity?.status === `compile-invalid`
++              ? { outcome: `compile-invalid`, compilerEvidence: st.typeValidity.evidence }
++              : judgeMutant(st.mutant, {
+               owners: st.owners,
+               targets: st.targets,
+               units: st.units,
+@@ -2937,6 +2961,14 @@
+         result.outcome = `unowned`
+         continue
+       }
++      const targets = [...owners].filter((file) => fileSpecs.has(file)).sort()
++      const typeValidity = targets.length > 0
++        ? await typeValidator.validate({ source: mutant.source, position: patched.position, operator: `authored`, original: mutant.find, replacement: mutant.replace })
++        : undefined
++      if (typeValidity?.status === `compile-invalid`) {
++        Object.assign(result, blockedOr({ outcome: `compile-invalid`, compilerEvidence: typeValidity.evidence }, blockersOf(owners, first, undefined, baseline, [])))
++        continue
++      }
+       const counted = instrument(
+         ts,
+         path,
+@@ -2957,7 +2989,7 @@
+         owners,
+         // Sorted by path, the order the copies are judged in (as operator
+         // mutants' owners are).
+-        targets: [...owners].filter((file) => fileSpecs.has(file)).sort(),
++        targets,
+       })
+     }
+     // Each owner file of each authored mutant is its own item, taken by any
+@@ -3021,6 +3053,7 @@
+       )
+     }
+     endPhase(`authored mutants`, { mutants: authored.length })
++    } finally { await typeValidator.close() }
+     // Every authored gap is streamed once, judged or not (a stale `find` is
+     // judged by nothing). Keys were numbered by keyAndSelect (operator
+     // mutants) and authoredKey (authored ones), before any selection.
+--- a/oracle-gaps/report.mjs
++++ b/oracle-gaps/report.mjs
+@@ -306,6 +306,8 @@
+     `${results.length} mutants (${results.filter((r) => r.authored).length} authored). ` +
+       `${killed.length} killed by a law on a reproducible route, ` +
+       `${crashed.length} crashed production, ` +
++      `${results.filter(r => r.outcome === `compile-invalid`).length} compiler-invalid, ` +
++      `${results.filter(r => r.outcome === `allowed`).length} accepted variations, ` +
+       `**${gaps.length} gaps**.` +
+       (unowned.length > 0
+         ? ` ${unowned.length} mutants are in functions no oracle owns (warnings).`
+@@ -316,6 +318,8 @@
+     ``,
+   ]
+   if (judgedOnly) lines.push(`${judgedOnly}.`, ``)
++  const resolved = results.filter(r => [`allowed`, `compile-invalid`].includes(r.outcome))
++  if (resolved.length) lines.push(`## Resolved classifications`, ``, ...resolved.map(r => `- ${codeSpan(r.id)}: ${r.outcome}. Evidence: ${codeSpan(JSON.stringify(r.compilerEvidence ?? r.allowedEvidence))}`), ``)
+   if (excluded.length > 0)
+     lines.push(
+       `Ordinary test files left out because they fail with no mutant active: ${excluded.join(`, `)}.`,
+@@ -449,7 +453,7 @@
+       : []),
+     streamLine(
+       `summary`,
+-      `${run.id}: ${results.length} mutants, ${killed.length} killed, ${gaps.length} gaps, ${unowned.length} unowned (warnings). ${run.inputs}.`,
++      `${run.id}: ${results.length} mutants, ${killed.length} killed, ${results.filter(r => r.outcome === `compile-invalid`).length} compiler-invalid, ${results.filter(r => r.outcome === `allowed`).length} accepted variations, ${gaps.length} gaps, ${unowned.length} unowned (warnings). ${run.inputs}.`,
+     ),
+   ]
+   for (const kind of new Set(gaps.map(kindOf)))

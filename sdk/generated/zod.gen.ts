@@ -183,6 +183,7 @@ export const zSettings = z.object({
     siteUrl: z.string(),
     timezone: z.string(),
     avatarMediaId: z.string(),
+    socialAvatar: z.boolean(),
     aiModel: z.string(),
     aiModelTk: z.string(),
     aiModelChangelog: z.string(),
@@ -257,6 +258,7 @@ export const zSettings = z.object({
     })),
     linksCollections: z.boolean(),
     linksOpml: z.boolean(),
+    linksBlogroll: z.boolean(),
     linksBlyggerOrg: z.boolean(),
     linksBlyggerCom: z.boolean(),
     bgFlagDisagreement: z.boolean(),
@@ -305,6 +307,22 @@ export const zSubscription = z.object({
     titleFollowsSource: z.boolean(),
     background: z.boolean(),
     hopperFeedUrl: z.string().nullable()
+});
+
+export const zTrashedSubscription = z.object({
+    id: z.string(),
+    kind: z.enum(['blyg', 'rss']),
+    origin: z.string(),
+    feedUrl: z.string(),
+    hopperFeedUrl: z.string().nullable(),
+    title: z.string(),
+    trashedAt: z.string(),
+    purgeAfter: z.string(),
+    kept: z.object({
+        hopperItems: z.int().gte(0),
+        signals: z.int().gte(0),
+        readMarks: z.int().gte(0)
+    })
 });
 
 export const zDictionarySource = z.object({
@@ -859,6 +877,20 @@ export const zThreadFreshness = z.object({
     stale: z.int().gte(0),
     blocking: z.int().gte(0),
     behind: z.int().gte(0)
+});
+
+/**
+ * Every quote in a public thread's live version, by status. Database only, so no quote is `behind`.
+ */
+export const zStaleSummary = z.object({
+    threads: z.int().gte(0),
+    quotes: z.int().gte(0),
+    current: z.int().gte(0),
+    refreshable: z.int().gte(0),
+    retained: z.int().gte(0),
+    passageMissing: z.int().gte(0),
+    unresolvable: z.int().gte(0),
+    affected: z.int().gte(0)
 });
 
 export const zLineageGlyphNode = z.object({
@@ -1489,6 +1521,7 @@ export const zUpdateSettingsBody = z.object({
     siteUrl: z.string().optional(),
     timezone: z.string().optional(),
     avatarMediaId: z.string().optional(),
+    socialAvatar: z.boolean().optional(),
     aiModel: z.string().optional(),
     aiModelTk: z.string().optional(),
     aiModelChangelog: z.string().optional(),
@@ -1563,6 +1596,7 @@ export const zUpdateSettingsBody = z.object({
     })).optional(),
     linksCollections: z.boolean().optional(),
     linksOpml: z.boolean().optional(),
+    linksBlogroll: z.boolean().optional(),
     linksBlyggerOrg: z.boolean().optional(),
     linksBlyggerCom: z.boolean().optional(),
     bgFlagDisagreement: z.boolean().optional(),
@@ -1696,6 +1730,37 @@ export const zResyncSubscriptionPath = z.object({
 export const zResyncSubscriptionResponse = z.object({
     ok: z.boolean(),
     changed: z.number()
+});
+
+export const zListSubscriptionTrashHeaders = z.object({
+    'if-none-match': z.string().optional()
+});
+
+/**
+ * Success
+ */
+export const zListSubscriptionTrashResponse = z.object({
+    items: z.array(zTrashedSubscription)
+});
+
+export const zRestoreSubscriptionPath = z.object({
+    id: z.string().min(1)
+});
+
+/**
+ * Success
+ */
+export const zRestoreSubscriptionResponse = zSubscription;
+
+export const zPurgeSubscriptionTrashPath = z.object({
+    id: z.string().min(1)
+});
+
+/**
+ * Success
+ */
+export const zPurgeSubscriptionTrashResponse = z.object({
+    ok: z.boolean()
 });
 
 export const zGetDictionaryHeaders = z.object({
@@ -2727,7 +2792,8 @@ export const zListStaleThreadsHeaders = z.object({
  * Success
  */
 export const zListStaleThreadsResponse = z.object({
-    items: z.array(zThreadFreshness)
+    items: z.array(zThreadFreshness),
+    summary: zStaleSummary
 });
 
 export const zGetItemFreshnessHeaders = z.object({

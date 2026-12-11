@@ -175,7 +175,7 @@ test('the source inspector toggles the blogroll, pauses and resumes, and confirm
   await page.getByRole('dialog', { name: 'Legacy source' }).getByRole('button', { name: 'resume', exact: true }).click();
   await expect(page.getByRole('note')).toHaveCount(0);
   expect((await api(page, 'GET', '/subscriptions/parity-rss')).json.status).not.toBe('paused');
-  // delete asks first; cancelling deletes nothing
+  // unsubscribe asks first; cancelling deletes nothing
   await page.getByRole('tablist', { name: 'reading view' }).getByRole('tab', { name: 'Sources', exact: true }).click();
   await inspect();
   const deletes: string[] = [];
@@ -184,12 +184,12 @@ test('the source inspector toggles the blogroll, pauses and resumes, and confirm
     deletes.push(route.request().url());
     return route.fulfill({ json: { ok: true } });
   });
-  await inspector.getByRole('button', { name: 'delete', exact: true }).click();
-  await answerSheet(page, { name: 'Delete this subscription and its local imports, hopper memberships, and signals?', accept: false });
+  await inspector.getByRole('button', { name: 'unsubscribe', exact: true }).click();
+  await answerSheet(page, { name: 'Unsubscribe? Its items leave Reading. Your hopper picks, thumbs and read marks wait in the trash (end of Sources) for 30 days; restore, or subscribe again, to get them back.', accept: false });
   expect(deletes).toEqual([]);
   await inspect();
-  await inspector.getByRole('button', { name: 'delete', exact: true }).click();
-  await answerSheet(page, { name: 'Delete this subscription and its local imports, hopper memberships, and signals?' });
+  await inspector.getByRole('button', { name: 'unsubscribe', exact: true }).click();
+  await answerSheet(page, { name: 'Unsubscribe? Its items leave Reading. Your hopper picks, thumbs and read marks wait in the trash (end of Sources) for 30 days; restore, or subscribe again, to get them back.' });
   await expect.poll(() => deletes.length).toBe(1);
   await page.unroute('**/api/subscriptions/parity-rss');
 });

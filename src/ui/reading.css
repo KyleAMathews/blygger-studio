@@ -23,6 +23,10 @@
 
 /* ---------- SOURCES LIST ---------- */
 .feeds { list-style: none; margin: 0 0 14px; padding: 0; background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+/* The unsubscribe trash (ROADMAP row 182): title, what it keeps, restore and delete now. */
+.feeds.trash li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 10px 14px; border-top: 1px solid var(--rule); }
+.feeds.trash li:first-child { border-top: 0; }
+.feeds.trash .list-h-actions { margin-left: auto; display: flex; gap: 12px; }
 .feed { display: flex; align-items: center; border-top: 1px solid var(--rule); position: relative; overflow: hidden; }
 .feed:first-child { border-top: none; }
 .feed-in { display: flex; align-items: center; flex: 1; min-width: 0; background: var(--card); position: relative; z-index: 1; }
@@ -70,7 +74,8 @@
 .entry-body { font-family: var(--sans); font-size: 1.02rem; line-height: 1.55; }
 .entry-body > :first-child { margin-top: 0; }
 .entry-body p { margin: 0 0 10px; }
-.entry-body img { max-width: 100%; height: auto; border-radius: 8px; }
+.entry-body img { max-width: 100%; border-radius: 8px; }
+.entry-body img:not([height]), .entry-body img[width] { height: auto; }
 .entry-body :is(h1,h2,h3,h4,h5,h6) { font-size: 1rem; font-weight: 600; margin: .45rem 0 .2rem; line-height: 1.35; }
 .entry-body blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--pencil); background: var(--sunk); border-radius: 0 8px 8px 0; font-size: .95em; }
 .entry-body blockquote.blyg-partial { border-left-style: dashed; }

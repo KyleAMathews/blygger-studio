@@ -83,6 +83,31 @@ workflowCases.emptyNativePasteAfterLink = { ...base, before: '', picked: '', aft
   op({ kind: 'nativePaste', at: 'range', a: 1, b: 4, raw: { raw: '' } }),
 ] };
 
+// These fixed histories do not declare states. An unused URL must not add a
+// cleanup state to the catalogue derived from the constructed examples.
+const reachTarget = url({ parameters: [{ key: 'ref', value: 'x' }], fragment: 'part?' });
+export const workflowReachCases = [
+  ...(['cancel', 'invalidTyped', 'files', 'full', 'inspect'] as const).map(kind => ({
+    name: 'unused tracker target: ' + kind,
+    history: { ...base, operations: [op({ kind, raw: reachTarget, typed: reachTarget })] },
+  })),
+  ...(['paste', 'nativePaste'] as const).map(kind => ({
+    name: 'native default tracker target: ' + kind,
+    history: { ...base, operations: [op({ kind, at: 'end', raw: reachTarget })] },
+  })),
+  { name: 'clipboard fallback tracker target', history: { ...base, operations: [
+    op({ raw: { raw: 'plain words' }, typed: reachTarget }),
+  ] } },
+  { name: 'clipboard toolbar after dismissing the item picker', history: {
+    ...base, mobile: true, surface: 'editor' as const, after: ' [[a12',
+    operations: [op({ kind: 'inspect', at: 'end' }), op({ at: 'all', raw: reachTarget })],
+  } },
+  { name: 'native paste after dismissing the item picker', history: {
+    ...base, mobile: true, after: ' [[a12',
+    operations: [op({ kind: 'inspect', at: 'end' }), op({ kind: 'nativePaste', at: 'end', raw: reachTarget })],
+  } },
+];
+
 // Select UTF-16 offsets only at code point boundaries. No host-produced caret
 // enters the resolver. `current` consumes the previous modeled selection.
 export function workflowRange(text: string, current: number[], action: Operation) {
@@ -162,11 +187,9 @@ export function workflowStates(p: ReturnType<typeof workflowPlan>) {
     if (next.defaultAllowed) states.add('nativeDefaultAllowed');
     if (action.kind === 'nativePaste' && rawText(action.raw) === '') states.add(action.range[0] === action.range[1] ? 'emptyNativePaste-caret' : 'emptyNativePaste-selection');
     if (next.defaultAllowed === false) states.add('pasteIntercepted');
-    // Classify link-capable receiving paths, not unused fields of other actions.
-    // A cancel's raw URL is replaced by invalid text before its sheet opens.
-    const target = action.kind === 'denied' ? rawText(action.typed)
-      : ['clipboard', 'paste', 'nativePaste'].includes(action.kind) ? rawText(action.raw) : '';
-    const clean = cleaned(target);
+    const linking = action.kind === 'clipboard' || action.kind === 'denied' || next.defaultAllowed === false;
+    const target = next.sheet ? rawText(action.typed) : rawText(action.raw);
+    const clean = linking ? cleaned(target) : null;
     if (clean?.removed && target.includes('#') && /\?(?:#|$)/.test(target.slice(target.indexOf('#')))) states.add('trackerFragmentBoundary-' + action.kind);
     text = next.value;
   }

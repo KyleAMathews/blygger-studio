@@ -1,3 +1,4 @@
+import { applyOracleClassifications } from './apply-oracle-classifications.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
@@ -14,6 +15,10 @@ import { browserEngine, browserEngines, browserIsolation, browserLaunchOptions }
 // The package generates histories and judges observations in Node. Production
 // formatting runs in the selected browser, including real React receiving paths.
 const args = process.argv.slice(2);
+const baselineRequested = args.some(arg => arg.replace(/^--/, '').split('=')[0] === 'baseline-only');
+// A planned baseline binds the installed bytes before this entry runs. Its
+// derived runner needs no mutation classifiers, so preserve that exact snapshot.
+if (!baselineRequested) applyOracleClassifications();
 const browserOption = args.indexOf('--browser');
 const engine = browserEngine(browserOption === -1 ? undefined : args[browserOption + 1]);
 if (browserOption !== -1) {
@@ -41,14 +46,13 @@ const receiver = !selected || selected === 'workflows' || selected === 'navigati
 // Default operator scope stays at the three editor helper modules. The authored
 // directory still supplies raw receiver challenges; explicit receiver selections
 // additionally request operator exploration throughout authoring.tsx.
-const baselineRequested = args.some(arg => arg.replace(/^--/, '').split('=')[0] === 'baseline-only');
 const sources = baselineRequested ? (await import('./formatting-baseline-plan.ts')).baselineSources.join(',') : selected === 'links' ? 'src/ui/links.ts' : selected === 'workflows' ? 'src/ui/links.ts,src/ui/authoring.tsx' : selected === 'draft' ? 'src/ui/draft.ts' : selected === 'navigation' ? 'src/ui/draft.ts,src/ui/format-shortcuts.ts,src/ui/authoring.tsx' : selected === 'receivers' || selected === 'session' || selected === 'newline-history' || selected === 'held-newline' ? 'src/ui/format-shortcuts.ts,src/ui/authoring.tsx' : selected ? 'src/ui/format-shortcuts.ts' : 'src/ui/format-shortcuts.ts,src/ui/links.ts,src/ui/draft.ts';
 // Parse the exact final invocation with the installed pin. Its parser accepts
 // inline and bare flag spellings too; a substring scan cannot enforce cold mode.
 const cliArgs = [
   '--out', defaultOut, '--package', '.', '--source', sources,
   '--config', 'vitest.oracle.config.ts', '--mutants', 'test-ui/editor-oracle-mutants',
-  '--contexts', !selected || selected === 'workflows' ? '1' : '2', '--test-timeout', '60000', '--first-limit', '60000', ...args,
+  '--contexts', !selected || selected === 'workflows' ? '1' : '2', '--test-timeout', '60000', '--hang-limit', '60000', ...args,
 ];
 const runner = baselineRequested ? await prepareFormattingBaselineRunner() : await prepareFormattingMutationRunner();
 const { parseArgs } = await import(pathToFileURL(resolve(runner, 'oracle-gaps/args.mjs')).href);
@@ -64,7 +68,7 @@ const options = parseArgs(cliArgs);
 console.info('FORMATTING_ORACLE_SEED ' + JSON.stringify(seedSelection));
 requireColdFormattingCheck(options);
 if (baselineRequested !== (options.baselineOnly === true)) throw new Error('Formatting baseline dispatch does not match the parsed mode');
-if (options.baselineOnly && (options.pkg !== await realpath(process.cwd()) || selected || process.env.FORMATTING_ORACLE_FILE !== undefined || options.config !== 'vitest.oracle.config.ts' || options.envPrefix !== 'ORACLE' || options.seed !== seedSelection.value || JSON.stringify(options.sources) !== JSON.stringify(sources.split(',')) || options.testTimeout !== 60000 || options.firstLimit !== 60000 || ['PATH', 'PROPERTY', 'UNIT', 'CALIBRATION', 'RUNS_MULTIPLIER', 'REPLAY_WITNESS', 'REPLAY_WITNESS_MODE'].some(name => process.env['ORACLE_' + name] !== undefined) || process.env.ORACLE_MANIFEST !== undefined)) throw new Error('Formatting baseline-only checks require the complete formatting config, recorded seed and original budgets, and no file or replay selections');
+if (options.baselineOnly && (options.pkg !== await realpath(process.cwd()) || selected || process.env.FORMATTING_ORACLE_FILE !== undefined || options.config !== 'vitest.oracle.config.ts' || options.envPrefix !== 'ORACLE' || options.seed !== seedSelection.value || JSON.stringify(options.sources) !== JSON.stringify(sources.split(',')) || options.testTimeout !== 60000 || options.hangLimit !== 60000 || ['PATH', 'PROPERTY', 'UNIT', 'CALIBRATION', 'RUNS_MULTIPLIER', 'REPLAY_WITNESS', 'REPLAY_WITNESS_MODE'].some(name => process.env['ORACLE_' + name] !== undefined) || process.env.ORACLE_MANIFEST !== undefined)) throw new Error('Formatting baseline-only checks require the complete formatting config, recorded seed and original budgets, and no file or replay selections');
 if (options.baselineOnly && (!Number.isSafeInteger(options.contexts) || options.contexts < 1 || options.contexts > 4)) throw new Error('Formatting baseline-only checks require one to four independent application contexts');
 const expectedFiles = options.baselineOnly ? baselineScope?.files ?? (await readdir(resolve('test-ui'))).filter(file => /^editor-.*\.oracle\.test\.ts$/.test(file)).map(file => 'test-ui/' + file).sort() : undefined;
 

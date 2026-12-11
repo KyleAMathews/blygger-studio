@@ -51,6 +51,9 @@
  * answers are compared; nothing else is. The raw comparison, with no id in any
  * answer, across every scope subset is rest-permissions-notebook's (REST paths)
  * and mcp-notebook's (MCP tools).
+ * Hopper cursor histories place the hidden member before or after the first
+ * page cut, with tied visible memberships. Membership times belong to that
+ * plan: second-precision wall time and random IDs cannot choose its position.
  *
  * Limits: one owner, one hopper, one restricted scope set. Revisions, ETags,
  * `dirty` and cursor expiry may change when a hidden thing changes (the stated
@@ -127,14 +130,13 @@ type History =
   | { kind: 'forge' }
   | { kind: 'refusal' }
   | { kind: 'default private' }
-  | { kind: 'cursor'; event: CursorEvent; reader: 'restricted memberships' | 'owner hopper lens' }
+  | { kind: 'cursor'; event: CursorEvent; reader: 'restricted memberships' | 'owner hopper lens'; hiddenPosition?: 'before' | 'after' }
   | { kind: 'agentic'; writer: 'owner' | 'restricted'; turnsPrivate?: true; by?: 'generation' }
-  | { kind: 'shelf'; full?: true; turnsPrivate?: true }
   | { kind: 'search lifecycle'; caller: 'session' | 'restricted' }
   | { kind: 'masked write'; op: MaskedOp }
   | { kind: 'tk'; source: 'private' | 'public'; position: 'first' | 'second'; fate: 'kept' | 'raised' | 'discarded'; then: 'nothing' | 'regenerate from public' | 'edit the other scope' };
 // Law 7's cursor half: what happens between a restricted caller's first and second page of hopper members.
-type CursorEvent = 'unrelated draft edit' | 'unrelated public edit' | 'member made private' | 'member tainted' | 'hidden member raised' | 'private member keeps p2';
+type CursorEvent = 'unrelated draft edit' | 'unrelated public edit' | 'member made private' | 'member tainted' | 'hidden member raised' | 'private member keeps p2' | 'hidden member discarded' | 'hidden member inserted' | 'hidden member renamed away' | 'hidden member renamed in';
 // Relevant to a restricted reader: a member's visibility to it. To the owner's hopper lens: a member's entry.
 const cursorExpires = (event: CursorEvent) => !event.startsWith('unrelated') && event !== 'private member keeps p2';
 
@@ -236,7 +238,7 @@ function resultIds(value: unknown, into = new Set<string>()): Set<string> {
 }
 const named = (json: unknown, fixture: Fixture) => { const ids = resultIds(json); return (['P', 'TD', 'TP', 'X', 'D'] as const).filter(resource => ids.has(label(resource, fixture))).sort(); };
 
-async function drive(history: History, observe: (checkpoint: string, value: unknown) => void) {
+async function drive(history: History, observe: (checkpoint: string, value: unknown) => void, oldHiddenMembershipTrigger = false) {
   if (history.kind === 'inventory') {
     observe('item operation inventory', Object.entries(routes).filter(([, route]) => addressesItem(route.path)).map(([name]) => name).filter(name => !(name in ITEM_OPERATIONS)).sort());
     return;
@@ -623,6 +625,12 @@ async function drive(history: History, observe: (checkpoint: string, value: unkn
       return;
     }
     case 'cursor': {
+      // Keep visible membership ties, but make the hidden member's position
+      // relative to the cut explicit. A wrong trigger can otherwise produce
+      // either an exact or shifted stale page depending on random ID order.
+      await env.DB.prepare("UPDATE hopper_items SET added_at='2026-01-02T00:00:00Z' WHERE hopper_id=?").bind(fixture.hopper).run();
+      await env.DB.prepare('UPDATE hopper_items SET added_at=? WHERE hopper_id=? AND remote_id=?')
+        .bind(history.hiddenPosition === 'before' ? '2026-01-03T00:00:00Z' : '2026-01-01T00:00:00Z', fixture.hopper, fixture.P).run();
       // Items outside the hopper exist before the first page, so only the event moves between pages.
       const outsider = (await api('POST', '/items', { contentMd: 'outside the hopper', kind: 'fragment' })).json.id as string;
       const published = (await api('POST', '/items', { contentMd: 'published outside the hopper', kind: 'fragment' })).json.id as string;
@@ -638,11 +646,25 @@ async function drive(history: History, observe: (checkpoint: string, value: unkn
         const pinned = await api('PUT', '/reading/placement', { source: 'own', sub: '', id, placement: 'foreground' });
         if (pinned.status !== 200) throw new Error(`private-scope could not pin ${id}: ${pinned.status}`);
       }
+      // A hidden item inserted behind a dangling membership removes that row
+      // for the restricted caller. Deletion is the inverse; neither changes the
+      // hopper_items row itself. Both must invalidate its continuation.
+      if (history.event === 'hidden member inserted') await env.DB.prepare('DELETE FROM items WHERE id=?').bind(fixture.P).run();
+      if (history.event === 'hidden member renamed in') await env.DB.prepare('UPDATE items SET id=? WHERE id=?').bind(fixture.P+'x',fixture.P).run();
       const first = await read('GET', base);
       const cursor = first.json?.page?.nextCursor as string;
       // Without a first-page cursor the history tests nothing.
       observe('membership first page', { cursor: typeof cursor === 'string' });
       const second = async () => read('GET', `${base}&cursor=${encodeURIComponent(cursor)}`);
+      if (oldHiddenMembershipTrigger) {
+        const event = history.event.includes('renamed') ? 'update' : history.event === 'hidden member inserted' ? 'insert' : 'delete';
+        const name = `change_items_${event}`;
+        const migrations = env.TEST_MIGRATIONS as {name:string;queries:string[]}[];
+        const held = migrations.findIndex(m => m.name.startsWith('0067_reader_held_inputs'));
+        if (held < 0) throw new Error('Missing reader held-input migration');
+        const previous = migrations.slice(0, held).flatMap(m => m.queries).reverse().find(q => q.includes(`CREATE TRIGGER ${name}\n`))!;
+        await env.DB.batch([env.DB.prepare(`DROP TRIGGER ${name}`),env.DB.prepare(previous)]);
+      }
       switch (history.event) {
         case 'unrelated draft edit': await api('PATCH', `/items/${outsider}`, { contentMd: 'edited outside the hopper' }); break;
         case 'unrelated public edit': await api('PATCH', `/items/${published}`, { contentMd: 'pending changes outside the hopper' }); break;
@@ -652,6 +674,10 @@ async function drive(history: History, observe: (checkpoint: string, value: unkn
           await generate(fixture.D);
           break;
         case 'hidden member raised': await api('POST', `/items/${fixture.P}/publish`, { visibility: 'public' }); break;
+        case 'hidden member renamed away': await env.DB.prepare('UPDATE items SET id=? WHERE id=?').bind(fixture.P+'x',fixture.P).run(); break;
+        case 'hidden member renamed in': await env.DB.prepare('UPDATE items SET id=? WHERE id=?').bind(fixture.P,fixture.P+'x').run(); break;
+        case 'hidden member discarded': await api('DELETE', `/items/${fixture.P}`); break;
+        case 'hidden member inserted': await env.DB.prepare("INSERT INTO items(id,kind,status,created,updated,version,content_md) VALUES(?,'fragment','private','2026-01-01','2026-01-01',0,?)").bind(fixture.P,SOURCE).run(); break;
         case 'private member keeps p2':
           await api('PATCH', `/items/${fixture.P}`, { contentMd: `${SOURCE} kept again, p2` });
           await api('POST', `/items/${fixture.P}/publish`, { visibility: 'private' });
@@ -755,42 +781,6 @@ async function drive(history: History, observe: (checkpoint: string, value: unkn
       await edit('third words'); await step('changed');
       return;
     }
-    case 'shelf': {
-      if (history.turnsPrivate) {
-        // Kyle's row 3: visibility changes during a replacement. A restricted token reads a shelf of
-        // D and X; D is then kept privately; the token saves back the list it read, reordered. D
-        // keeps its place, the token's mention of it counts for nothing, and its answer omits D.
-        const entry = (id: string) => ({ sub: '~own', remoteId: id });
-        const label = (e: { remoteId: string }) => e.remoteId === fixture.D ? 'D' : e.remoteId === fixture.X ? 'X' : '?';
-        await api('PUT', '/shelf', { entries: [entry(fixture.D), entry(fixture.X)], expectedRevision: (await api('GET', '/shelf')).json.revision });
-        const seen = await restricted('GET', '/shelf');
-        await api('POST', `/items/${fixture.D}/publish`, { visibility: 'private' });
-        const saved = await restricted('PUT', '/shelf', { entries: [entry(fixture.X), entry(fixture.D)], expectedRevision: seen.json.revision });
-        observe('shelf turned private', { seen: seen.json.entries.map(label), saved: saved.status, answer: (saved.json?.entries ?? []).map(label), owner: (await api('GET', '/shelf')).json.entries.map(label) });
-        return;
-      }
-      // The owner shelves visible and hidden items; a restricted token replaces the list it can see.
-      // The full shelf adds visible drafts until the owner's list sits at the ceiling, so the
-      // restricted list plus the hidden entries runs past it.
-      const filler = history.full ? Array.from({ length: SHELF_CEILING - 2 }, (_, i) => `shelf-filler-${i}`) : [];
-      if (filler.length) await env.DB.batch(filler.map(id => env.DB.prepare("INSERT INTO items(id,kind,status,created,updated,version,content_md) VALUES(?,'fragment','draft','2026-01-01','2026-01-01',0,'filler')").bind(id)));
-      const plan = shelfPlan(history);
-      const ids = new Map<string, string>([...(['P', 'TD', 'TP', 'X', 'D'] as const).map(r => [r, fixture[r]] as [string, string]), ...filler.map((id, i) => [`F${i}`, id] as [string, string])]);
-      const labels = new Map([...ids].map(([label, id]) => [id, label]));
-      const entry = (label: string) => ({ sub: '~own', remoteId: ids.get(label)! });
-      const order = (entries: { remoteId: string }[]) => entries.map(e => labels.get(e.remoteId) ?? '?');
-      const shelf = (await api('GET', '/shelf')).json;
-      const stored = await api('PUT', '/shelf', { entries: plan.stored.map(entry), expectedRevision: shelf.revision });
-      const seen = await restricted('GET', '/shelf');
-      const replaced = await restricted('PUT', '/shelf', { entries: plan.given.map(entry), expectedRevision: seen.json.revision });
-      const stale = await restricted('PUT', '/shelf', { entries: [], expectedRevision: seen.json.revision });
-      const owned = (await api('GET', '/shelf')).json;
-      // The owner can always save back exactly what it reads, and the ceiling is the list's own.
-      const back = await api('PUT', '/shelf', { entries: owned.entries, expectedRevision: owned.revision });
-      const over = await api('PUT', '/shelf', { entries: [...owned.entries, ...Array.from({ length: SHELF_CEILING + 1 - owned.entries.length }, (_, i) => entry(i % 2 ? 'X' : 'D'))], expectedRevision: back.json?.revision ?? owned.revision });
-      observe('shelf', { stored: stored.status, seen: order(seen.json.entries), replaced: replaced.status, answer: order(replaced.json?.entries ?? []), stale: { status: stale.status, code: stale.json?.code ?? null, message: stale.json?.message ?? null, current: order(stale.json?.details?.current?.entries ?? []) }, owner: order(owned.entries), savedBack: back.status === 200 && JSON.stringify(order(back.json.entries)) === JSON.stringify(order(owned.entries)), overCeiling: over.status });
-      return;
-    }
     case 'tk': {
       // TK through the real route (Kyle on #178): a two-scope draft, the source in one position and a
       // public item in the other; the source's fate and a later edit vary. Every generation is observed.
@@ -880,30 +870,6 @@ const VISIBLE_TO_OWNER: Record<string, Resource[]> = {
 };
 
 type Expected = Observation[];
-// Law 8's shelf half. The ceiling belongs to the stored list (Venkat Rao, 2026-11-24, session 85),
-// so the owner's own list may be that long and no longer. A restricted replace leaves every
-// hidden entry where it was: walking the stored list, a hidden entry keeps its index and every
-// other index takes the caller's next entry; once the caller's list runs out the hidden entries
-// close up in order, and whatever the caller sent beyond the stored length follows. Past the
-// ceiling, the caller's own tail comes off. A repeated entry keeps its first position (the
-// contract's words), so a repeat takes no place from a hidden entry.
-const SHELF_CEILING = 1000;
-const SHELF_HIDDEN = new Set(['P', 'TD']);
-function shelfPlan(history: History & { kind: 'shelf' }) {
-  // The token names hidden TD first: naming a hidden entry counts for nothing (law 8), so it keeps its place.
-  if (!history.full) return { stored: ['P', 'D', 'X', 'TD'], given: ['TD', 'X', 'X', 'D', 'TP'] };
-  const filler = Array.from({ length: SHELF_CEILING - 2 }, (_, i) => `F${i}`);
-  return { stored: ['P', 'TD', ...filler], given: ['X', 'D', ...[...filler].reverse()] };
-}
-function shelfReplace(stored: string[], given: string[]): string[] {
-  const rest = [...new Set(given)].filter(label => !SHELF_HIDDEN.has(label)), out: string[] = [];
-  for (const label of stored) {
-    if (SHELF_HIDDEN.has(label)) out.push(label);
-    else if (rest.length) out.push(rest.shift()!);
-  }
-  return [...out, ...rest].slice(0, SHELF_CEILING);
-}
-
 function model(history: History): Expected {
   const out: Expected = [];
   const at = (checkpoint: string, value: unknown) => out.push({ checkpoint, value });
@@ -962,13 +928,6 @@ function model(history: History): Expected {
         at('search lifecycle', status === 'private' && !sees ? { step, hits: 0 } : { step, hits: 1, private: status === 'private', draft: unpublished, excerpt: `${LIFECYCLE} ${words} words` });
       break;
     }
-    case 'shelf': {
-      if (history.turnsPrivate) { at('shelf turned private', { seen: ['D', 'X'], saved: 200, answer: ['X'], owner: ['D', 'X'] }); break; }
-      const plan = shelfPlan(history), owner = shelfReplace(plan.stored, plan.given);
-      const visible = (list: string[]) => list.filter(label => !SHELF_HIDDEN.has(label));
-      at('shelf', { stored: 200, seen: visible(plan.stored), replaced: 200, answer: visible(owner), stale: { status: 409, code: 'revision-conflict', message: 'shelf revision conflict; reload and try again', current: visible(owner) }, owner, savedBack: true, overCeiling: 400 });
-      break;
-    }
     case 'tk': {
       // The model: the output drew on a private snapshot exactly when the source was private at its
       // first generation; that mark is the server's and nothing in these histories clears it.
@@ -1024,24 +983,21 @@ const describe = (history: History) => {
       return history.writer === 'owner' ? 'an Agentic edition naming hidden items, written by a caller who sees private, is refused whole to a restricted token, and its composed draft stays hidden' : 'a restricted token is refused the Agentic feed whole: it reads and writes no edition';
     case 'masked write': return `a restricted ${history.op} of a public item with a hidden working copy acts on its public version and leaks nothing`;
     case 'search lifecycle': return `${history.caller === 'session' ? 'the owner' : 'a restricted token'} finds one item through its life, marked as private or draft exactly when it is`;
-    case 'shelf': if (history.turnsPrivate) return 'a restricted token saving back a shelf it read before an entry turned private keeps that entry in place, unnamed';
-      return history.full ? 'a restricted replace of a full shelf keeps the hidden entries and loses its own tail past the ceiling' : 'a restricted shelf replace keeps hidden entries in place, and the owner can save back what it reads';
     case 'tk': return `TK from a ${history.source} source in the ${history.position} scope, source ${history.fate}, then ${history.then}`;
-    case 'cursor': return `${history.reader === 'owner hopper lens' ? 'the owner\'s hopper lens cursor' : 'a restricted hopper cursor'} ${cursorExpires(history.event) ? 'expires on' : 'survives, exactly,'} ${history.event}`;
+    case 'cursor': return `${history.reader === 'owner hopper lens' ? 'the owner\'s hopper lens cursor' : 'a restricted hopper cursor'} ${cursorExpires(history.event) ? 'expires on' : 'survives, exactly,'} ${history.event}${history.hiddenPosition ? `, hidden member ${history.hiddenPosition} the cut` : ''}`;
   }
 };
 const scopeHistories: History[] = [{ kind: 'inventory' }, { kind: 'hidden', resource: 'P' }, { kind: 'hidden', resource: 'TD' }, { kind: 'references', resource: 'P' }, { kind: 'references', resource: 'TD' }, { kind: 'mcp', resource: 'P' }, { kind: 'mcp', resource: 'TD' }, { kind: 'default private' }];
-const leakHistories: History[] = [{ kind: 'agentic', writer: 'owner' }, { kind: 'agentic', writer: 'restricted' }, { kind: 'shelf' }, { kind: 'working copy' }, { kind: 'lists' }, { kind: 'owner lists', caller: 'session' }, { kind: 'owner lists', caller: 'token' }, { kind: 'search lifecycle', caller: 'session' }, { kind: 'search lifecycle', caller: 'restricted' }, ...MASKED_OPS.map(op => ({ kind: 'masked write' as const, op })), { kind: 'agentic', writer: 'owner', turnsPrivate: true }, { kind: 'agentic', writer: 'owner', turnsPrivate: true, by: 'generation' }, { kind: 'working copy', withdrawn: true }];
+const leakHistories: History[] = [{ kind: 'agentic', writer: 'owner' }, { kind: 'agentic', writer: 'restricted' }, { kind: 'working copy' }, { kind: 'lists' }, { kind: 'owner lists', caller: 'session' }, { kind: 'owner lists', caller: 'token' }, { kind: 'search lifecycle', caller: 'session' }, { kind: 'search lifecycle', caller: 'restricted' }, ...MASKED_OPS.map(op => ({ kind: 'masked write' as const, op })), { kind: 'agentic', writer: 'owner', turnsPrivate: true }, { kind: 'agentic', writer: 'owner', turnsPrivate: true, by: 'generation' }, { kind: 'working copy', withdrawn: true }];
 const taintHistories: History[] = [...CLEARS.map(clear => ({ kind: 'clear' as const, ...clear })), { kind: 'forge' }];
 const blockHistories: History[] = [{ kind: 'refusal' }];
-const shelfHistories: History[] = [{ kind: 'shelf' }, { kind: 'shelf', full: true }, { kind: 'shelf', turnsPrivate: true }];
 const tkHistories: History[] = [
   ...(['first', 'second'] as const).flatMap(position => (['kept', 'raised', 'discarded'] as const).map(fate => ({ kind: 'tk' as const, source: 'private' as const, position, fate, then: 'nothing' as const }))),
   ...(['regenerate from public', 'edit the other scope'] as const).map(then => ({ kind: 'tk' as const, source: 'private' as const, position: 'second' as const, fate: 'kept' as const, then })),
   ...(['first', 'second'] as const).map(position => ({ kind: 'tk' as const, source: 'public' as const, position, fate: 'kept' as const, then: 'nothing' as const })),
 ];
 const cursorHistories: History[] = [
-  ...(['unrelated draft edit', 'unrelated public edit', 'member made private', 'member tainted', 'hidden member raised', 'private member keeps p2'] as const).map(event => ({ kind: 'cursor' as const, event, reader: 'restricted memberships' as const })),
+  ...(['unrelated draft edit', 'unrelated public edit', 'member made private', 'member tainted', 'hidden member raised', 'private member keeps p2', 'hidden member discarded', 'hidden member inserted', 'hidden member renamed away', 'hidden member renamed in'] as const).flatMap(event => (['before', 'after'] as const).map(hiddenPosition => ({ kind: 'cursor' as const, event, reader: 'restricted memberships' as const, hiddenPosition }))),
   ...(['unrelated draft edit', 'member made private'] as const).map(event => ({ kind: 'cursor' as const, event, reader: 'owner hopper lens' as const })),
 ];
 const AUTHORITY = 'blygger-spec docs/sealed-content-build-plan.md §1 0f; decisions by Venkat Rao (GitHub vgururao): private scope and no leak (2026-11-23), private taint and "hidden is not gone" (2026-11-24, session 84), Q1 server-only taint, Q2 hide the working copy, Q3 change signals a stated limit (2026-11-24, session 85).';
@@ -1072,16 +1028,12 @@ oracleProperty({
   calibrations: [{ name: 'a raised source lets the output go public', law: 'private scope laws', history: { enumerated: 0 }, corrupt: trace => trace.map(entry => entry.checkpoint === 'refusal' ? { ...entry, value: { ...(entry.value as object), refused: false } } : entry) }],
 });
 oracleProperty({
-  id: 'private-scope-shelf', owns: ['src/shelf.ts', 'src/api.ts#putShelfOperation', 'src/api.ts#getShelfOperation'],
-  law: { statement: 'For every replace of the shelf by a restricted caller, the hidden entries it cannot see keep their places and any overflow past the 1,000-entry ceiling comes off the end of its own list; the owner can always save back the list it reads, and no stored list is longer than the ceiling.', authority: 'blygger-spec docs/sealed-content-build-plan.md §1 0f law 8; decision by Venkat Rao (GitHub vgururao), 2026-11-24 (session 85): the shelf has no product cap, only a technical ceiling of 1,000 entries on the stored list.', limits: 'One restricted scope, own entries only (imported entries are never hidden).' },
-  histories: shelfHistories, label: describe, model, driver, check,
-  calibrations: [{ name: 'the full shelf keeps the restricted tail past the ceiling', law: 'private scope laws', history: { enumerated: 1 }, corrupt: trace => trace.map(entry => entry.checkpoint === 'shelf' ? { ...entry, value: { ...(entry.value as { owner: string[] }), owner: [...(entry.value as { owner: string[] }).owner, 'F0'] } } : entry) }],
-});
-oracleProperty({
   id: 'private-scope-hopper-cursor', owns: ['src/operation-runner.ts#executeOperation', 'src/private-access.ts', 'src/transclusion.ts#resolveTarget', 'src/read-api.ts#getItemOperation', 'src/read-api.ts#listItemsOperation', 'src/read-api.ts#searchOperation', 'src/read-api.ts#project', 'src/read-api.ts#listHopperMembershipsOperation', 'src/model.ts#publishScoped', 'src/model.ts#publish', 'src/model.ts#publishPrivately', 'src/transclusion.ts#linkEntries', 'src/read-api.ts#getCapabilitiesOperation', 'src/api.ts#updateItemOperation', 'src/api.ts#createItemOperation', 'src/tk-generate.ts#runGenerateScope', 'src/read-api.ts#previewOperation', 'src/read-api.ts#threadPreview', 'src/read-api.ts#previewTangles', 'src/read-api.ts#getHopperOperation', 'src/read-api.ts#getItemSummaryOperation', 'src/read-api.ts#listReadingOperation', 'src/importer/api.ts#setReadingPlacementOperation', 'src/reading-data.ts#hopperEntries', 'src/reading-data.ts#draftHtml', 'src/read-api.ts#getReadingSummaryOperation', 'src/authoring.ts#scopeSummariesWithSources', 'src/tk-generate.ts#privateSource', 'src/transclusion.ts#resolveInternalLinks', 'src/transclusion.ts#previewInternalLinks', 'src/transclusion.ts#previewTransclusions', 'src/mcp.ts', 'src/agentic.ts#writeThread', 'src/api.ts#getAgenticOperation', 'src/api.ts#putAgenticOperation', 'src/api.ts#uploadMediaOperation', 'src/api.ts#deleteMediaOperation', 'src/api.ts#updateSettingsOperation', 'src/api.ts#publishItemOperation', 'src/api.ts#publishAndNotify', 'src/api.ts#publishTangled', 'src/api.ts#generateItemOperation', 'src/read-api.ts#listBrowseOperation'],
   law: { statement: 'For every restricted caller paging a hopper\'s members, the cursor expires when a member\'s visibility to that caller changes and survives an unrelated item edit.', authority: AUTHORITY + ' docs/api.md: unrelated changes do not expire a cursor.', limits: LIMITS },
   histories: cursorHistories, label: describe, model, driver, check,
-  calibrations: [{ name: 'an unrelated edit expires the cursor', law: 'private scope laws', history: { enumerated: 0 }, corrupt: trace => trace.map(entry => entry.checkpoint === 'membership cursor' ? { ...entry, value: { ...(entry.value as object), expired: true } } : entry) }],
+  calibrations: [
+    ...(['hidden member discarded','hidden member inserted','hidden member renamed away','hidden member renamed in'] as const).flatMap(event => (['before', 'after'] as const).map(hiddenPosition => ({ name: `old trigger misses ${event}, ${hiddenPosition} the cut`, law: 'private scope laws', history: { enumerated: cursorHistories.findIndex(h => h.kind === 'cursor' && h.event === event && h.hiddenPosition === hiddenPosition) }, driver: (history: History, observe: (checkpoint: string, value: unknown) => void) => withOracleStorage(() => drive(history,observe,true)) }))),
+    { name: 'an unrelated edit expires the cursor', law: 'private scope laws', history: { enumerated: 0 }, corrupt: trace => trace.map(entry => entry.checkpoint === 'membership cursor' ? { ...entry, value: { ...(entry.value as object), expired: true } } : entry) }],
 });
 oracleProperty({
   id: 'private-scope-tk-lifecycle', owns: ['src/tk-generate.ts#runGenerateScope', 'src/tk-generate.ts#privateSource', 'src/api.ts#generateItemOperation', 'src/model.ts#publishScoped', 'src/item-revision.ts#installWorkingCopy', 'src/model.ts#restoreVersion'],

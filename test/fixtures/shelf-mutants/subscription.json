@@ -1,0 +1,8 @@
+{
+  "id": "shelf-accepts-orphan-imports",
+  "source": "src/shelf.ts",
+  "find": "JOIN subscriptions u ON u.id = m.subscription_id",
+  "replace": "LEFT JOIN subscriptions u ON u.id = m.subscription_id",
+  "intent": "Restore the confirmed missing-subscription defect while preserving held current and retained tombstone eligibility.",
+  "author": "Focused oracle-review evaluation DR06"
+}

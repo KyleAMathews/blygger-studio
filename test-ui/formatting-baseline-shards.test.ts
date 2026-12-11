@@ -72,7 +72,14 @@ test('derived mutation runner preserves cheap-prefix, useful-suffix and stateful
     await mkdir(join(root, 'scripts'));
     await mkdir(join(root, 'src'));
     await symlink(resolve('node_modules'), join(root, 'node_modules'), 'dir');
-    for (const file of ['package.json', 'package-lock.json', ...['baseline', 'mutation'].flatMap(mode => [`scripts/formatting-${mode}-runner.patch`, `scripts/formatting-${mode}-runner-manifest.json`])]) await cp(resolve(file), join(root, file));
+    for (const file of ['package.json', 'package-lock.json',
+      ...['baseline', 'mutation'].flatMap(mode => [`scripts/formatting-${mode}-runner.patch`, `scripts/formatting-${mode}-runner-manifest.json`]),
+      'scripts/oracle-classifications.patch', 'scripts/worker-oracle-dispatch.patch', 'scripts/oracle-mutant-types.mjs',
+      ...['mutant-type-worker', 'allowed-evidence', 'allowed-observations'].map(name => `scripts/oracle-gaps/${name}.mjs`),
+    ]) {
+      await mkdir(join(root, file, '..'), { recursive: true });
+      await cp(resolve(file), join(root, file));
+    }
     // Select exactly the sixteen fixture histories; framework reach logging
     // is unrelated to the scheduler branch under test. Product suites are unchanged.
     await writeFile(join(root, 'vitest.config.ts'), "import { defineConfig } from 'vitest/config'; export default defineConfig({ test: { include: ['*.oracle.test.ts'], testNamePattern: /^(cheap|late|stateful) [0-9]+$/, environment: 'node' } });\n");

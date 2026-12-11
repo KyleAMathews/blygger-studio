@@ -21,11 +21,27 @@ export async function workflowDriver(p: ReturnType<typeof workflowPlan>, observe
     if (id && p.h.mobile) await page.getByRole('group', { name: 'pane', exact: true }).getByRole('button', { name: 'draft', exact: true }).click();
     if (!id) await box.fill(p.text);
     for (const [index, action] of p.actions.entries()) {
-      await box.focus();
-      await box.evaluate((el: HTMLTextAreaElement, range) => el.setSelectionRange(range[0]!, range[1]!), action.range);
+      const selectRange = async () => {
+        await box.focus();
+        await box.evaluate((el: HTMLTextAreaElement, range) => el.setSelectionRange(range[0]!, range[1]!), action.range);
+      };
+      await selectRange();
+      const readsClipboard = ['clipboard', 'denied', 'cancel', 'invalidTyped'].includes(action.kind);
+      if (readsClipboard || action.kind === 'nativePaste') {
+        // Moving the caret can open the picker and move focus to its search field.
+        // Wait for that rendering turn before using the toolbar or the paste key.
+        await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => done())));
+        const closePicker = page.getByRole('button', { name: 'close picker', exact: true });
+        if (await closePicker.isVisible()) {
+          await closePicker.click();
+          await closePicker.waitFor({ state: 'hidden' });
+          await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => done())));
+          await selectRange();
+        }
+      }
       const raw = rawText(action.raw), input: WorkflowHostInput = {};
       let defaultAllowed: boolean | undefined, clipboardControls: number | undefined, sheet: { reason: string } | null = null;
-      if (['clipboard', 'denied', 'cancel', 'invalidTyped'].includes(action.kind)) {
+      if (readsClipboard) {
         const forcedInvalid = action.kind === 'cancel' || action.kind === 'invalidTyped';
         await page.evaluate(async text => { await navigator.clipboard.writeText(text); }, forcedInvalid ? 'not a URL' : raw);
         // Observe the actual provider input consumed by production. The wrapper
@@ -47,7 +63,9 @@ export async function workflowDriver(p: ReturnType<typeof workflowPlan>, observe
           const trigger = page.locator('[data-action="link-clipboard"]').filter({ visible: true });
           if (action.activation === 'click') await trigger.click();
           else { await trigger.focus(); await page.keyboard.press(action.activation); }
-          await page.waitForFunction(() => (window as any).__oracleReadOutcome !== undefined);
+          await page.waitForFunction(() => (window as any).__oracleReadOutcome !== undefined).catch(cause => {
+            throw new Error(`Clipboard action ${index} did not deliver a read after ${action.activation}`, { cause });
+          });
           Object.assign(input, await page.evaluate(() => (window as any).__oracleReadOutcome));
           if (input.denied || !recognized(input.clipboard ?? '')) {
             const dialog = page.getByRole('dialog', { name: 'link from clipboard', exact: true });
@@ -90,8 +108,10 @@ export async function workflowDriver(p: ReturnType<typeof workflowPlan>, observe
             receipt.event = event;
           }, { capture: true, once: true });
         });
-        await page.keyboard.press('ControlOrMeta+v');
-        await page.waitForFunction(() => { const r = (window as any).__oracleNativePaste; return r.event && (r.event.defaultPrevented || r.input); });
+        await box.press('ControlOrMeta+v');
+        await page.waitForFunction(() => { const r = (window as any).__oracleNativePaste; return r.event && (r.event.defaultPrevented || r.input); }).catch(cause => {
+          throw new Error(`Native paste action ${index} did not deliver an input or intercepted event`, { cause });
+        });
         input.clipboard = await page.evaluate(() => (window as any).__oracleNativePaste.text);
         defaultAllowed = await page.evaluate(() => !(window as any).__oracleNativePaste.event.defaultPrevented);
       } else if (action.transition) {

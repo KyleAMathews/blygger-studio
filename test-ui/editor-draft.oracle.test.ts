@@ -37,7 +37,7 @@ const law = 'working-copy save snapshots';
 oracleProperty({
   id: 'editor-browser-draft', owns: ['src/ui/draft.ts#Draft.dirty', 'src/ui/draft.ts#Draft.edit', 'src/ui/draft.ts#Draft.save'],
   law: { statement: 'For every edit/save history, acknowledgements discharge only submitted edits, rejection keeps unsaved edits, source remains latest input, and save reports whether its submitted input event is still current.', authority: 'Decision by Kyle Mathews (GitHub KyleAMathews),2026-11-18: protect formatted working-copy persistence; test-ui/state.test.ts earlier-save/newer-text and rejection observations at28b0c8d642a87e5810ad6eabd95c2d1714c53396.', limits: 'At most16 edit/save/resolve/reject/inspect events,32UTF-16 units per source. Draft.accept, paced-write scheduling, real network and UI guard delivery are separate.' },
-  histories: { arbitrary: draftArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(draftCases).flatMap(h => draftStates(draftPlan(h))))], constructed: Object.entries(draftCases).map(([name, h]) => ({ name, enters: draftStates(draftPlan(h)), build: () => h })) },
+  histories: { arbitrary: draftArbitrary, runs: 25, fixedSeeds: [20261118], states: [...new Set(Object.values(draftCases).flatMap(h => draftStates(draftPlan(h))))], bases: 1, constructed: Object.entries(draftCases).map(([name, h]) => ({ name, enters: draftStates(draftPlan(h)), build: () => h })) },
   resolve: draftPlan, model: draftModel, reached: draftStates,
   driver: async (p, observe) => {
     const snapshots = await browserRun(async (_format, p, _links, { Draft }) => {

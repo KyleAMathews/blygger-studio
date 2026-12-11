@@ -54,6 +54,7 @@ oracleProperty({
     limits: 'One real regions-example paragraph with bounded raw-layout variants, safe Unicode words up to eight code points, desktop/mobile viewport, one ASCII typing key, Enter/Shift+Enter, Backspace/Delete or cut, then full-editor Save. No refused-edit caret geometry, physical IME, clipboard content, arbitrary scanner or native Undo/Redo promise.' },
   histories: { arbitrary: heldNewlineArbitrary, runs: 25, fixedSeeds: [20261118],
     states: [...new Set(Object.values(heldNewlineCases).flatMap(h => heldNewlineStates(heldNewlinePlan(h))))],
+    bases: 1,
     constructed: Object.entries(heldNewlineCases).map(([name, h]) => ({ name, enters: heldNewlineStates(heldNewlinePlan(h)), build: () => h })) },
   resolve: heldNewlinePlan, model: heldNewlineModel, driver: heldNewlineDriver,
   reached: (p, trace) => (traceValue(trace, 'key0') as { event?: { trusted?: boolean } })?.event?.trusted ? heldNewlineStates(p) : [],

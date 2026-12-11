@@ -252,7 +252,8 @@ oracleProperty({
 // visible, rather than allowing an HTTP failure to look like successful data.
 // These histories supply generated result fields directly to the maintained
 // optional interface. They deliberately make no claim about HTTP parsing.
-const unwrapHistories = fc.record({
+type UnwrapHistory = { kind: 'success' | 'http' | 'network'; status: number; data: number; body: unknown };
+const unwrapHistories: fc.Arbitrary<UnwrapHistory> = fc.record({
   kind: fc.constantFrom('success', 'http', 'network'),
   status: fc.integer({ min: 400, max: 599 }),
   data: fc.integer(),
@@ -270,9 +271,9 @@ oracleProperty({
     arbitrary: unwrapHistories, runs: 25, fixedSeeds: [20261118],
     states: ['successful-result', 'http-result', 'network-result'],
     constructed: [
-      { name: 'successful-result', enters: ['successful-result'], build: generated => ({ ...generated, kind: 'success' as const }) },
-      { name: 'http-result', enters: ['http-result'], build: generated => ({ ...generated, kind: 'http' as const }) },
-      { name: 'network-result', enters: ['network-result'], build: generated => ({ ...generated, kind: 'network' as const }) },
+      { name: 'successful-result', enters: ['successful-result'], build: (generated: UnwrapHistory): UnwrapHistory => ({ ...generated, kind: 'success' }) },
+      { name: 'http-result', enters: ['http-result'], build: (generated: UnwrapHistory): UnwrapHistory => ({ ...generated, kind: 'http' }) },
+      { name: 'network-result', enters: ['network-result'], build: (generated: UnwrapHistory): UnwrapHistory => ({ ...generated, kind: 'network' }) },
     ],
   },
   // Status and original error/body fields fully determine this interface. An

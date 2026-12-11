@@ -165,6 +165,10 @@ export type Settings = {
     siteUrl: string;
     timezone: string;
     avatarMediaId: string;
+    /**
+     * Use the avatar as the social preview image of an item that has no image of its own. On by default; off, such an item unfurls as a text card.
+     */
+    socialAvatar: boolean;
     aiModel: string;
     aiModelTk: string;
     aiModelChangelog: string;
@@ -178,7 +182,7 @@ export type Settings = {
      */
     aiModelClassify: string;
     /**
-     * Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set.
+     * Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement.
      */
     changeCategoryInNote: boolean;
     feedPrompt: string;
@@ -278,6 +282,10 @@ export type Settings = {
      */
     linksOpml: boolean;
     /**
+     * List each blogroll entry as its own link in the links section. Off by default.
+     */
+    linksBlogroll: boolean;
+    /**
      * Link blygger.org in the links section.
      */
     linksBlyggerOrg: boolean;
@@ -373,6 +381,31 @@ export type Subscription = {
      * A hopper subscription (one public hopper at another blyg; spec 0.4 §16.12): the hopper feed's resolved absolute URL, which with origin (the blyg's identity origin) is the subscription's identity. Null for every other subscription.
      */
     hopperFeedUrl: string | null;
+};
+
+export type TrashedSubscription = {
+    /**
+     * The subscription's own id, kept: a restore brings it back under it.
+     */
+    id: string;
+    kind: 'blyg' | 'rss';
+    origin: string;
+    feedUrl: string;
+    hopperFeedUrl: string | null;
+    title: string;
+    trashedAt: string;
+    /**
+     * When the daily tick deletes it for good: 30 days after trashedAt.
+     */
+    purgeAfter: string;
+    /**
+     * The owner's marks a restore brings back. The items themselves are re-imported from the source.
+     */
+    kept: {
+        hopperItems: number;
+        signals: number;
+        readMarks: number;
+    };
 };
 
 export type Dictionary = {
@@ -1128,6 +1161,23 @@ export type QuoteFreshness = {
     partial: boolean;
     status: 'current' | 'refreshable' | 'behind' | 'passage-missing' | 'unresolvable' | 'retained';
     reason?: string;
+};
+
+/**
+ * Every quote in a public thread's live version, by status. Database only, so no quote is `behind`.
+ */
+export type StaleSummary = {
+    threads: number;
+    quotes: number;
+    current: number;
+    refreshable: number;
+    retained: number;
+    passageMissing: number;
+    unresolvable: number;
+    /**
+     * Threads on the list: with a stale or blocking quote.
+     */
+    affected: number;
 };
 
 export type LineageGlyphLineage = {
@@ -3209,6 +3259,10 @@ export type UpdateSettingsData = {
         siteUrl?: string;
         timezone?: string;
         avatarMediaId?: string;
+        /**
+         * Use the avatar as the social preview image of an item that has no image of its own. On by default; off, such an item unfurls as a text card.
+         */
+        socialAvatar?: boolean;
         aiModel?: string;
         aiModelTk?: string;
         aiModelChangelog?: string;
@@ -3222,7 +3276,7 @@ export type UpdateSettingsData = {
          */
         aiModelClassify?: string;
         /**
-         * Lead the changelog note with the classifier's category, in the publish dialog where the author sees it. Matters only while aiModelClassify is set.
+         * Lead the changelog note with the change's category: the classifier's, in the publish dialog where the author sees it, or, with no aiModelClassify, the drafted note's own judgement.
          */
         changeCategoryInNote?: boolean;
         feedPrompt?: string;
@@ -3321,6 +3375,10 @@ export type UpdateSettingsData = {
          * Link the blogroll's OPML file in the links section, when the blogroll is not empty.
          */
         linksOpml?: boolean;
+        /**
+         * List each blogroll entry as its own link in the links section. Off by default.
+         */
+        linksBlogroll?: boolean;
         /**
          * Link blygger.org in the links section.
          */
@@ -4001,6 +4059,227 @@ export type ResyncSubscriptionResponses = {
 };
 
 export type ResyncSubscriptionResponse = ResyncSubscriptionResponses[keyof ResyncSubscriptionResponses];
+
+export type ListSubscriptionTrashData = {
+    body?: never;
+    headers?: {
+        /**
+         * Previously accepted ETag for this exact resource and request context.
+         */
+        'if-none-match'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/subscription-trash';
+};
+
+export type ListSubscriptionTrashErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    405: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    415: ApiError;
+    /**
+     * Request failed
+     */
+    422: ApiError;
+    /**
+     * Request failed
+     */
+    429: ApiError;
+    /**
+     * Request failed
+     */
+    500: ApiError;
+    /**
+     * Request failed
+     */
+    502: ApiError;
+};
+
+export type ListSubscriptionTrashError = ListSubscriptionTrashErrors[keyof ListSubscriptionTrashErrors];
+
+export type ListSubscriptionTrashResponses = {
+    /**
+     * Success
+     */
+    200: {
+        items: Array<TrashedSubscription>;
+    };
+};
+
+export type ListSubscriptionTrashResponse = ListSubscriptionTrashResponses[keyof ListSubscriptionTrashResponses];
+
+export type RestoreSubscriptionData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/subscription-trash/{id}/restore';
+};
+
+export type RestoreSubscriptionErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    405: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    415: ApiError;
+    /**
+     * Request failed
+     */
+    422: ApiError;
+    /**
+     * Request failed
+     */
+    429: ApiError;
+    /**
+     * Request failed
+     */
+    500: ApiError;
+    /**
+     * Request failed
+     */
+    502: ApiError;
+};
+
+export type RestoreSubscriptionError = RestoreSubscriptionErrors[keyof RestoreSubscriptionErrors];
+
+export type RestoreSubscriptionResponses = {
+    /**
+     * Success
+     */
+    200: Subscription;
+};
+
+export type RestoreSubscriptionResponse = RestoreSubscriptionResponses[keyof RestoreSubscriptionResponses];
+
+export type PurgeSubscriptionTrashData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/subscription-trash/{id}';
+};
+
+export type PurgeSubscriptionTrashErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    405: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    415: ApiError;
+    /**
+     * Request failed
+     */
+    422: ApiError;
+    /**
+     * Request failed
+     */
+    429: ApiError;
+    /**
+     * Request failed
+     */
+    500: ApiError;
+    /**
+     * Request failed
+     */
+    502: ApiError;
+};
+
+export type PurgeSubscriptionTrashError = PurgeSubscriptionTrashErrors[keyof PurgeSubscriptionTrashErrors];
+
+export type PurgeSubscriptionTrashResponses = {
+    /**
+     * Success
+     */
+    200: {
+        ok: boolean;
+    };
+};
+
+export type PurgeSubscriptionTrashResponse = PurgeSubscriptionTrashResponses[keyof PurgeSubscriptionTrashResponses];
 
 export type GetDictionaryData = {
     body?: never;
@@ -8972,6 +9251,7 @@ export type ListStaleThreadsResponses = {
      */
     200: {
         items: Array<ThreadFreshness>;
+        summary: StaleSummary;
     };
 };
 
