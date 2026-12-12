@@ -4,10 +4,13 @@ The Worker suite runs against local workerd, D1, and R2 bindings. Browser tests
 run the bundled Worker in Miniflare. Release verification extracts the actual
 Worker and SDK downloads before exercising them.
 
-Run `npm run test:oracles:studio` with Node.js 24.19.0, as CI does. Its native
-SQLite fixtures include text with embedded NUL bytes, which Node 22.18's
+Run `npm run test:oracles:studio` with Node.js 24.24.0, as CI does. Its native
+SQLite fixtures include text with embedded NUL bytes, which Node 22.24.0's
 `node:sqlite` truncates when reading. The build, SDK, Worker and browser checks
-continue to run on the supported Node 22.18 baseline.
+continue to run on the supported Node 22.24.0 baseline.
+
+Type checking uses TypeScript 7. ESLint and the test tools use the TypeScript 6
+JavaScript API.
 
 ```sh
 npm ci --legacy-peer-deps

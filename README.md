@@ -32,7 +32,7 @@ Use the [latest GitHub release](https://github.com/blygger/blygger-studio/releas
 for a live deployment. Release downloads start with Studio 0.9.0.
 Older releases only have GitHub's source archives. You need:
 
-- Node.js 22.18 or newer.
+- Node.js 22.24.0 or newer.
 - A Cloudflare account with D1 and R2 enabled.
 - A domain on that account to use a custom domain.
 
@@ -524,7 +524,7 @@ contract at `{mount}/api/openapi.json`. It uses the existing session cookie. Thi
 not define a public publishing protocol.
 
 `npm run openapi` updates the contract. `npm run sdk:generate` rebuilds the SDK
-with a pinned Hey API generator on Node 22.18+, using the unchanged spec.
+with a pinned Hey API generator on Node 22.24.0+, using the unchanged spec.
 Dependency installation builds the SDK and Studio assets, including during upgrades from 0.8.3.
 The npm dev, test, and deploy scripts also run `npm run build` for you.
 Build first when you run TypeScript, Vitest, or Wrangler directly.
