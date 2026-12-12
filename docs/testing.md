@@ -9,8 +9,9 @@ SQLite fixtures include text with embedded NUL bytes, which Node 22.24.0's
 `node:sqlite` truncates when reading. The build, SDK, Worker and browser checks
 continue to run on the supported Node 22.24.0 baseline.
 
-Type checking uses TypeScript 7. ESLint and the test tools use the TypeScript 6
-JavaScript API.
+TypeScript 7 builds and typechecks the project. ESLint and the mutation validator
+use the TypeScript 6 JavaScript API. The root typecheck also runs TypeScript 6
+against the same project that the mutation validator checks.
 
 ```sh
 npm ci --legacy-peer-deps

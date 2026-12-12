@@ -186,9 +186,10 @@ npm run test:e2e
 
 ### Dependency updates
 
-[Renovate](.github/renovate.json) groups related auth, MCP, TanStack DB, and
-Cloudflare packages and refreshes lockfiles weekly. It follows prereleases for
-TanStack DB and Miniflare. Update pull requests require manual review and merge.
+[Renovate](.github/renovate.json) groups routine dependency updates into one pull
+request. Renovate refreshes lockfiles with dependency updates and can open
+separate security pull requests. It follows prereleases for TanStack DB and
+Miniflare. Update pull requests require manual review and merge.
 
 To activate it, merge the config into the default branch and grant the
 [Renovate GitHub app](https://github.com/apps/renovate) access to this repository.
@@ -391,6 +392,9 @@ Deploying replaces code. It does not reset D1, R2, or stored Cloudflare secrets.
 The archive does not include `npm run upgrade`. Use these steps for each release.
 
 ### Upgrade a source installation
+
+Run `node --version` before you start. Install Node.js 22.24.0 or newer before
+the updater merges the new release and installs its dependencies.
 
 For the0.49.8 revision cutover, finish pending writes, including generation,
 before invoking the updater. Avoid edits until deployment finishes.

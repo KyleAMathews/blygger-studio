@@ -24,7 +24,7 @@
     "openapi": "node --import tsx scripts/openapi.ts",
     "sdk:generate": "npm run openapi && node --import tsx scripts/generate-sdk.ts && npm run build",
     "build": "node --import tsx scripts/build-extensions.ts && node --import tsx scripts/build-patches.ts && node --import tsx scripts/build-models.ts && node --import tsx scripts/build-sdk.ts && node --import tsx scripts/build-spa.ts",
-    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit && node node_modules/@typescript/native/bin/tsc -p tsconfig.ui.json && node node_modules/@typescript/native/bin/tsc -p tsconfig.oracles.json",
+    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit && node node_modules/@typescript/native/bin/tsc -p tsconfig.ui.json && node node_modules/@typescript/native/bin/tsc -p tsconfig.oracles.json && node node_modules/typescript/bin/tsc6 --noEmit",
     "test:e2e": "playwright test",
     "test:oauth:interop": "node --import tsx scripts/verify-oauth-interop.ts",
     "test:oauth:conformance": "node --import tsx scripts/verify-oidc-conformance.ts",
