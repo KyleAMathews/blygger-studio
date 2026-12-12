@@ -20,6 +20,10 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+**OAuth approval after Studio sign-in.** New grants use the current sign-in
+for their 30-day deadline. Two approval tabs can both finish when they renew the
+same earlier provider session. This update needs no database migration.
+
 **CI: the Check time budget no longer counts runner queues** (#229). The
 `ci-time-budget` job measured Check from the run's creation, so Checks that
 started together (a Renovate batch, a merge and a follow-up push) queued for
