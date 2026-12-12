@@ -1,6 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "group:all"],
+  "timezone": "America/Los_Angeles",
+  "schedule": ["* 0-5 * * 6"],
+  "updateNotScheduled": false,
+  "osvVulnerabilityAlerts": true,
   "rangeStrategy": "bump",
   "automerge": false,
   "npmrc": "legacy-peer-deps=true\n",
