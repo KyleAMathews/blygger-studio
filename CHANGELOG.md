@@ -31,6 +31,11 @@ no run job matches, so a renamed job fails the step instead of counting as
 zero, and every failure is an `::error::` annotation. CI only: no change to the
 client, contract or SDK. **Migrations:** none.
 
+**Dependency updates.** Studio and the SDK require Node.js 22.24.0 or newer.
+Renovate groups routine upgrades into one pull request. Include the URL scheme
+when a Markdown link uses a port. Use explicit Markdown links for URLs with
+Unicode punctuation. **Migrations:** none.
+
 ## 0.78.1 — OAuth from another site while signed in
 
 **A signed-in owner sent to authorize by a client on another site got a 500.**
